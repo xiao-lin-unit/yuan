@@ -1,0 +1,23 @@
+import 'package:material_ui/material_ui.dart';
+import '../tokens/app_metrics.dart';
+import '../tokens/app_spacing.dart';
+
+/// 【所属模块】components/layout · 布局族
+/// 【实现功能】统一分隔线；颜色取 colorScheme.outlineVariant，厚度取 AppBorder.width，不写 rgba 字面量。
+/// 【使用限制】列表项之间的分隔用本组件，不要手写 Container(height:1, color:...)；`indent` 只允许取 AppSpacing 刻度。
+/// 【入参与结果】`AppDivider({indent, thickness})` 返回 Widget；indent 默认 0。
+/// 【异常与调用方处理】不抛异常；调用方需自行保证不在已经用 Card 分层的地方再叠分隔线。
+class AppDivider extends StatelessWidget {
+  const AppDivider({super.key, this.indent = 0, this.thickness = AppBorder.width});
+  final double indent;
+  final double thickness;
+
+  @override
+  Widget build(BuildContext context) => Divider(
+        color: Theme.of(context).colorScheme.outlineVariant,
+        thickness: thickness,
+        indent: indent,
+        endIndent: indent,
+        height: AppSpacing.s4,
+      );
+}
