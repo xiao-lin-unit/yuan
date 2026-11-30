@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import 'package:yuan/components/components.dart'
+    show AppEmpty, AppProgress;
 
 import '../../database/account/account_record.dart';
 import '../../service/account_controller.dart';
@@ -11,14 +13,12 @@ import '../../service/savings_account_controller.dart';
 import '../../styles/app_typography.dart';
 import '../../styles/theme_tokens.dart';
 import '../../utils/money_format.dart';
-import '../commons/empty/app_empty_state.dart';
 import '../commons/function/app_detail_page.dart';
 import '../commons/function/app_floating_actions.dart';
 import '../commons/function/app_function_grid.dart';
 import '../commons/function/app_function_layout.dart';
 import '../commons/function/app_paginator.dart';
 import '../commons/icons/app_icons.dart';
-import '../commons/state/app_loading_state.dart';
 import 'widgets/account_sheets.dart';
 
 // ── 页面私有内容 ─────────────────────────────────────────────────
@@ -138,9 +138,9 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
       return AppDetailPage(
         title: _kNotFoundTitle,
         brandHeader: true,
-        child: const AppEmptyState(
+        child: const AppEmpty(
           icon: AppIcons.warning,
-          title: _kNotFoundTitle,
+          message: _kNotFoundTitle,
           description: _kNotFoundBody,
         ),
       );
@@ -189,7 +189,7 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
       ),
       child: catalog.detailLoading ||
               catalog.detailAccountId != widget.accountId
-          ? const AppLoadingState(message: _kLoading)
+          ? const AppProgress(circular: true, label: _kLoading)
           : _content(
               context,
               catalog,

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:yuan/components/components.dart' show AppEmpty;
 
 import '../../database/account/account_record.dart';
 import '../../service/account_controller.dart';
@@ -12,7 +13,6 @@ import '../../styles/app_decorations.dart';
 import '../../styles/app_typography.dart';
 import '../../styles/theme_tokens.dart';
 import '../../utils/money_format.dart';
-import '../commons/empty/app_empty_state.dart';
 import '../commons/function/app_function_layout.dart';
 import '../commons/function/app_info_tip.dart';
 import '../commons/home/app_home_page.dart';
@@ -281,18 +281,18 @@ class _AccountsScreenState extends State<AccountsScreen> {
           if (nothingAtAll)
             const Padding(
               padding: EdgeInsets.only(top: AppSpacing.xl),
-              child: AppEmptyState(
+              child: AppEmpty(
                 icon: AppIcons.accountAdd,
-                title: _kEmptyTitle,
+                message: _kEmptyTitle,
                 description: _kEmptyDescription,
               ),
             )
           else if (nothingShown)
             Padding(
               padding: const EdgeInsets.only(top: AppSpacing.xl),
-              child: AppEmptyState(
+              child: AppEmpty(
                 icon: searching ? AppIcons.search : AppIcons.accounts,
-                title: searching ? _kSearchEmptyTitle : _kFilterEmptyTitle,
+                message: searching ? _kSearchEmptyTitle : _kFilterEmptyTitle,
                 description: searching
                     ? _kSearchEmptyDescription
                     : _kFilterEmptyDescription,

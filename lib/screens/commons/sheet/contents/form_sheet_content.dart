@@ -8,7 +8,7 @@ import 'package:yuan/screens/commons/sheet/parts/sheet_selectors.dart';
 import 'package:yuan/screens/commons/sheet/sheet_form_items.dart';
 import 'package:yuan/styles/sheet_tokens.dart';
 import 'package:yuan/styles/theme_tokens.dart';
-import 'package:yuan/components/components.dart' show AppFeedback;
+import 'package:yuan/components/components.dart' show AppDivider, AppFeedback;
 
 /// 表单顶栏「保存」按钮的显式触发器。
 ///
@@ -339,7 +339,7 @@ class _FormSheetContentState extends State<FormSheetContent> {
                     : AppSheetSize.itemGap,
               ),
             if (widget.items[i].dividerAbove) ...<Widget>[
-              Divider(
+              AppDivider(
                 height: 1,
                 thickness: AppBorder.thin,
                 color: p.dividerColor,

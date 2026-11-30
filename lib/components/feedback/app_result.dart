@@ -33,7 +33,12 @@ class AppResult extends StatelessWidget {
       return const SizedBox.shrink();
     }
     if (status == AppContentStatus.empty) {
-      return AppEmpty(message: title, onAction: onRetry, actionLabel: retryLabel);
+      return AppEmpty(
+        message: title,
+        description: description,
+        onAction: onRetry,
+        actionLabel: retryLabel,
+      );
     }
     final isNetwork = status == AppContentStatus.noNetwork;
     final scheme = Theme.of(context).colorScheme;

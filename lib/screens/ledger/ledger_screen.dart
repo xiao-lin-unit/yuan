@@ -4,12 +4,11 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:yuan/components/components.dart'
-    show AppFeedback, AppProgress;
+    show AppEmpty, AppFeedback, AppProgress;
 
 import '../../database/ledger/az_math.dart';
 import '../../database/ledger/az_record.dart';
 import '../../database/ledger/az_schema.dart';
-import '../../screens/commons/empty/app_empty_state.dart';
 import '../../screens/commons/function/app_function_layout.dart';
 import '../../screens/commons/home/app_home_page.dart';
 import '../../screens/commons/icons/app_icons.dart';
@@ -270,18 +269,18 @@ class _LedgerScreenState extends State<LedgerScreen> {
           else if (nothingAtAll)
             Padding(
               padding: const EdgeInsets.only(top: AppSpacing.xl),
-              child: AppEmptyState(
+              child: AppEmpty(
                 icon: AppIcons.add,
-                title: _kEmptyTitle,
+                message: _kEmptyTitle,
                 description: _kEmptyDescription,
               ),
             )
           else if (nothingShown)
             Padding(
               padding: const EdgeInsets.only(top: AppSpacing.xl),
-              child: AppEmptyState(
+              child: AppEmpty(
                 icon: searching ? AppIcons.search : AppIcons.ledger,
-                title: searching ? _kSearchEmptyTitle : _kFilterEmptyTitle,
+                message: searching ? _kSearchEmptyTitle : _kFilterEmptyTitle,
                 description: searching
                     ? _kSearchEmptyDescription
                     : _kFilterEmptyDescription,

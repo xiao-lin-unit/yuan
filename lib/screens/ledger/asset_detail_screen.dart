@@ -3,12 +3,11 @@ import 'dart:async';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:yuan/components/components.dart' show AppFeedback;
+import 'package:yuan/components/components.dart' show AppEmpty, AppFeedback;
 
 import '../../database/ledger/az_math.dart';
 import '../../database/ledger/az_record.dart';
 import '../../database/ledger/az_schema.dart';
-import '../../screens/commons/empty/app_empty_state.dart';
 import '../../screens/commons/function/app_detail_page.dart';
 import '../../screens/commons/function/app_floating_actions.dart';
 import '../../screens/commons/function/app_function_grid.dart';
@@ -56,9 +55,9 @@ class AssetDetailScreen extends StatelessWidget {
       return AppDetailPage(
         title: _kNotFoundTitle,
         brandHeader: true,
-        child: AppEmptyState(
+        child: AppEmpty(
           icon: AppIcons.warning,
-          title: _kNotFoundTitle,
+          message: _kNotFoundTitle,
           description: _kNotFoundBody,
         ),
       );

@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:yuan/components/components.dart' show AppEmpty;
 import '../commons/icons/app_icons.dart';
 
-import '../commons/empty/app_empty_state.dart';
 import '../commons/scaffold/app_page_scaffold.dart';
 
 // ── 页面私有内容 ───────────────────────────────────────────────
@@ -17,9 +17,9 @@ class AnalysisScreen extends StatelessWidget {
     return const AppPageScaffold(
       title: _kPageTitle,
       scrollable: false,
-      child: AppEmptyState(
+      child: AppEmpty(
         icon: AppIcons.analysis,
-        title: _kEmptyTitle,
+        message: _kEmptyTitle,
         description: _kEmptyDescription,
       ),
     );

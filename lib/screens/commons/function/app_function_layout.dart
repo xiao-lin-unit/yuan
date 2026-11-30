@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:yuan/components/components.dart' show AppDivider;
 
 import '../../../styles/app_decorations.dart';
 import '../../../styles/app_typography.dart';
@@ -666,7 +667,7 @@ class AppSummaryHero extends StatelessWidget {
             // 分组：一条细线把「主角区」与「次要指标组」隔开，
             // 组间 lg、组内 md，形成疏—密的层级节奏。
             const SizedBox(height: AppSpacing.lg),
-            Divider(height: 1, thickness: AppBorder.thin, color: t.divider),
+            AppDivider(height: 1, thickness: AppBorder.thin, color: t.divider),
             const SizedBox(height: AppSpacing.md),
             Row(
               children: <Widget>[
@@ -832,7 +833,7 @@ class AppInfoGrid extends StatelessWidget {
             children: <Widget>[
               for (int r = 0; r < rows; r++) ...<Widget>[
                 if (r > 0)
-                  Divider(
+                  AppDivider(
                     height: 1,
                     thickness: AppBorder.thin,
                     color: t.divider,

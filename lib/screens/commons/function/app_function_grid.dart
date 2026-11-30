@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:yuan/components/components.dart' show AppDivider;
 
 import '../../../styles/app_decorations.dart';
 import '../../../styles/app_typography.dart';
@@ -63,7 +64,7 @@ class AppFunctionGrid extends StatelessWidget {
           children: <Widget>[
             for (int r = 0; r < rows.length; r++) ...<Widget>[
               if (r > 0)
-                Divider(
+                AppDivider(
                   height: 1,
                   thickness: AppBorder.thin,
                   color: t.divider,

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:yuan/components/components.dart' show AppDivider;
 import 'package:yuan/screens/commons/icons/app_icons.dart';
 import 'package:yuan/screens/commons/sheet/sheet_models.dart';
 import 'package:yuan/styles/color_math.dart';
@@ -147,8 +148,8 @@ class SheetOptionList<T> extends StatelessWidget {
                 onTap: () => onChanged(options[i].value),
               ),
               if (i < options.length - 1)
-                Divider(
-                  // height 是 Divider 占用的总空间，保持 1dp 呼吸；
+                AppDivider(
+                  // height 是分隔线占用的总空间，保持 1dp 呼吸；
                   // thickness 走全局发丝线，颜色由 AppStroke 派生。
                   height: 1,
                   thickness: AppBorder.thin,

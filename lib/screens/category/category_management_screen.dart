@@ -4,9 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:yuan/components/components.dart'
-    show AppDialog, AppFeedback, AppTokens;
+    show AppDialog, AppEmpty, AppFeedback, AppTokens;
 
-import '../commons/empty/app_empty_state.dart';
 import '../commons/function/app_function_layout.dart';
 import '../commons/icons/app_icons.dart';
 import '../commons/scaffold/app_page_scaffold.dart';
@@ -180,9 +179,9 @@ class _CategoryManagementScreenState
             child: rows.isEmpty
                 ? Padding(
                     padding: const EdgeInsets.only(top: AppSpacing.lg),
-                    child: AppEmptyState(
+                    child: AppEmpty(
                       icon: AppIcons.category,
-                      title: '这里还没有分类',
+                      message: '这里还没有分类',
                       description: _kEmptyText[_filter]!,
                     ),
                   )
