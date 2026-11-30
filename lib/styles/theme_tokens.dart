@@ -1,20 +1,31 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:yuan/components/components.dart' as kit;
 
 import 'app_stroke.dart';
 import 'color_math.dart';
 
-/// 8pt 间距网格
+/// 8pt 间距网格 —— **唯一源头已收编到组件库**。
+///
+/// 六个刻度与 `kit.AppSpacing` 的 s1/s2/s3/s4/s6/s8 逐一对应（4/8/12/16/24/32），
+/// 因此这里只做别名转发，不再各写一份数字：组件库加新刻度、改基准值时
+/// 全项目 5 个页面 + 45 个 commons 件同步跟随，业务代码一个字不用改。
+/// 保留项目惯用名（xxs/xs/sm/md/lg/xl）是为了不破坏既有 import。
 abstract final class AppSpacing {
-  static const double xxs = 4;
-  static const double xs = 8;
-  static const double sm = 12;
-  static const double md = 16;
-  static const double lg = 24;
-  static const double xl = 32;
+  static const double xxs = kit.AppSpacing.s1;
+  static const double xs = kit.AppSpacing.s2;
+  static const double sm = kit.AppSpacing.s3;
+  static const double md = kit.AppSpacing.s4;
+  static const double lg = kit.AppSpacing.s6;
+  static const double xl = kit.AppSpacing.s8;
 }
 
 /// 圆角尺度：同一层级只用同一档。整体比 M3 默认放宽一档，
 /// 卡片与列表项更接近 squircle，少一点「规整方框」的观感。
+///
+/// 【有意不桥接组件库】组件库 `kit.AppRadius` 是 4/8/12/16 规范档，
+/// 这里是项目几轮视觉优化后的 10/14/20/24/28 微调档，数值不重合。
+/// 强行对齐会把已经定稿的卡片 / Sheet / Dialog 观感全部改掉，因此
+/// 保留为「项目视觉微调层」；间距、动效、断点已收编到组件库。
 abstract final class AppRadius {
   static const double small = 10;
   static const double item = 14;
@@ -24,10 +35,13 @@ abstract final class AppRadius {
 }
 
 /// 动效时长（M3 短/中/长）
+///
+/// medium / long 与组件库 `kit.AppMotion.mid / slow` 同源；short 是项目
+/// 针对 Sheet 收起做的 150ms 微调，组件库没有对应档位，保留字面值。
 abstract final class AppMotion {
   static const Duration short = Duration(milliseconds: 150);
-  static const Duration medium = Duration(milliseconds: 200);
-  static const Duration long = Duration(milliseconds: 300);
+  static const Duration medium = kit.AppMotion.mid;
+  static const Duration long = kit.AppMotion.slow;
 }
 
 /// 状态层透明度：hover / pressed / focus / disabled / 描边 / 提示文字
@@ -157,7 +171,9 @@ abstract final class AppBorder {
 ///
 /// 阈值取 M3 标准的 600 / 840，是「大众选择」而非拍脑袋：
 /// 600 以下手机，600~840 平板竖屏 / 折叠屏展开，840 以上平板横屏 / 桌面。
-/// 想调形态只需改这两个常量，五个页面零改动。
+/// **这两个常量直接取自组件库 `kit.AppBreakpoint`**，与组件库
+/// `AppLayout.windowSizeOf` 共用同一张断点表，避免导航与内容判档错位；
+/// 想调形态只改组件库一处，五个页面零改动。
 enum AppWindowSize {
   compact,
   medium,
@@ -187,8 +203,8 @@ abstract final class AppLayout {
 
   // ── 断点 ──────────────────────────────────────────────────────
   /// < 600 → compact；600..839 → medium；>= 840 → expanded。
-  static const double compactMaxWidth = 600;
-  static const double mediumMaxWidth = 840;
+  static const double compactMaxWidth = kit.AppBreakpoint.medium;
+  static const double mediumMaxWidth = kit.AppBreakpoint.expanded;
 
   /// >= 600 就从底导切到侧边 rail（medium 折叠 / expanded 展开）。
   static const double railMinWidth = compactMaxWidth;
@@ -200,11 +216,14 @@ abstract final class AppLayout {
   ///   · 负数 / 0（窗口被压到极小）→ compact；
   ///   · 恰好 600 → medium，恰好 840 → expanded（左闭右开，无重叠）。
   static AppWindowSize windowSizeOf(double width) {
-    if (!width.isFinite || width < compactMaxWidth) {
-      return AppWindowSize.compact;
-    }
-    if (width < mediumMaxWidth) return AppWindowSize.medium;
-    return AppWindowSize.expanded;
+    // 判档逻辑委托组件库唯一实现；这里只把组件库的枚举映射回项目枚举，
+    // 保留 AppWindowSize 是为了不破坏 router_shell / AppPageScaffold 的既有类型。
+    final size = kit.AppLayout.windowSizeOf(width);
+    return switch (size) {
+      kit.AppWindowSize.compact => AppWindowSize.compact,
+      kit.AppWindowSize.medium => AppWindowSize.medium,
+      kit.AppWindowSize.expanded => AppWindowSize.expanded,
+    };
   }
 
   /// 该档位下页面内容列的最大宽度。只有 AppPageScaffold 调用。

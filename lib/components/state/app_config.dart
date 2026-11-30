@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../contracts/app_control_base.dart';
-import '../tokens/app_metrics.dart';
 
 /// 【所属模块】components/state · 全局元组件（配置）
 /// 【实现功能】对应 Ant Design ConfigProvider，统一管理 locale、默认尺寸、波纹、减少动效、文本缩放、一键禁用与方向；所有组件禁止自行决定这些默认值。
@@ -59,25 +58,25 @@ class AppConfig extends ChangeNotifier {
   }) {
     var changed = false;
     if (locale != null && locale != this.locale) {
-      this.locale = locale!; changed = true;
+      this.locale = locale; changed = true;
     }
     if (defaultSize != null && defaultSize != this.defaultSize) {
-      this.defaultSize = defaultSize!; changed = true;
+      this.defaultSize = defaultSize; changed = true;
     }
     if (waveEnabled != null && waveEnabled != this.waveEnabled) {
-      this.waveEnabled = waveEnabled!; changed = true;
+      this.waveEnabled = waveEnabled; changed = true;
     }
     if (reduceMotion != null && reduceMotion != this.reduceMotion) {
-      this.reduceMotion = reduceMotion!; changed = true;
+      this.reduceMotion = reduceMotion; changed = true;
     }
     if (textScaleFactor != null && textScaleFactor != this.textScaleFactor) {
-      this.textScaleFactor = textScaleFactor!; changed = true;
+      this.textScaleFactor = textScaleFactor; changed = true;
     }
     if (componentDisabled != null && componentDisabled != this.componentDisabled) {
-      this.componentDisabled = componentDisabled!; changed = true;
+      this.componentDisabled = componentDisabled; changed = true;
     }
     if (direction != null && direction != this.direction) {
-      this.direction = direction!; changed = true;
+      this.direction = direction; changed = true;
     }
     if (changed) notifyListeners();
   }

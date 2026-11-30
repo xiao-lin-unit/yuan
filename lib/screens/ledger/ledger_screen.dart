@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:yuan/components/components.dart'
+    show AppFeedback, AppProgress;
 
 import '../../database/ledger/az_math.dart';
 import '../../database/ledger/az_record.dart';
@@ -125,9 +127,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
           );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('保存失败：$e')),
-      );
+      AppFeedback.of(context).error('保存失败：$e');
     }
   }
 
@@ -265,7 +265,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
           if (!az.loaded)
             const Padding(
               padding: EdgeInsets.only(top: AppSpacing.xl),
-              child: Center(child: CircularProgressIndicator()),
+              child: Center(child: AppProgress(circular: true)),
             )
           else if (nothingAtAll)
             Padding(

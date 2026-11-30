@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:yuan/components/components.dart' show AppFeedback;
 
 import '../../database/ledger/az_math.dart';
 import '../../database/ledger/az_record.dart';
@@ -305,9 +306,8 @@ class LiabilityDetailScreen extends StatelessWidget {
     );
     if (result == null || !context.mounted) return;
     if (result.repayAccountId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('请先到「账户」页新建一个流动资金账户，再回来还款')),
-      );
+      AppFeedback.of(context)
+          .warning('请先到「账户」页新建一个流动资金账户，再回来还款');
       return;
     }
     // 没有自动计划（一次性 / 随借随还 / 计划被取消）时一律走 user 主动还款，
@@ -335,7 +335,7 @@ class LiabilityDetailScreen extends StatelessWidget {
       } else {
         outcome = await service.repayLoanInstallment(
           liabilityId: row.id,
-          planId: plan!.id,
+          planId: plan.id,
           amount: result.amount,
           repaidAt: DateTime.now(),
           repayAccountId: result.repayAccountId,
@@ -344,16 +344,12 @@ class LiabilityDetailScreen extends StatelessWidget {
       }
       // 全额结清按规则重算过金额时，明确告诉用户实际扣了多少。
       if (context.mounted && (outcome.amount - result.amount).abs() > 0.01) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(
-              '已按结清规则以 ${outcome.amount.toStringAsFixed(2)} 元入账（与你填的 ${result.amount.toStringAsFixed(2)} 元不同）')),
-        );
+        AppFeedback.of(context).success(
+            '已按结清规则以 ${outcome.amount.toStringAsFixed(2)} 元入账（与你填的 ${result.amount.toStringAsFixed(2)} 元不同）');
       }
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('还款未生效：$e')),
-        );
+        AppFeedback.of(context).error('还款未生效：$e');
       }
     }
   }
@@ -375,15 +371,11 @@ class LiabilityDetailScreen extends StatelessWidget {
           .read<AzWriteController>()
           .scanOverdue(liabilityId, isInstallment: isInstallment);
       if (!quiet && changed > 0 && context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('已标记 $changed 条逾期记录')),
-        );
+        AppFeedback.of(context).success('已标记 $changed 条逾期记录');
       }
     } catch (e) {
       if (!quiet && context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('逾期检查失败：$e')),
-        );
+        AppFeedback.of(context).error('逾期检查失败：$e');
       }
     }
   }
@@ -412,9 +404,7 @@ class LiabilityDetailScreen extends StatelessWidget {
           );
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('保存失败：$e')),
-        );
+        AppFeedback.of(context).error('保存失败：$e');
       }
     }
   }

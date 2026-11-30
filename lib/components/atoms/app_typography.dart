@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import '../tokens/app_metrics.dart';
 
 /// 【所属模块】components/atoms · 基础族
 /// 【实现功能】统一字阶，文字一律取 `textTheme`，组件内不写 fontSize 字面量，系统字号缩放由 AppRoot 夹取。

@@ -8,6 +8,7 @@ import 'package:yuan/screens/commons/sheet/parts/sheet_selectors.dart';
 import 'package:yuan/screens/commons/sheet/sheet_form_items.dart';
 import 'package:yuan/styles/sheet_tokens.dart';
 import 'package:yuan/styles/theme_tokens.dart';
+import 'package:yuan/components/components.dart' show AppFeedback;
 
 /// 表单顶栏「保存」按钮的显式触发器。
 ///
@@ -234,9 +235,7 @@ class _FormSheetContentState extends State<FormSheetContent> {
       if (mounted) SheetActions.close(context, values);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('保存失败：$e')),
-        );
+        AppFeedback.of(context).error('保存失败：$e');
       }
     } finally {
       if (mounted) setState(() => _saving = false);

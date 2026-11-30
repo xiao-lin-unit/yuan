@@ -6,6 +6,7 @@ import 'package:yuan/screens/commons/sheet/parts/sheet_primitives.dart';
 import 'package:yuan/screens/commons/sheet/parts/sheet_selectors.dart';
 import 'package:yuan/screens/commons/sheet/sheet_models.dart';
 import 'package:yuan/styles/sheet_tokens.dart';
+import 'package:yuan/components/components.dart' show AppFeedback;
 
 /// 原型 ⑤「单选列表」：圆角容器内的选项列表 + 底部渐变「应用」按钮。
 ///
@@ -86,9 +87,7 @@ class _SelectSheetContentState<T> extends State<SelectSheetContent<T>> {
       if (mounted) SheetActions.close<T>(context, value);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('应用失败：$e')),
-        );
+        AppFeedback.of(context).error('应用失败：$e');
       }
     } finally {
       if (mounted) setState(() => _saving = false);

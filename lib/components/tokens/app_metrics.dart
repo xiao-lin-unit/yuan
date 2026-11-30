@@ -1,4 +1,3 @@
-import 'package:material_ui/material_ui.dart';
 
 /// 【所属模块】components/tokens · 设计令牌（圆角 / 边框 / 动效 / 字阶 / 图标 / 断点）
 /// 【实现功能】把圆角、边框宽度、动效时长、字号阶梯、图标尺寸与响应式断点收成一张表。

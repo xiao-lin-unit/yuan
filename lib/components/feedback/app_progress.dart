@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import '../contracts/app_content_status.dart';
 import '../crosscutting/app_l10n.dart';
 import '../tokens/app_spacing.dart';
 

@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import '../contracts/app_option.dart';
 import '../crosscutting/app_l10n.dart';
 import '../contracts/app_overlay.dart';
 import '../form/field_config.dart';

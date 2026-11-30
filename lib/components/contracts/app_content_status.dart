@@ -1,4 +1,3 @@
-import 'package:material_ui/material_ui.dart';
 
 /// 【所属模块】components/contracts · 统一契约（内容状态）
 /// 【实现功能】加载 / 有内容 / 空 / 错误 / 无网络五态，供 AppPageState / AppResult / AppEmpty / AppSkeleton / AppRefreshList 与 AppCollection 共用。

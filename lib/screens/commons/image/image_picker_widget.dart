@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:yuan/components/components.dart' show AppFeedback;
 import 'package:yuan/service/image/image_category.dart';
 import 'package:yuan/service/image/image_policy.dart';
 import 'package:yuan/service/image/image_ref.dart';
@@ -91,7 +92,7 @@ class _SingleImagePickerWidgetState extends State<SingleImagePickerWidget> {
 
   void _showError(String msg) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+    AppFeedback.of(context).error(msg);
   }
 
   Future<void> _pickImage() async {
@@ -300,7 +301,7 @@ class _MultiImagePickerWidgetState extends State<MultiImagePickerWidget> {
 
   void _showError(String msg) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+    AppFeedback.of(context).error(msg);
   }
 
   void _notify() => widget.onImagesChanged(List.unmodifiable(_entries));

@@ -47,7 +47,7 @@ class AppRefreshList extends StatelessWidget {
       child: ListView.separated(
         padding: const EdgeInsets.all(AppSpacing.s4),
         itemCount: itemCount + (hasMore ? 1 : 0),
-        separatorBuilder: (_, __) =>
+        separatorBuilder: (_, _) =>
             separator ?? const SizedBox(height: AppSpacing.s2),
         itemBuilder: (context, i) {
           if (i >= itemCount) {

@@ -1,6 +1,7 @@
 import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
 import 'package:sqflite/sqflite.dart';
+import 'package:yuan/components/components.dart' show AppConfig;
 import 'package:yuan/database/account/account_dao.dart';
 import 'package:yuan/database/account/account_entry_dao.dart';
 import 'package:yuan/database/ledger/az_dao.dart';
@@ -146,6 +147,10 @@ class Services {
     Components.components.putIfAbsent("account_entry", () => accountEntryDao);
 
     return <SingleChildWidget>[
+      // 组件库全局配置：注入后 AppConfig.of/watch 生效，
+      // 「减少动效 / 默认控件尺寸 / 一键禁用」成为可运行时调整的全局能力。
+      // 放在 svc 列表里而不是 main.dart，装配点仍只有这一处。
+      ChangeNotifierProvider<AppConfig>(create: (_) => AppConfig()),
       // 共享账本
       ChangeNotifierProvider<UserController>.value(value: userController),
       ChangeNotifierProvider<CategoryController>.value(value: categoryController),

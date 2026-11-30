@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:yuan/components/components.dart' as kit;
 
 import 'settings.dart';
 import 'styles/color_math.dart';
@@ -40,11 +41,17 @@ class AppTheme {
     // 换任意种子色 / 切明暗都自动跟随，业务层一个字不用改。
     final cs = ColorMath.soften(ColorMath.boostContrast(base, contrast));
     final tokens = AppThemeTokens.fromScheme(cs, seed);
+    // 组件库的 AppTokens 与项目定制的 AppThemeTokens 并存于同一个
+    // extensions 列表（不同类型，互不覆盖）。注册后 AppTokens.of(context)
+    // 直接读本扩展，主题切换带补间动画；不注册时会从当前 ColorScheme
+    // 现场派生，功能正确但无插值。两者都由同一个 cs 计算，绝不脏色。
+    final kitTokens =
+        kit.AppTokens.fromScheme(cs, kit.AppPalette.functional(brightness));
 
     return ThemeData(
       useMaterial3: true,
       colorScheme: cs,
-      extensions: <ThemeExtension<dynamic>>[tokens],
+      extensions: <ThemeExtension<dynamic>>[tokens, kitTokens],
 
       scaffoldBackgroundColor: cs.surface,
       canvasColor: cs.surface,

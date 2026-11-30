@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import 'package:yuan/components/components.dart' show AppFeedback;
 
 import '../commons/scaffold/app_page_scaffold.dart';
 import '../../styles/theme_tokens.dart';
@@ -44,9 +45,7 @@ class ProfileScreen extends StatelessWidget {
   void _onItemTap(BuildContext context, String? key) {
     if (key == null) return;
     if (!_kRegisteredSubPages.contains(key)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('这个功能还在开发中')),
-      );
+      AppFeedback.of(context).message('这个功能还在开发中');
       return;
     }
     unawaited(context.push('/profile/$key'));

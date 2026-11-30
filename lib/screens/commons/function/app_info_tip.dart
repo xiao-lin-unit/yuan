@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:yuan/components/components.dart' show AppDialog;
 
 import '../../../styles/theme_tokens.dart';
 import '../icons/app_icons.dart';
@@ -15,22 +16,11 @@ Future<void> showInfoTipDialog(
   String? title,
   required String message,
 }) =>
-    showDialog<void>(
-      context: context,
-      builder: (BuildContext ctx) {
-        // 不显式写 TextStyle：AlertDialog 的背景 / 圆角 / 标题 / 正文 /
-        // 按钮样式全部由全局 dialogTheme 接管，切主题自动跟随。
-        return AlertDialog(
-          title: title == null ? null : Text(title),
-          content: Text(message),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('知道了'),
-            ),
-          ],
-        );
-      },
+    AppDialog.show<void>(
+      context,
+      title: title,
+      content: Text(message),
+      dismissLabel: '知道了',
     );
 
 /// 紧跟在 label 旁的小 ⓘ 图标。

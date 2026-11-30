@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:yuan/components/components.dart' show AppDivider;
 
 import '../../../../styles/app_decorations.dart';
 import '../../../../styles/app_typography.dart';
@@ -91,7 +92,7 @@ class _AboutRow extends StatelessWidget {
             ),
           ),
         ),
-        Divider(
+        AppDivider(
           color: tokens.divider,
           height: 1,
           thickness: AppBorder.thin,

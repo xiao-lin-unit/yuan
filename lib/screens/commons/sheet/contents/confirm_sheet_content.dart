@@ -7,6 +7,7 @@ import 'package:yuan/screens/commons/sheet/parts/sheet_primitives.dart';
 import 'package:yuan/screens/commons/sheet/sheet_models.dart';
 import 'package:yuan/styles/sheet_tokens.dart';
 import 'package:yuan/styles/theme_tokens.dart';
+import 'package:yuan/components/components.dart' show AppFeedback;
 
 /// 原型 ②「危险确认」：居中圆形语义图标徽章 + 大标题 + 两行说明 +
 /// 「再想想 / 确认删除」双按钮 + 不可撤销注释。
@@ -82,9 +83,7 @@ class _ConfirmSheetContentState extends State<ConfirmSheetContent> {
       SheetActions.close(context);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$e')),
-      );
+      AppFeedback.of(context).error('$e');
     } finally {
       if (mounted) setState(() => _saving = false);
     }

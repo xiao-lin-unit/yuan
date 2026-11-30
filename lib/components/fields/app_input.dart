@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import '../form/field_config.dart';
-import '../tokens/app_spacing.dart';
 import 'configs.dart';
 
 /// 【所属模块】components/fields · 字段控件

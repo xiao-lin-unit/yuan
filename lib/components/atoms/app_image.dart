@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import '../tokens/app_metrics.dart';
-import '../tokens/app_spacing.dart';
 
 /// 【所属模块】components/atoms · 基础族
 /// 【实现功能】统一图片占位 / 错误态 / 圆角；不写死色值与尺寸，全部取 colorScheme 与 AppRadius。
@@ -51,7 +50,7 @@ class AppImage extends StatelessWidget {
           height: height,
           fit: fit,
           semanticLabel: semanticLabel,
-          errorBuilder: (_, __, ___) => placeholder,
+          errorBuilder: (_, _, _) => placeholder,
         ),
       ),
     );

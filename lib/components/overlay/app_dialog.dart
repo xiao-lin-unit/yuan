@@ -6,7 +6,7 @@ import '../tokens/app_metrics.dart';
 /// 【所属模块】components/overlay · 浮层族
 /// 【实现功能】Dialog 统一入口；`AppDialog.confirm()` 收口 ConfirmDialog / MessageBox，层叠取 AppOverlaySpec.dialog（AppZIndex.dialog）。
 /// 【使用限制】业务页面禁止直接 showDialog，一律走本组件或 AppFeedback.confirm；`danger=true` 时确认按钮取 colorScheme.error / onError；barrierDismissible 取 spec。
-/// 【入参与结果】`AppDialog.show<T>(context, {title, content, builder})` 返回 Future<T?>；`confirm(context, title, {content, danger})` 返回 Future<bool>。
+/// 【入参与结果】`AppDialog.show<T>(context, {title, content, builder, dismissLabel})` 返回 Future<T?>，dismissLabel 可覆盖默认「关闭」文案；`confirm(context, title, {content, danger})` 返回 Future<bool>。
 /// 【异常与调用方处理】context 不可用时 showDialog 抛异常并由调用方自行 try/catch；用户点遮罩关闭时 confirm 返回 false，调用方不要把它当异常。
 class AppDialog {
   const AppDialog._();
@@ -16,6 +16,7 @@ class AppDialog {
     String? title,
     Widget? content,
     Widget Function(BuildContext)? builder,
+    String? dismissLabel,
   }) {
     final spec = AppOverlaySpec.dialog;
     return showDialog<T>(
@@ -30,7 +31,7 @@ class AppDialog {
         actions: [
           TextButton(
               onPressed: () => Navigator.of(ctx).pop(),
-              child: Text(AppL10n.close)),
+              child: Text(dismissLabel ?? AppL10n.close)),
         ],
       ),
     );

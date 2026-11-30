@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../contracts/app_overlay.dart';
 import '../crosscutting/app_l10n.dart';
-import '../tokens/app_elevation.dart';
 
 /// 【所属模块】components/overlay · 浮层族
 /// 【实现功能】全局阻塞 Loading；层叠取 AppOverlaySpec.hud（AppZIndex.hud），并强制 AbsorbPointer 阻止下层交互。

@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:yuan/components/components.dart'
+    show AppDialog, AppFeedback, AppTokens;
 
 import '../commons/empty/app_empty_state.dart';
 import '../commons/function/app_function_layout.dart';
@@ -281,9 +283,7 @@ class _CategoryManagementScreenState
       await action();
     } catch (e) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$e')),
-      );
+      AppFeedback.of(context).error('$e');
     }
   }
 
@@ -306,8 +306,11 @@ class _CategoryManagementScreenState
         content: TextField(
           controller: input,
           keyboardType: TextInputType.number,
-          decoration: const InputDecoration(
+          // 强交互弹层（带输入 + 自定义返回值）按规范 0.1 第 3 条走手写逃生口，
+          // 但输入框装饰统一取组件库 AppTokens，不再自己拼 InputDecoration。
+          decoration: InputDecoration(
             helperText: '数字越小越靠前',
+            helperStyle: AppTokens.of(ctx).inputDecoration.helperStyle,
           ),
         ),
         actions: <Widget>[
@@ -341,29 +344,17 @@ class _CategoryManagementScreenState
     CategoryRecord record,
   ) async {
     if (record.preset) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('预设分类不能删除，但可以隐藏——点「在用」就行。')),
-      );
+      AppFeedback.of(context)
+          .warning('预设分类不能删除，但可以隐藏——点「在用」就行。');
       return;
     }
-    final bool? ok = await showDialog<bool>(
-      context: context,
-      builder: (BuildContext ctx) => AlertDialog(
-        title: const Text(_kDeleteTitle),
-        content: Text('删除「${record.name}」？\n$_kDeleteBody'),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('再想想'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('确认删除'),
-          ),
-        ],
-      ),
+    final bool ok = await AppDialog.confirm(
+      context,
+      _kDeleteTitle,
+      content: '删除「${record.name}」？\n$_kDeleteBody',
+      danger: true,
     );
-    if (ok != true || !context.mounted) return;
+    if (!ok || !context.mounted) return;
     await _run(
       context,
       () => controller.delete(record.id!),
