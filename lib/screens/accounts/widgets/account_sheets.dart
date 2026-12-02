@@ -5,7 +5,8 @@ import 'package:provider/provider.dart';
 
 import '../../../database/account/account_record.dart';
 import '../../../database/account/credit_card_rule.dart';
-import '../../../database/category/category_record.dart' show CategoryKind;
+import '../../../database/category/category_record.dart'
+    show CategoryIconKind, CategoryKind, CategoryRecord;
 import '../../../service/account_controller.dart';
 import '../../../service/category_controller.dart';
 import '../../../service/credit_card_account_controller.dart';
@@ -14,6 +15,7 @@ import '../../../styles/app_decorations.dart';
 import '../../../utils/money_format.dart';
 import 'package:yuan/components/icons/app_icons.dart';
 import 'package:yuan/components/sheet/app_sheet_shell.dart';
+import 'package:yuan/components/sheet/contents/category_picker_sheet_content.dart';
 import 'package:yuan/components/sheet/contents/category_sheet_content.dart';
 import 'package:yuan/components/sheet/contents/confirm_sheet_content.dart';
 import 'package:yuan/components/sheet/contents/form_sheet_content.dart';
@@ -22,6 +24,7 @@ import 'package:yuan/components/sheet/sheet_form_items.dart';
 import 'package:yuan/components/sheet/sheet_models.dart';
 import 'package:yuan/styles/spec/app_spec.dart';
 import '../../../styles/app_typography.dart';
+import '../../../styles/sheet_tokens.dart';
 
 // ── 模块私有文案 / 校验上限（样式一律走全局令牌）────────────────
 const String _kNameHint = '例如：工资卡、微信零钱、公积金';
@@ -108,6 +111,23 @@ Future<AccountKind?> showAccountKindPicker(BuildContext context) =>
       ),
     );
 
+/// 把分类记录映射成类型选择组件的候选项：**图标就是用户在「新增分类」
+/// 里选 / 上传的那个**，不是另写一套图标表。内置图标走 [AppIcons] 的固定
+/// 彩色徽章，上传图走统一图片层，坏数据退到名称首字。
+List<CategoryPick<Object>> _expensePicks(BuildContext context) => context
+    .read<CategoryController>()
+    .visible(CategoryKind.expense)
+    .map((CategoryRecord c) => CategoryPick<Object>(
+          value: c.id ?? 0,
+          label: c.name,
+          icon: c.icon.kind == CategoryIconKind.icon
+              ? AppIcons.categoryIcon(c.icon.value)
+              : null,
+          image: c.icon.imageRef,
+          fallbackText: c.name.isEmpty ? '·' : c.name.substring(0, 1),
+        ))
+    .toList(growable: false);
+
 /// ① 新增 / 编辑账户。**同一个 FormSheetContent**，但表单项与提交
 /// 处理器按 [kind] 分开：储蓄类走 [savings]，信用卡走 [credit]。
 Future<void> showAccountEditorSheet(
@@ -121,11 +141,8 @@ Future<void> showAccountEditorSheet(
   final AccountRecord? editing = account;
   final formController = FormSheetController();
 
-  // 可见支出分类，给「绑定用途」多选标签用（3.5，仅储蓄类里的受限账户）。
-  final List<SheetTag<Object>> bindingOptions =
-      context.read<CategoryController>().visible(CategoryKind.expense)
-          .map((c) => SheetTag<Object>(value: c.id ?? 0, label: c.name))
-          .toList(growable: false);
+  // 可见支出分类，给「绑定用途」的分类网格选择器用（3.5，受限账户专属）。
+  final List<CategoryPick<Object>> bindingPicks = _expensePicks(context);
 
   await AppSheetShell.show<SheetFormValues>(
     context,
@@ -181,12 +198,6 @@ Future<void> showAccountEditorSheet(
           ),
         ),
 
-        const SheetFormSingleLineTextItem(
-          key: 'note',
-          label: '备注',
-          hint: '例如：工资入账账户 / 房租储蓄',
-        ),
-
         // ── 储蓄类专属：开户余额 / 投资账户期初、受限开关与绑定用途 ──
         // 【本轮】K4 新增时录「可用金额」（用户此前已在使用的账户里真实
         // 有多少钱）+ 可选「转入金额」；两者都只在新建时出现，编辑态不显示，
@@ -229,13 +240,20 @@ Future<void> showAccountEditorSheet(
               label: '计入可用余额',
               initialValue: editing?.isLiquid ?? false,
             ),
-            SheetFormTagsItem(
+            SheetFormCustomItem(
               key: 'bindings',
               label: '绑定支出类型',
-              options: bindingOptions,
-              initialSelected: editing == null
+              initialValue: editing == null
                   ? const <Object>{}
                   : Set<Object>.from(catalog.bindingsOf(editing.id!)),
+              builder: (BuildContext ctx, ValueChanged<Object?> onChanged) =>
+                  _BindingPickerField(
+                picks: bindingPicks,
+                initial: editing == null
+                    ? const <Object>{}
+                    : Set<Object>.from(catalog.bindingsOf(editing.id!)),
+                onChanged: onChanged,
+              ),
             ),
             const SheetFormNoteItem(
               key: 'bindTip',
@@ -292,6 +310,14 @@ Future<void> showAccountEditorSheet(
             align: TextAlign.start,
           ),
         ],
+
+        // 备注是次要内容，统一放最后：先主后次（名称 / 具体类型 /
+        // 各类型专属核心字段 / 绑定用途 / 说明），最后才是可填可不填的备注。
+        const SheetFormSingleLineTextItem(
+          key: 'note',
+          label: '备注',
+          hint: '例如：工资入账账户 / 房租储蓄',
+        ),
       ],
     ),
   );
@@ -855,44 +881,26 @@ Future<void> showAccountBindingsSheet(
   if (account.type == AccountType.socialSecurity) {
     throw StateError('社保账户不能绑定支出类型');
   }
-  final formController = FormSheetController();
-  final List<SheetTag<Object>> options =
-      context.read<CategoryController>().visible(CategoryKind.expense)
-          .map((c) => SheetTag<Object>(value: c.id ?? 0, label: c.name))
-          .toList(growable: false);
-  await AppSheetShell.show<SheetFormValues>(
+  final List<CategoryPick<Object>> picks = _expensePicks(context);
+  final Set<Object> initial =
+      Set<Object>.from(catalog.bindingsOf(account.id!));
+  // 与「新增账户」的绑定字段共用同一个类型选择组件：不再把全部分类
+  // 平铺成一列标签，点选在 4 列图标网格里完成，取消不改库。
+  final Set<Object>? result = await AppSheetShell.show<Set<Object>>(
     context,
-    header: SheetHeader(
+    header: const SheetHeader(
       title: '可支付支出类型',
       centered: true,
-      leading: const SheetCancelAction(),
-      trailing: SheetTextAction(
-        label: '保存',
-        emphasized: true,
-        onTap: formController.submit,
-      ),
+      leading: SheetCloseButton(),
     ),
-    child: FormSheetContent(
-      controller: formController,
-      onSubmit: (SheetFormValues values) => savings.setBindings(
-        account.id!,
-        values.tags('bindings').whereType<int>().toSet(),
-      ),
-      items: <SheetFormItem>[
-        SheetFormTagsItem(
-          key: 'bindings',
-          label: '请选择允许使用该账户支付的支出类型',
-          options: options,
-          initialSelected: Set<Object>.from(catalog.bindingsOf(account.id!)),
-        ),
-        const SheetFormNoteItem(
-          key: 'bindTip',
-          text: _kBindTip,
-          align: TextAlign.start,
-        ),
-      ],
+    child: CategoryPickerSheetContent<Object>(
+      items: picks,
+      initialSelected: initial,
+      hint: _kBindTip,
     ),
   );
+  if (result == null) return;
+  await savings.setBindings(account.id!, result.whereType<int>().toSet());
 }
 
 /// ③ 归档 / 恢复账户（3.7）。写库成功才关弹层。
@@ -1210,6 +1218,99 @@ String? _dayError(String raw, String label) {
 /// 【历史脏数据兜底】旧记录形态若已不在清单里（例如「其他资金账户 +
 /// 信用卡」），直接回退到该类别默认形态，不再把错配值补进下拉候选 ——
 /// 这正是本轮要求的「其他类型账户中将信用卡类型删除」。
+/// 「绑定支出类型」表单字段：一行摘要 + 点开分类网格选择器。
+///
+/// 主表单不再把全部分类平铺；选择结果以 `Set<Object>` 写回表单值，
+/// `_saveAccount` 仍用 `values.tags('bindings')` 读取，保存链路一行未改。
+class _BindingPickerField extends StatefulWidget {
+  const _BindingPickerField({
+    required this.picks,
+    required this.initial,
+    required this.onChanged,
+  });
+
+  final List<CategoryPick<Object>> picks;
+  final Set<Object> initial;
+  final ValueChanged<Object?> onChanged;
+
+  @override
+  State<_BindingPickerField> createState() => _BindingPickerFieldState();
+}
+
+class _BindingPickerFieldState extends State<_BindingPickerField> {
+  late Set<Object> _selected;
+
+  @override
+  void initState() {
+    super.initState();
+    _selected = Set<Object>.of(widget.initial);
+  }
+
+  Future<void> _open() async {
+    final Set<Object>? result = await AppSheetShell.show<Set<Object>>(
+      context,
+      header: const SheetHeader(
+        title: '选择支出分类',
+        centered: true,
+        leading: SheetCloseButton(),
+      ),
+      child: CategoryPickerSheetContent<Object>(
+        items: widget.picks,
+        initialSelected: _selected,
+        hint: '可多选；未选择表示不限制用途。',
+      ),
+    );
+    if (result == null || !mounted) return;
+    setState(() => _selected = Set<Object>.of(result));
+    widget.onChanged(Set<Object>.of(result));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppComponentColors component = AppColorSpec.component(context);
+    final List<String> names = widget.picks
+        .where((CategoryPick<Object> p) => _selected.contains(p.value))
+        .map((CategoryPick<Object> p) => p.label)
+        .toList(growable: false);
+    final String summary = names.isEmpty
+        ? '未选择表示不限制用途'
+        : '${names.join('、')}（共 ${names.length} 个）';
+    return GestureDetector(
+      onTap: _open,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacingSpec.gapSm,
+          vertical: AppSpacingSpec.gapXs,
+        ),
+        decoration: BoxDecoration(
+          color: component.badge,
+          borderRadius: BorderRadius.circular(AppRadiusSpec.field),
+        ),
+        child: Row(
+          children: <Widget>[
+            Expanded(
+              child: Text(
+                summary,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.appText.caption
+                    .copyWith(color: component.onChipIdle),
+              ),
+            ),
+            const SizedBox(width: AppSpacingSpec.gapXxs),
+            Icon(
+              AppIcons.chevronRight,
+              size: AppSheetSize.categoryIconSize,
+              color: component.onChipIdle,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _TypeField extends StatefulWidget {
   const _TypeField({
     required this.kind,

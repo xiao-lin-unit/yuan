@@ -165,9 +165,14 @@ final class SheetFormCustomItem extends SheetFormItem {
   const SheetFormCustomItem({
     required super.key,
     required this.builder,
+    this.initialValue,
     super.label,
     super.dividerAbove,
   });
+
+  /// 自定义控件的初值。不传时表单值为 null；需要带出编辑态已有选择
+  /// （如「绑定支出类型」的多选集合）时传入，由公共组件统一收集。
+  final Object? initialValue;
 
   /// [onChanged] 让自定义控件也能把值写回表单，由公共组件统一收集。
   final Widget Function(BuildContext context, ValueChanged<Object?> onChanged)

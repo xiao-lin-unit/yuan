@@ -124,6 +124,7 @@ export 'scaffold/app_page_scaffold.dart';
 
 // sheet/ —— 由旧 commons 层迁入（旧层已删除）
 export 'sheet/app_sheet_shell.dart';
+export 'sheet/contents/category_picker_sheet_content.dart';
 export 'sheet/contents/category_sheet_content.dart';
 export 'sheet/contents/confirm_sheet_content.dart';
 export 'sheet/contents/form_sheet_content.dart';

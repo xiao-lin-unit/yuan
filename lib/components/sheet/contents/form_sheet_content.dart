@@ -161,8 +161,11 @@ class _FormSheetContentState extends State<FormSheetContent> {
           _values[key] = Set<Object>.of(initialSelected);
         case SheetFormToggleItem(:final String key, :final bool initialValue):
           _values[key] = initialValue;
-        case SheetFormCustomItem(:final String key):
-          _values[key] = null;
+        case SheetFormCustomItem(
+            :final String key,
+            :final Object? initialValue
+          ):
+          _values[key] = initialValue;
         case SheetFormNoteItem(:final String key):
           _values[key] = null;
       }
