@@ -4,6 +4,7 @@ import 'package:table_calendar/table_calendar.dart';
 import '../../screens/commons/icons/app_icons.dart';
 import '../app_typography.dart';
 import '../theme_tokens.dart';
+import '../spec/app_spec.dart';
 
 // ── 适配层私有尺寸（只服务本文件）──────────────────────────────
 const int _kMaxMarkers = 3;
@@ -98,7 +99,7 @@ class AppCalendarStyle {
         rowDecoration: const BoxDecoration(),
         tableBorder: TableBorder.all(
           color: divider.withValues(alpha: AppOpacity.outline),
-          width: AppBorder.thin,
+          width: AppBorderSpec.hairline,
         ),
         tablePadding: const EdgeInsets.only(bottom: AppSpacing.md),
         cellMargin: const EdgeInsets.all(AppSpacing.xxs),
@@ -163,7 +164,7 @@ class AppCalendarStyle {
         ),
         decoration: BoxDecoration(
           border: Border(
-            bottom: BorderSide(color: divider, width: AppBorder.thin),
+            bottom: AppBorderSpec.sideOf(cs, color: divider),
           ),
         ),
       );

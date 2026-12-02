@@ -143,6 +143,8 @@ abstract final class AppIconSize {
 }
 
 /// 描边宽度：常规 0.5dp 发丝线，强调 1dp。
+/// 【样式规格层】对外统一消费入口在 `styles/spec/app_border_spec.dart`
+/// （`AppBorderSpec.hairline / emphasis`）；这里保留别名转发，不另写数字。
 ///
 /// 旧版 1dp / 2dp 在高分屏上等于 2~4 个物理像素，加上中灰实色，
 /// 全屏卡片、列表、输入框都被框出很深的分界。本轮再收一档，并把两个值

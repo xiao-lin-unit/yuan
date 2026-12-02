@@ -4,6 +4,7 @@ import 'package:yuan/screens/commons/icons/app_icons.dart';
 import 'package:yuan/styles/app_stroke.dart';
 import 'package:yuan/styles/app_typography.dart';
 import 'package:yuan/styles/theme_tokens.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 主题种子预设。
 class ColorSetting {
@@ -109,12 +110,7 @@ class ThemeSetting {
         // 选中标记跟随**当前主题色**：由 cs.primary 与 surface 插值出明确
         // 可辨的 tonal 底，换主题时导航与整屏品牌色保持一致。
         // （口径变更：旧版用解耦固定蓝语义色，用户要求「主题色要明显」。）
-        indicatorColor: Color.lerp(
-              cs.surface,
-              cs.primary,
-              AppColorEmphasis.accentTint,
-            ) ??
-            cs.surfaceContainerHigh,
+        indicatorColor: AppColorSpec.specialOf(cs).selectedTint,
         // 药丸 indicator 是 M3 最显眼的出厂感，换成收敛的圆角小块。
         indicatorShape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.item),
@@ -143,12 +139,7 @@ class ThemeSetting {
       NavigationRailThemeData(
         backgroundColor: cs.surfaceContainer,
         elevation: 0,
-        indicatorColor: Color.lerp(
-              cs.surface,
-              cs.primary,
-              AppColorEmphasis.accentTint,
-            ) ??
-            cs.surfaceContainerHigh,
+        indicatorColor: AppColorSpec.specialOf(cs).selectedTint,
         indicatorShape: const StadiumBorder(),
         selectedIconTheme: IconThemeData(
           size: AppIconSize.large,
@@ -244,12 +235,12 @@ class ThemeSetting {
       // 未聚焦指示线以前用 onSurfaceVariant（接近正文色），在 filled
       // 容器底边画出一圈深色墙；改走 AppStroke 的低对比中性色。
       // 聚焦 / 错误仍用语义实色 + 稍宽，保证功能可辨识。
-      border: line(AppStroke.colorFor(cs), AppBorder.thin),
-      enabledBorder: line(AppStroke.colorFor(cs), AppBorder.thin),
-      focusedBorder: line(cs.primary, AppBorder.focused),
-      errorBorder: line(cs.error, AppStroke.emphasisWidth),
-      focusedErrorBorder: line(cs.error, AppBorder.focused),
-      disabledBorder: line(cs.onSurface.withValues(alpha: AppOpacity.disabledContainer), AppBorder.thin),
+      border: line(AppStroke.colorFor(cs), AppBorderSpec.hairline),
+      enabledBorder: line(AppStroke.colorFor(cs), AppBorderSpec.hairline),
+      focusedBorder: line(cs.primary, AppBorderSpec.emphasis),
+      errorBorder: line(cs.error, AppBorderSpec.emphasis),
+      focusedErrorBorder: line(cs.error, AppBorderSpec.emphasis),
+      disabledBorder: line(cs.onSurface.withValues(alpha: AppOpacity.disabledContainer), AppBorderSpec.hairline),
       // 表单里的 label / 输入文字统一收一档：16px 在 48dp 行里显得又大又顶。
       hintStyle: textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
       labelStyle: textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
@@ -407,12 +398,7 @@ class ThemeSetting {
   /// 原生 Chip 与少数遗留调用点。
   static ChipThemeData chipTheme(ColorScheme cs, AppThemeTokens t) {
     final base = t.card;
-    final selected = Color.lerp(
-          cs.surface,
-          cs.primary,
-          AppColorEmphasis.accentTint,
-        ) ??
-        cs.surfaceContainerHigh;
+    final selected = AppColorSpec.specialOf(cs).selectedTint;
     final disabled =
         cs.onSurface.withValues(alpha: AppOpacity.disabledContainer);
     return ChipThemeData(
@@ -631,8 +617,7 @@ class ThemeSetting {
       todayBackgroundColor:
           WidgetStateProperty.resolveWith<Color?>((Set<WidgetState> states) =>
               states.contains(WidgetState.selected) ? cs.primary : null),
-      todayBorder:
-          BorderSide(color: cs.primary, width: AppStroke.emphasisWidth),
+      todayBorder: AppBorderSpec.focusedSideOf(cs),
       yearStyle: textTheme.bodyMedium?.copyWith(color: cs.onSurface),
       yearForegroundColor: yearForeground,
       yearBackgroundColor: yearBackground,
@@ -712,11 +697,11 @@ class ThemeSetting {
           ),
           overlayColor: _overlayColor(cs),
           side: WidgetStateProperty.resolveWith<BorderSide?>(
-            (Set<WidgetState> states) => BorderSide(
+            (Set<WidgetState> states) => AppBorderSpec.sideOf(
+              cs,
               color: states.contains(WidgetState.selected)
                   ? Colors.transparent
                   : t.divider,
-              width: AppBorder.thin,
             ),
           ),
           shape: WidgetStateProperty.all<OutlinedBorder?>(

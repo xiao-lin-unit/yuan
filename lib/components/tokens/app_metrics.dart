@@ -9,6 +9,9 @@ class AppRadius {
   static const double xs = 4, sm = 8, md = 12, lg = 16, pill = 999;
 }
 
+/// 【镜像同步纪律】这里与 `styles/AppStroke.width` / `styles/spec/AppBorderSpec`
+/// 是同一档线宽的两个视图（组件库不反向 import styles，避免库循环依赖）。
+/// 三处数值必须一致，验证脚本会逐轮核对；改线宽请改 `AppStroke.width`。
 class AppBorder {
   const AppBorder._();
 

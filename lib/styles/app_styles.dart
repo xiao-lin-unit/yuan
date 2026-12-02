@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'app_decorations.dart';
 import 'app_typography.dart';
 import 'theme_tokens.dart';
+import 'spec/app_spec.dart';
 
 /// 全局样式门面（唯一允许业务层直接引用的样式入口）。
 ///
@@ -20,8 +21,8 @@ abstract final class AppStyles {
   // ── 间距 / 圆角（全局令牌别名）──────────────────────────────
   static const double pageHPadding = AppSpacing.md;
   static const double sectionGap = AppSpacing.md;
-  static const double cardRadius = AppRadius.card;
-  static const double itemRadius = AppRadius.item;
+  static const double cardRadius = AppRadiusSpec.hero;
+  static const double itemRadius = AppRadiusSpec.itemLoose;
 
   // ── 语义文字角色（无颜色，需要颜色请用 context.appText.xxx）──
   static const TextStyle userNameStyle = AppTypography.userName;

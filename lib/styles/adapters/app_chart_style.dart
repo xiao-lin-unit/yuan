@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app_typography.dart';
 import '../color_math.dart';
 import '../theme_tokens.dart';
+import '../spec/app_spec.dart';
 
 /// fl_chart 的**唯一**样式适配层。
 ///
@@ -71,7 +72,7 @@ class AppChartStyle {
 
   FlBorderData borderData() => FlBorderData(
         show: true,
-        border: Border.all(color: grid, width: AppBorder.thin),
+        border: AppBorderSpec.outlineOf(cs, color: grid),
       );
 
   /// 统一的四边标题：只显示左轴与底轴，右/上轴关闭。

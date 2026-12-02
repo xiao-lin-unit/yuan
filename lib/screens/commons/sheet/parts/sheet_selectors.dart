@@ -5,16 +5,17 @@ import 'package:yuan/screens/commons/sheet/sheet_models.dart';
 import 'package:yuan/styles/color_math.dart';
 import 'package:yuan/styles/sheet_tokens.dart';
 import 'package:yuan/styles/theme_tokens.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 // ── 组件私有常量（只服务本文件）────────────────────────────────
 const double _kTagHeight = 40;
-const double _kTagHPadding = AppSpacing.md;
-const double _kTagGap = AppSpacing.xs;
+const double _kTagHPadding = AppSpacingSpec.gapMd;
+const double _kTagGap = AppSpacingSpec.gapXs;
 const double _kOptionContainerRadius = AppRadius.card;
-const double _kOptionIconGap = AppSpacing.md;
-const double _kOptionHPadding = AppSpacing.md;
-const double _kTileGap = AppSpacing.sm;
-const double _kTileLabelGap = AppSpacing.xs;
+const double _kOptionIconGap = AppSpacingSpec.gapMd;
+const double _kOptionHPadding = AppSpacingSpec.gapMd;
+const double _kTileGap = AppSpacingSpec.gapSm;
+const double _kTileLabelGap = AppSpacingSpec.gapXs;
 
 /// 胶囊标签组：选中项 primaryContainer 底 + onPrimaryContainer 文字 + 勾。
 /// 复用在「编辑资料」的标签行与「分类选择」的最近使用行。
@@ -131,10 +132,7 @@ class SheetOptionList<T> extends StatelessWidget {
         decoration: BoxDecoration(
           color: p.glassColor,
           borderRadius: BorderRadius.circular(_kOptionContainerRadius),
-          border: Border.all(
-            color: p.glassBorder,
-            width: AppBorder.thin,
-          ),
+          border: AppBorderSpec.outlineOf(p.cs, color: p.glassBorder),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -245,13 +243,16 @@ class _OptionLeading<T> extends StatelessWidget {
         decoration: BoxDecoration(
           color: swatch,
           shape: BoxShape.circle,
-          border: Border.all(
+          border: AppBorderSpec.outlineOf(
+            p.cs,
             // 按 WCAG 相对亮度自动选黑/白：8 个种子色深浅不一，
             // 固定白环在浅色上会糊掉，固定黑环在深色上又看不清。
             color: selected
                 ? ColorMath.onColorFor(swatch)
                 : p.dividerColor.withValues(alpha: AppOpacity.outline),
-            width: selected ? AppBorder.focused : AppBorder.thin,
+            width: selected
+                ? AppBorderSpec.emphasis
+                : AppBorderSpec.hairline,
           ),
           // A 标准：无光晕。
         ),
@@ -348,9 +349,9 @@ class _CategoryTile<T> extends StatelessWidget {
             decoration: BoxDecoration(
               color: selected ? cs.primaryContainer : cs.surfaceContainerHighest,
               borderRadius: BorderRadius.circular(AppSheetRadius.tile),
-              border: Border.all(
+              border: AppBorderSpec.outlineOf(
+                cs,
                 color: selected ? cs.primary : cs.outlineVariant,
-                width: AppBorder.thin,
               ),
             ),
             alignment: Alignment.center,

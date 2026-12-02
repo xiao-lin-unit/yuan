@@ -16,6 +16,12 @@ import 'package:material_ui/material_ui.dart';
 /// 改一处即可整体调节，禁止组件里再写 `cs.outline` / `cs.outlineVariant`
 /// / `cs.onSurfaceVariant` 当边框色。
 ///
+/// 【分层】本文件是**线宽 / 线色的唯一数值真源**；组件不该直接调它，
+/// 统一从 `styles/spec/app_border_spec.dart` 的 `AppBorderSpec` 取工厂。
+/// 规格层只桥接不复制数字，所以改这里一处、全软件同步。
+/// **是否显示边框不由本层决定**：见 `AppDecorations` / `AppSurface` 的
+/// `border` 逃生口，显隐归具体组件自己控制。
+///
 /// 【本轮：全项目边框收细】这里是**唯一的线宽真源**：
 /// `AppBorder.thin` / `AppBorder.focused` 都桥接到下面两个常量，
 /// 组件库 `kit.AppBorder.width` / `widthFocused` 按同一档取值。

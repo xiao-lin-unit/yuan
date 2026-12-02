@@ -6,6 +6,7 @@ import 'package:yuan/screens/commons/sheet/sheet_models.dart';
 import 'package:yuan/styles/app_icon_tone.dart';
 import 'package:yuan/styles/sheet_tokens.dart';
 import 'package:yuan/styles/theme_tokens.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 // ── 壳 / 内容之间的唯一契约 ─────────────────────────────────────
 //
@@ -50,9 +51,9 @@ abstract final class SheetActions {
 
 // ── 组件私有常量（只服务本文件；尺寸仍引用全局令牌）────────────
 const double _kHeaderTrailingMinWidth = kMinTapTarget;
-const double _kCaptionGap = AppSpacing.xs;
+const double _kCaptionGap = AppSpacingSpec.gapXs;
 const double _kChangePillHeight = 32;
-const double _kChangePillHPadding = 12;
+const double _kChangePillHPadding = AppSpacingSpec.gapSm;
 const double _kCloseButtonSize = 40;
 
 /// 顶部拖拽把手：36×4 圆角短条。
@@ -244,9 +245,9 @@ class SheetChangePill extends StatelessWidget {
       decoration: BoxDecoration(
         color: p.selectedTint,
         borderRadius: BorderRadius.circular(AppSheetRadius.pill),
-        border: Border.all(
+        border: AppBorderSpec.outlineOf(
+          p.cs,
           color: p.cs.primary.withValues(alpha: AppOpacity.outline),
-          width: AppBorder.thin,
         ),
       ),
       alignment: Alignment.center,

@@ -21,6 +21,7 @@ import '../commons/function/app_function_layout.dart';
 import '../commons/function/app_paginator.dart';
 import '../commons/icons/app_icons.dart';
 import 'widgets/account_sheets.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 // ── 页面私有内容 ─────────────────────────────────────────────────
 const String _kNotFoundTitle = '账户不存在';
@@ -385,20 +386,17 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
   /// `primaryContainer / onPrimaryContainer` 配对，对比度由 ColorScheme
   /// 保证，且 A 旋钮提高 container 饱和度后色相足够明显。
   Widget _kindBadge(BuildContext context, AccountRecord account) {
-    final cs = Theme.of(context).colorScheme;
+    final AppComponentColors colors = AppColorSpec.component(context);
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: AppSpacing.xxs,
-      ),
+      padding: AppSpacingSpec.badge,
       decoration: BoxDecoration(
-        color: cs.primaryContainer,
-        borderRadius: BorderRadius.circular(AppRadius.small),
+        color: colors.primaryContainer,
+        borderRadius: BorderRadius.circular(AppRadiusSpec.card),
       ),
       child: Text(
         account.kind.label,
         style: context.appText.caption.copyWith(
-          color: cs.onPrimaryContainer,
+          color: colors.onPrimaryContainer,
           fontWeight: FontWeight.w600,
         ),
       ),

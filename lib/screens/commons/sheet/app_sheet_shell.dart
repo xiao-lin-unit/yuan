@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:yuan/screens/commons/sheet/parts/sheet_primitives.dart';
 import 'package:yuan/styles/sheet_tokens.dart';
 import 'package:yuan/styles/theme_tokens.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 全软件**唯一**的 Sheet 外壳。
 ///
@@ -169,10 +170,7 @@ class AppSheetShell extends StatelessWidget {
                       borderRadius: const BorderRadius.vertical(
                         top: Radius.circular(AppSheetRadius.modal),
                       ),
-                      border: Border.all(
-                        color: p.glassBorder,
-                        width: AppBorder.thin,
-                      ),
+                      border: AppBorderSpec.outlineOf(p.cs, color: p.glassBorder),
                       boxShadow: <BoxShadow>[
                         BoxShadow(
                           color: p.tokens.shadow.withValues(alpha: 0.10),

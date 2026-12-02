@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:yuan/styles/sheet_tokens.dart';
 import 'package:yuan/styles/theme_tokens.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 // ── 组件私有常量（只服务本文件）────────────────────────────────
 const double _kLoadingSize = 20;
@@ -119,10 +120,7 @@ class SheetPlainButton extends StatelessWidget {
       decoration: BoxDecoration(
         color: p.unselectedTint,
         borderRadius: BorderRadius.circular(AppRadius.small),
-        border: Border.all(
-          color: Theme.of(context).colorScheme.outlineVariant,
-          width: AppBorder.thin,
-        ),
+        border: AppBorderSpec.schemeOutlineOf(Theme.of(context).colorScheme),
       ),
       child: Material(
         type: MaterialType.transparency,

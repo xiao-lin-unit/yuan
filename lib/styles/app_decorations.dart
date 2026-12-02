@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app_stroke.dart';
 import 'theme_tokens.dart';
+import 'spec/app_spec.dart';
 
 /// 全软件共用的**容器装饰**工厂。
 ///
@@ -33,9 +34,9 @@ abstract final class AppDecorations {
     final cs = Theme.of(context).colorScheme;
     return BoxDecoration(
       color: cs.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(AppRadius.small),
+      borderRadius: BorderRadius.circular(AppRadiusSpec.card),
       border: border
-          ? Border.all(color: cs.outlineVariant, width: AppBorder.thin)
+          ? AppBorderSpec.schemeOutlineOf(cs)
           : null,
     );
   }
@@ -46,9 +47,9 @@ abstract final class AppDecorations {
     final cs = Theme.of(context).colorScheme;
     return BoxDecoration(
       color: cs.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(AppRadius.small),
+      borderRadius: BorderRadius.circular(AppRadiusSpec.card),
       border: border
-          ? Border.all(color: cs.outlineVariant, width: AppBorder.thin)
+          ? AppBorderSpec.schemeOutlineOf(cs)
           : null,
     );
   }
@@ -60,8 +61,8 @@ abstract final class AppDecorations {
     return BoxDecoration(
       color: cs.surface,
       borderRadius:
-          const BorderRadius.vertical(top: Radius.circular(AppRadius.sheet)),
-      border: Border.all(color: cs.outlineVariant, width: AppBorder.thin),
+          const BorderRadius.vertical(top: Radius.circular(AppRadiusSpec.sheet)),
+      border: AppBorderSpec.schemeOutlineOf(cs),
       boxShadow: <BoxShadow>[
         BoxShadow(
           color: cs.shadow.withValues(alpha: 0.08),
@@ -80,8 +81,8 @@ abstract final class AppDecorations {
     final cs = Theme.of(context).colorScheme;
     return BoxDecoration(
       color: cs.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(AppRadius.small),
-      border: Border.all(color: cs.outlineVariant, width: AppBorder.thin),
+      borderRadius: BorderRadius.circular(AppRadiusSpec.card),
+      border: AppBorderSpec.schemeOutlineOf(cs),
     );
   }
 
@@ -97,7 +98,7 @@ abstract final class AppDecorations {
     final cs = Theme.of(context).colorScheme;
     return BoxDecoration(
       color: cs.surfaceContainerHighest,
-      borderRadius: BorderRadius.circular(AppRadius.small),
+      borderRadius: BorderRadius.circular(AppRadiusSpec.card),
     );
   }
 
@@ -106,8 +107,8 @@ abstract final class AppDecorations {
     final cs = Theme.of(context).colorScheme;
     return BoxDecoration(
       color: cs.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(AppRadius.small),
-      border: AppStroke.all(context),
+      borderRadius: BorderRadius.circular(AppRadiusSpec.card),
+      border: AppBorderSpec.outlineOf(cs),
     );
   }
 }

@@ -3,17 +3,18 @@ import 'package:yuan/screens/commons/icons/app_icons.dart';
 import 'package:yuan/styles/app_decorations.dart';
 import 'package:yuan/styles/sheet_tokens.dart';
 import 'package:yuan/styles/theme_tokens.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 // ── 组件私有样式（只服务本文件，全部引用全局令牌）──────────────
 /// 单行高度取表单行令牌（50dp），不跟着多行 / 独立输入框的全局
 /// minHeight 走。「单行看起来过高」的根因就是两种控件共用一个 minHeight。
 const double _kSingleLineFieldHeight = AppSheetSize.formRowHeight;
 const double _kMultiLineFieldMinHeight = AppLayout.fieldMinHeight;
-const double _kMultiLineFieldPaddingV = AppSpacing.xs;
-const double _kFieldPaddingH = AppSpacing.sm;
+const double _kMultiLineFieldPaddingV = AppSpacingSpec.gapXs;
+const double _kFieldPaddingH = AppSpacingSpec.gapSm;
 const double _kSwitchRowMinHeight = AppSheetSize.formRowHeight;
 const double _kClearIconSize = AppIconSize.small;
-const double _kCounterGap = AppSpacing.xxs;
+const double _kCounterGap = AppSpacingSpec.gapXxs;
 
 /// 聚焦输入框时，Flutter 会用 `scrollPadding` 把输入框滚进可见区。
 /// 默认只有 20dp，键盘弹出时远不够 —— 输入框会被滚到 viewport 底部
@@ -556,9 +557,10 @@ class SheetAvatarField extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: p.unselectedTint,
                     shape: BoxShape.circle,
-                    border: Border.all(
+                    border: AppBorderSpec.outlineOf(
+                      p.cs,
                       color: p.glassColor,
-                      width: AppBorder.focused,
+                      width: AppBorderSpec.emphasis,
                     ),
                   ),
                   child: Icon(

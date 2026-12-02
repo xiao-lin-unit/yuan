@@ -3,13 +3,14 @@ import 'package:yuan/screens/commons/icons/app_icons.dart';
 import 'package:yuan/screens/commons/sheet/sheet_models.dart';
 import 'package:yuan/styles/sheet_tokens.dart';
 import 'package:yuan/styles/theme_tokens.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 // ── 组件私有常量（只服务本文件）────────────────────────────────
 const double _kTrackHeight = 4;
-const double _kTimeGap = AppSpacing.xs;
-const double _kControlsGap = AppSpacing.sm;
+const double _kTimeGap = AppSpacingSpec.gapXs;
+const double _kControlsGap = AppSpacingSpec.gapSm;
 const double _kCoverRadius = AppRadius.item;
-const double _kCoverGap = AppSpacing.md;
+const double _kCoverGap = AppSpacingSpec.gapMd;
 
 /// 原型「播放控制」弹层的内容：封面 + 标题/副标题 + 进度条 +
 /// 时间 + 5 个图标控制 + 底部两栏文字动作。
@@ -216,9 +217,10 @@ class _ProgressBar extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: p.glassColor,
                       shape: BoxShape.circle,
-                      border: Border.all(
+                      border: AppBorderSpec.outlineOf(
+                        p.cs,
                         color: p.cs.primary,
-                        width: AppBorder.focused,
+                        width: AppBorderSpec.emphasis,
                       ),
                     ),
                   ),

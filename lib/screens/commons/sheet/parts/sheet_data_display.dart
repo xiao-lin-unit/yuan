@@ -3,13 +3,14 @@ import 'package:yuan/screens/commons/sheet/sheet_models.dart';
 import 'package:yuan/styles/app_typography.dart';
 import 'package:yuan/styles/sheet_tokens.dart';
 import 'package:yuan/styles/theme_tokens.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 // ── 组件私有常量（只服务本文件）────────────────────────────────
-const double _kCardPadding = AppSpacing.sm;
-const double _kCardInnerGap = AppSpacing.sm;
+const double _kCardPadding = AppSpacingSpec.gapSm;
+const double _kCardInnerGap = AppSpacingSpec.gapSm;
 const double _kTrendMinBarHeight = 12;
-const double _kTrendLabelGap = AppSpacing.xs;
-const double _kTrendBaselineGap = AppSpacing.xxs;
+const double _kTrendLabelGap = AppSpacingSpec.gapXs;
+const double _kTrendBaselineGap = AppSpacingSpec.gapXxs;
 const double _kTrendBarTopRadius = AppSheetSize.trendBarWidth / 2;
 
 /// 指标卡：细描边圆角容器，上小标签、下大号主色数值 + 可选单位。
@@ -30,10 +31,7 @@ class SheetMetricCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.transparent,
         borderRadius: BorderRadius.circular(AppSheetRadius.metricCard),
-        border: Border.all(
-          color: p.glassBorder,
-          width: AppBorder.thin,
-        ),
+        border: AppBorderSpec.outlineOf(p.cs, color: p.glassBorder),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
