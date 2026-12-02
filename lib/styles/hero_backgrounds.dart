@@ -38,11 +38,11 @@ abstract final class HeroBackgrounds {
   /// - `assetDetail`     资产详情页摘要卡（默认 null = 不用图）
   /// - `liabilityDetail` 负债详情页摘要卡（默认 null = 不用图）
   static const Map<String, String?> byHero = <String, String?>{
-    'accounts': 'assets/images/晴空雪山.jfif',
+    'accounts': 'assets/images/热气球.jfif',
     'ledger': 'assets/images/峡谷.jfif',
-    'accountDetail': null,
-    'assetDetail': null,
-    'liabilityDetail': null,
+    'accountDetail': 'assets/images/雪山.jfif',
+    'assetDetail': 'assets/images/晴空雪山.jfif',
+    'liabilityDetail': 'assets/images/地貌.jfif',
   };
 
   /// 取某张 Hero 的背景图；未登记的 key 返回 `null`（不用图）。
