@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../contracts/app_disclosure.dart';
 import '../crosscutting/app_l10n.dart';
 import '../tokens/app_metrics.dart';
-import '../tokens/app_spacing.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 【所属模块】components/atoms · 基础族
 /// 【实现功能】悬浮按钮；单按钮与 Group 合并为同一组件的 actions 配置数组，展开状态走 AppDisclosure 受控契约。
@@ -34,7 +34,7 @@ class AppFloatButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final scheme = AppColorSpec.global(context);
     final expanded = disclosure?.isActive('float') ?? false;
     return Semantics(
       container: true,
@@ -46,7 +46,7 @@ class AppFloatButton extends StatelessWidget {
           if (expanded)
             for (final a in actions)
               Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.s2),
+                padding: const EdgeInsets.only(bottom: AppSpacingSpec.gapXs),
                 child: Semantics(
                   button: true,
                   label: a.label,

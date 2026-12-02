@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import '../tokens/app_metrics.dart';
-import '../tokens/app_spacing.dart';
 import '../layout/app_divider.dart';
 import 'app_surface.dart';
 import 'app_row_tile.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 /// 【所属模块】components/data · 业务展示族
 /// 【实现功能】分组菜单：一张中性卡里纵向排列若干行，行间只用 1dp 发丝线，48dp 触控区 + 尾随箭头。
 /// 【使用限制】受控：条目由调用方构造，组件不拼路由、不读 context 之外的 Provider；onTap 为空的行纯展示且无箭头。
@@ -31,9 +31,9 @@ class AppMenuGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final ColorScheme cs = theme.colorScheme;
+    final ColorScheme cs = AppColorSpec.global(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.pageHorizontal),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.pageInset),
       child: Container(
         decoration: AppSurface.card(context),
         clipBehavior: Clip.antiAlias,
@@ -43,8 +43,8 @@ class AppMenuGroup extends StatelessWidget {
             for (int i = 0; i < entries.length; i++) ...<Widget>[
               if (i > 0)
                 AppDivider(
-                  height: AppBorder.width,
-                  thickness: AppBorder.width,
+                  height: AppBorderSpec.hairline,
+                  thickness: AppBorderSpec.hairline,
                   color: cs.outlineVariant,
                 ),
               _MenuRow(entries[i]),
@@ -63,23 +63,23 @@ class _MenuRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final ColorScheme cs = theme.colorScheme;
+    final ColorScheme cs = AppColorSpec.global(context);
     return InkWell(
       onTap: entry.onTap,
       child: Semantics(
         button: entry.onTap != null,
         label: entry.title,
         child: Container(
-          constraints: const BoxConstraints(minHeight: AppSpacing.touchTarget),
+          constraints: const BoxConstraints(minHeight: AppSpacingSpec.touchTarget),
           padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.s4,
-            vertical: AppSpacing.s3,
+            horizontal: AppSpacingSpec.gapMd,
+            vertical: AppSpacingSpec.gapSm,
           ),
           child: Row(
             children: <Widget>[
               if (entry.icon != null) ...<Widget>[
                 Icon(entry.icon!, size: AppIconSize.md, color: cs.onSurfaceVariant),
-                const SizedBox(width: AppSpacing.s3),
+                const SizedBox(width: AppSpacingSpec.gapSm),
               ],
               Expanded(
                 child: Column(
@@ -88,7 +88,7 @@ class _MenuRow extends StatelessWidget {
                   children: <Widget>[
                     Text(entry.title, style: theme.textTheme.bodyLarge),
                     if (entry.subtitle != null) ...<Widget>[
-                      const SizedBox(height: AppSpacing.s1),
+                      const SizedBox(height: AppSpacingSpec.gapXxs),
                       Text(
                         entry.subtitle!,
                         style: theme.textTheme.bodySmall

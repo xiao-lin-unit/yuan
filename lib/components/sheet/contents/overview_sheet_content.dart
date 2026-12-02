@@ -5,6 +5,7 @@ import 'package:yuan/components/sheet/parts/sheet_primitives.dart';
 import 'package:yuan/components/sheet/sheet_models.dart';
 import 'package:yuan/styles/sheet_tokens.dart';
 import 'package:yuan/styles/theme_tokens.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 原型 ①「展示 / 概览」：并排指标卡 + 趋势胶囊 + 极简柱图 +
 /// 更新时间 + 底部渐变主操作。
@@ -42,14 +43,14 @@ class OverviewSheetContent extends StatelessWidget {
       children: <Widget>[
         SheetMetricRow(metrics: metrics),
         if (changeLabel != null) ...<Widget>[
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: AppSpacingSpec.gapMd),
           Align(
             alignment: Alignment.centerRight,
             child: SheetChangePill(label: changeLabel!),
           ),
         ],
         if (trend.isNotEmpty) ...<Widget>[
-          const SizedBox(height: AppSpacing.lg),
+          const SizedBox(height: AppSpacingSpec.gapLg),
           SheetTrendBars(points: trend),
         ],
         if (updatedAt != null) SheetCaption(text: updatedAt!),

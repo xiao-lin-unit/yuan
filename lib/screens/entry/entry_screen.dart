@@ -4,6 +4,7 @@ import 'package:yuan/components/components.dart' show AppEmpty, AppPageHeader;
 import '../../styles/theme_tokens.dart';
 import 'package:yuan/components/icons/app_icons.dart';
 import 'package:yuan/components/scaffold/app_page_scaffold.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 // ── 页面私有内容（只服务本页，样式一律走全局层）───────────────
 const String _kPageTitle = '记账';
@@ -20,13 +21,13 @@ class EntryScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppPageScaffold(
       showAppBar: false,
-      padding: const EdgeInsets.fromLTRB(0, AppSpacing.xs, 0, AppLayout.pageBottom),
+      padding: const EdgeInsets.fromLTRB(0, AppSpacingSpec.gapXs, 0, AppLayout.pageBottom),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: const <Widget>[
           AppPageHeader(_kPageTitle, subtitle: _kPageSubtitle),
-          SizedBox(height: AppSpacing.xl),
+          SizedBox(height: AppSpacingSpec.gapXl),
           AppEmpty(
             icon: AppIcons.entry,
             message: _kEmptyTitle,

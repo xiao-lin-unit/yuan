@@ -6,6 +6,7 @@ import 'package:yuan/styles/app_fixed_colors.dart';
 import 'package:yuan/styles/app_typography.dart';
 import 'package:yuan/styles/theme_tokens.dart';
 import 'package:yuan/components/function/app_floating_actions.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 // 功能入口图标底板：与 AppIconBadge 的 36dp 对齐，只服务本文件。
 const double _kGridBadgeSize = 36;
@@ -44,7 +45,7 @@ class AppFunctionGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (actions.isEmpty) return const SizedBox.shrink();
-    final cs = Theme.of(context).colorScheme;
+    final cs = AppColorSpec.global(context);
     final int perRow = columns < 1 ? 1 : columns;
 
     final List<List<AppFloatingAction>> rows = <List<AppFloatingAction>>[];
@@ -58,7 +59,7 @@ class AppFunctionGrid extends StatelessWidget {
     // 否则只有 Container + BoxDecoration 时点击反馈会消失。
     return Material(
       color: Colors.transparent,
-      borderRadius: BorderRadius.circular(AppRadius.card),
+      borderRadius: BorderRadius.circular(AppRadiusSpec.hero),
       clipBehavior: Clip.antiAlias,
       child: Ink(
         decoration: AppDecorations.card(context),
@@ -70,7 +71,7 @@ class AppFunctionGrid extends StatelessWidget {
               if (r > 0)
                 AppDivider(
                   height: 1,
-                  thickness: AppBorder.thin,
+                  thickness: AppBorderSpec.hairline,
                   color: cs.outlineVariant,
                 ),
               Row(
@@ -101,8 +102,8 @@ class AppFunctionGrid extends StatelessWidget {
           onTap: action.onPressed,
           child: Padding(
             padding: const EdgeInsets.symmetric(
-              vertical: AppSpacing.sm,
-              horizontal: AppSpacing.xxs,
+              vertical: AppSpacingSpec.gapSm,
+              horizontal: AppSpacingSpec.gapXxs,
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -114,7 +115,7 @@ class AppFunctionGrid extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: fixed.background,
                       borderRadius:
-                          BorderRadius.circular(AppRadius.small),
+                          BorderRadius.circular(AppRadiusSpec.small),
                     ),
                     child: Icon(
                       action.icon,
@@ -123,7 +124,7 @@ class AppFunctionGrid extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(height: AppSpacing.xs),
+                const SizedBox(height: AppSpacingSpec.gapXs),
                 Text(
                   action.label,
                   textAlign: TextAlign.center,

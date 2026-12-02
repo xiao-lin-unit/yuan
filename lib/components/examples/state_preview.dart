@@ -1,12 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:yuan/styles/app_typography.dart';
-import 'package:yuan/styles/theme_tokens.dart';
 import 'package:yuan/components/feedback/app_empty.dart';
 import 'package:yuan/components/icons/app_icons.dart';
 import 'package:yuan/components/scaffold/app_page_scaffold.dart';
 import 'package:yuan/components/state/app_error_state.dart';
 import 'package:yuan/components/feedback/app_progress.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
+import 'package:yuan/styles/app_typography.dart';
 
 // ── 页面私有内容 ───────────────────────────────────────────────
 const String _kPageTitle = '三态骨架预览';
@@ -74,8 +74,8 @@ class _PreviewBlock extends StatelessWidget {
       children: <Widget>[
         Padding(
           padding: const EdgeInsets.only(
-            top: AppSpacing.md,
-            bottom: AppSpacing.xs,
+            top: AppSpacingSpec.gapMd,
+            bottom: AppSpacingSpec.gapXs,
           ),
           child: Text(label, style: context.appText.sectionHeader),
         ),

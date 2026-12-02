@@ -5,11 +5,13 @@ import 'package:material_ui/material_ui.dart';
 import 'app_typography.dart';
 import 'color_math.dart';
 import 'theme_tokens.dart';
+import 'spec/app_color_spec.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 /// Sheet 专用圆角档位。
 ///
-/// 原型里的弹层比项目原有 `AppRadius.sheet(20)` 更圆、更接近 iOS sheet，
-/// 但**不修改** AppRadius.sheet —— 它还被 BottomSheetTheme / AppDecorations.sheet
+/// 原型里的弹层比项目原有 `AppRadiusSpec.sheet(20)` 更圆、更接近 iOS sheet，
+/// 但**不修改** AppRadiusSpec.sheet —— 它还被 BottomSheetTheme / AppDecorations.sheet
 /// 使用，改了会把已有弹层一起改掉。这里单独开一档，只给新 Sheet 组件用。
 abstract final class AppSheetRadius {
   static const double modal = 28;
@@ -136,7 +138,7 @@ class SheetPalette {
   final AppThemeTokens tokens;
 
   static SheetPalette of(BuildContext context) => SheetPalette._(
-        Theme.of(context).colorScheme,
+        AppColorSpec.global(context),
         context.tokens,
       );
 
@@ -215,9 +217,13 @@ class SheetPalette {
   Color get bodyText => cs.onSurface;
 
   /// A 标准：图标格不再按序号铺彩虹色相，统一中性前景。
-  Color categoryTone(int index) => cs.onSurfaceVariant;
+  /// 【统一配置标准】图标网格的固定彩色已由 `AppColorSpec.fixedIcon` 接管；
+  /// 这两个 getter 保留兼容，值改为从组件色分组取，不再各自直读角色色。
+  Color categoryTone(int index) =>
+      AppColorSpec.componentOf(cs).onChipIdle;
 
-  Color categoryTileTone(int index) => cs.surfaceContainerHighest;
+  Color categoryTileTone(int index) =>
+      AppColorSpec.componentOf(cs).badge;
 
   /// 壳已去掉 BackdropFilter；保留 getter 供回退，返回零模糊。
   ImageFilter get glassFilter => ImageFilter.blur(sigmaX: 0, sigmaY: 0);
@@ -235,7 +241,7 @@ class SheetText {
   final AppThemeTokens tokens;
 
   static SheetText of(BuildContext context) => SheetText(
-        Theme.of(context).colorScheme,
+        AppColorSpec.global(context),
         context.tokens,
       );
 

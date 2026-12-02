@@ -1,13 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:yuan/components/components.dart' as kit;
 import 'package:yuan/styles/app_stroke.dart';
+import 'package:yuan/components/tokens/app_metrics.dart' as kit;
 
 /// 【所属模块】styles/spec · 边框规格（唯一对外消费入口）
 /// 【实现功能】把「线宽 + 线条形状 + 线色」收成一张表：
 ///   宽度档 hairline / emphasis / progressStroke，工厂 side() / outline() /
 ///   focusedSide() / errorSide()，并保留 schemeSide() / schemeOutline() 供
 ///   需要 `outlineVariant` 角色色的位置使用。
+/// 【统一配置标准】全软件线宽 / 线条的唯一消费入口；`AppStroke` 与
+/// `components/tokens/AppBorder` 只在定义层出现，组件不得直接引用。
 /// 【使用限制】⚠️ **本文件不提供「是否显示边框」的开关**。显隐完全由具体组件
 ///   自己决定：`border: null` 就是不画，`border: AppBorderSpec.outlineOf(cs)`
 ///   就是画。卡片 / 列表项默认无边框、只留 `border: true` 逃生口，正是这条

@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import '../tokens/app_spacing.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 【所属模块】components/scaffold · 页面骨架族
 /// 【实现功能】页面骨架；内建 SafeArea、AppBar、bottomNav、键盘避让、点击空白收键盘，合并 PageHeader / NavBar / SafeArea / BackTop。
@@ -35,7 +35,7 @@ class AppScaffold extends StatelessWidget {
           body: SafeArea(
             child: Padding(
               padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.pageHorizontal),
+                  horizontal: AppSpacingSpec.pageInset),
               child: builder?.call(context) ?? body,
             ),
           ),

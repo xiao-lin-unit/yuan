@@ -9,6 +9,7 @@ import 'package:yuan/components/state/app_error_state.dart';
 import 'settings.dart';
 import 'styles/theme_tokens.dart';
 import 'theme.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 // ════════════════════════════════════════════════════════════════
 // 全局错误兜底
@@ -93,7 +94,7 @@ void runStartupFailure(String message) {
       home: SafeArea(
         child: Builder(
           builder: (BuildContext context) => ColoredBox(
-            color: Theme.of(context).colorScheme.surface,
+            color: AppColorSpec.global(context).surface,
             child: AppErrorState(
               title: '软件启动失败',
               description: message,
@@ -133,7 +134,7 @@ class _MinimalErrorWidget extends StatelessWidget {
         color: _scheme.surface,
         child: Center(
           child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
+            padding: const EdgeInsets.all(AppSpacingSpec.gapLg),
             child: DefaultTextStyle(
               // 不指定 fontSize：继承框架默认字号，避免写死魔法数字。
               style: TextStyle(color: _scheme.onSurface),
@@ -146,7 +147,7 @@ class _MinimalErrorWidget extends StatelessWidget {
                     size: AppIconSize.empty,
                     color: _scheme.error,
                   ),
-                  const SizedBox(height: AppSpacing.md),
+                  const SizedBox(height: AppSpacingSpec.gapMd),
                   const Text('界面出了点问题'),
                 ],
               ),

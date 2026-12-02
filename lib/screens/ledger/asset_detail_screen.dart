@@ -15,12 +15,13 @@ import 'package:yuan/components/function/app_function_grid.dart';
 import 'package:yuan/components/function/app_function_layout.dart';
 import 'package:yuan/components/icons/app_icons.dart';
 import '../../service/ledger/az_controller.dart';
-import '../../styles/app_typography.dart';
 import '../../styles/hero_backgrounds.dart';
 import '../../styles/theme_tokens.dart';
 import '../../utils/money_format.dart';
 import 'az_sheets.dart';
 import 'widgets/az_cards.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
+import '../../styles/app_typography.dart';
 
 const String _kNotFoundTitle = '资产不存在';
 const String _kNotFoundBody = '这条记录可能已被删除。';
@@ -103,7 +104,7 @@ class AssetDetailScreen extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
             child: AppSceneryFrame(
               asset: HeroBackgrounds.of('assetDetail'),
               child: AppSummaryHero(
@@ -131,35 +132,35 @@ class AssetDetailScreen extends StatelessWidget {
           // ★ 留白按层级查表，不再一路 sm 等权排队：
           //   主角 → 操作层 md（紧跟）→ 主信息组 lg（拉开）
           //   → 附表大区块 xl（最松）→ 组内 md（收紧）。
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: AppSpacingSpec.gapMd),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
             child: AppFunctionGrid(actions: actions),
           ),
-          const SizedBox(height: AppSpacing.lg),
+          const SizedBox(height: AppSpacingSpec.gapLg),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
             child: AppInfoGrid(
               items: azInfoItems(row),
               groupLabel: '资产信息',
             ),
           ),
           if (spec != null) ...<Widget>[
-            const SizedBox(height: AppSpacing.xl),
+            const SizedBox(height: AppSpacingSpec.gapXl),
             AppFunctionSection(
               title: '${spec.label} · $_kSubSection',
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
                 child: sub == null
                     ? Text(_kNoSub, style: context.appText.caption)
                     : AppInfoGrid(items: azInfoItems(sub)),
               ),
             ),
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: AppSpacingSpec.gapMd),
             AppFunctionSection(
               title: _kAttachSection,
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisSize: MainAxisSize.min,

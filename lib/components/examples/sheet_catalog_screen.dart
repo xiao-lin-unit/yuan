@@ -16,6 +16,7 @@ import 'package:yuan/styles/app_decorations.dart';
 import 'package:yuan/styles/app_typography.dart';
 import 'package:yuan/styles/sheet_tokens.dart';
 import 'package:yuan/styles/theme_tokens.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 // ── 预览页私有内容：与 6 张原型图一一对应的示例数据 ────────────
 const String _kPageTitle = 'Sheet 组件目录';
@@ -61,7 +62,7 @@ class SheetCatalogScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final cs = AppColorSpec.global(context);
     return AppPageScaffold(
       title: _kPageTitle,
       child: Column(
@@ -318,11 +319,11 @@ class _CatalogEntry extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      padding: const EdgeInsets.only(bottom: AppSpacingSpec.gapSm),
       child: Container(
         decoration: AppDecorations.item(context),
         child: ListTile(
-          leading: Icon(icon, color: Theme.of(context).colorScheme.primary),
+          leading: Icon(icon, color: AppColorSpec.global(context).primary),
           title: Text(title, style: context.appText.menuTitle),
           subtitle: Text(subtitle, style: context.appText.menuSubtitle),
           trailing: Text(

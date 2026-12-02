@@ -6,8 +6,8 @@ import 'package:yuan/components/sheet/parts/sheet_buttons.dart';
 import 'package:yuan/components/sheet/parts/sheet_primitives.dart';
 import 'package:yuan/components/sheet/sheet_models.dart';
 import 'package:yuan/styles/sheet_tokens.dart';
-import 'package:yuan/styles/theme_tokens.dart';
 import 'package:yuan/components/components.dart' show AppFeedback;
+import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 原型 ②「危险确认」：居中圆形语义图标徽章 + 大标题 + 两行说明 +
 /// 「再想想 / 确认删除」双按钮 + 不可撤销注释。
@@ -103,7 +103,7 @@ class _ConfirmSheetContentState extends State<ConfirmSheetContent> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        const SizedBox(height: AppSpacing.lg),
+        const SizedBox(height: AppSpacingSpec.gapLg),
         Center(
           child: SheetIconBadge(
             icon: widget.icon ?? AppIcons.trash,
@@ -116,10 +116,10 @@ class _ConfirmSheetContentState extends State<ConfirmSheetContent> {
           textAlign: TextAlign.center,
           style: text.confirmTitle,
         ),
-        const SizedBox(height: AppSpacing.sm),
+        const SizedBox(height: AppSpacingSpec.gapSm),
         Padding(
           padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.lg,
+            horizontal: AppSpacingSpec.gapLg,
           ),
           child: Text(
             widget.description,
@@ -127,7 +127,7 @@ class _ConfirmSheetContentState extends State<ConfirmSheetContent> {
             style: text.confirmBody,
           ),
         ),
-        const SizedBox(height: AppSpacing.xl),
+        const SizedBox(height: AppSpacingSpec.gapXl),
         SheetButtonPair(
           secondaryLabel: widget.secondaryLabel,
           primaryLabel: widget.primaryLabel,

@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../contracts/app_content_status.dart';
 import '../crosscutting/app_l10n.dart';
 import '../feedback/app_empty.dart';
-import '../tokens/app_spacing.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 【所属模块】components/scaffold · 页面骨架族
 /// 【实现功能】下拉刷新列表；RefreshIndicator 的状态文案统一走 AppL10n，空 / 错 / 加载由 AppPageState 调度，appCollection 的分页用 hasMore + onPageChanged。
@@ -45,14 +45,14 @@ class AppRefreshList extends StatelessWidget {
     return RefreshIndicator(
       onRefresh: onRefresh,
       child: ListView.separated(
-        padding: const EdgeInsets.all(AppSpacing.s4),
+        padding: const EdgeInsets.all(AppSpacingSpec.gapMd),
         itemCount: itemCount + (hasMore ? 1 : 0),
         separatorBuilder: (_, _) =>
-            separator ?? const SizedBox(height: AppSpacing.s2),
+            separator ?? const SizedBox(height: AppSpacingSpec.gapXs),
         itemBuilder: (context, i) {
           if (i >= itemCount) {
             return Padding(
-              padding: const EdgeInsets.all(AppSpacing.s4),
+              padding: const EdgeInsets.all(AppSpacingSpec.gapMd),
               child: Center(
                 child: TextButton(
                   onPressed: onPageChanged == null

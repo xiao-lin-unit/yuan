@@ -135,7 +135,7 @@ class SheetHeader extends StatelessWidget {
     final subtitleWidget = subtitle == null
         ? null
         : Padding(
-            padding: const EdgeInsets.only(top: AppSpacing.xxs),
+            padding: const EdgeInsets.only(top: AppSpacingSpec.gapXxs),
             child: Text(
               subtitle!,
               textAlign: centered ? TextAlign.center : TextAlign.start,
@@ -327,12 +327,12 @@ class SheetTextAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final cs = AppColorSpec.global(context);
     return TextButton(
       onPressed: onTap,
       style: TextButton.styleFrom(
         minimumSize: const Size(kMinTapTarget, kMinTapTarget),
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapXs),
       ),
       child: Text(
         label,

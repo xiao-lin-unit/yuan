@@ -7,18 +7,18 @@ import 'package:yuan/service/image/image_category.dart';
 import 'package:yuan/service/image/image_policy.dart';
 import 'package:yuan/service/image/image_ref.dart';
 import 'package:yuan/service/image/image_validator.dart';
-import 'package:yuan/styles/app_stroke.dart';
 import 'package:yuan/styles/theme_tokens.dart';
 
 import 'package:yuan/components/icons/app_icons.dart';
 
 import 'package:yuan/components/image/app_image.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 // ── 组件私有样式（只服务本文件）────────────────────────────────
 const double _kAddIconSize = 32;
 const double _kCloseIconSize = 14;
-const double _kBadgePadding = 6;
-const double _kBadgeOffset = -6;
+const double _kBadgePadding = AppSpacingSpec.gapBadgeInner;
+const double _kBadgeOffset = AppSpacingSpec.badgeOffset;
 const double _kProgressRatio = 0.32;
 const int _kCacheScale = 2;
 
@@ -140,7 +140,7 @@ class _SingleImagePickerWidgetState extends State<SingleImagePickerWidget> {
       : BorderRadius.circular(widget.radius);
 
   Widget _buildUploadBox() {
-    final cs = Theme.of(context).colorScheme;
+    final cs = AppColorSpec.global(context);
     return GestureDetector(
       onTap: _busy ? null : _pickImage,
       child: Container(
@@ -148,7 +148,7 @@ class _SingleImagePickerWidgetState extends State<SingleImagePickerWidget> {
         height: widget.size,
         decoration: BoxDecoration(
           borderRadius: _borderRadius,
-          border: AppStroke.allFor(cs),
+          border: AppBorderSpec.outlineOf(cs),
           color: cs.surfaceContainerLow,
         ),
         child: _busy
@@ -166,7 +166,7 @@ class _SingleImagePickerWidgetState extends State<SingleImagePickerWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final cs = AppColorSpec.global(context);
     final candidate = _candidate;
     final hasNew = candidate != null;
     final hasStored = !_cleared && widget.initialRef != null;
@@ -363,7 +363,7 @@ class _MultiImagePickerWidgetState extends State<MultiImagePickerWidget> {
   }
 
   Widget _buildUploadBox() {
-    final cs = Theme.of(context).colorScheme;
+    final cs = AppColorSpec.global(context);
     return GestureDetector(
       onTap: _busy ? null : _pickImages,
       child: Container(
@@ -373,7 +373,7 @@ class _MultiImagePickerWidgetState extends State<MultiImagePickerWidget> {
           borderRadius: BorderRadius.circular(
             widget.shape == ImageShape.circle ? widget.size / 2 : widget.radius,
           ),
-          border: AppStroke.allFor(cs),
+          border: AppBorderSpec.outlineOf(cs),
           color: cs.surfaceContainerLow,
         ),
         child: _busy
@@ -390,14 +390,14 @@ class _MultiImagePickerWidgetState extends State<MultiImagePickerWidget> {
   }
 
   Widget _buildDisabledBox() {
-    final cs = Theme.of(context).colorScheme;
+    final cs = AppColorSpec.global(context);
     return widget.fullPlaceholder ??
         Container(
           width: widget.size,
           height: widget.size,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(widget.radius),
-            border: AppStroke.allFor(cs),
+            border: AppBorderSpec.outlineOf(cs),
             color: cs.surfaceContainerLow,
           ),
           child: Icon(AppIcons.block, size: AppIconSize.medium + 2, color: cs.onSurfaceVariant.withValues(alpha: AppOpacity.disabled)),
@@ -406,7 +406,7 @@ class _MultiImagePickerWidgetState extends State<MultiImagePickerWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final cs = AppColorSpec.global(context);
     final children = <Widget>[];
 
     for (var i = 0; i < _entries.length; i++) {

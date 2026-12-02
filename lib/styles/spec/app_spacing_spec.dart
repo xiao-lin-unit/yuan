@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:yuan/components/tokens/app_spacing.dart' as kit;
 
-import 'package:yuan/components/components.dart' as kit;
 
 /// 【所属模块】styles/spec · 留白规格（按组件语义统一配置）
 /// 【实现功能】把「每种组件的上下左右留白」收成一张表：页面、卡片、列表行、
@@ -127,6 +127,36 @@ abstract final class AppSpacingSpec {
   static const double gapMd = kit.AppSpacing.s4;
   static const double gapLg = kit.AppSpacing.s6;
   static const double gapXl = kit.AppSpacing.s8;
+
+  // ── 历史微调档（用户认可的三处原有数值）────────────────────────
+  // 这三档不在 8 点网格上，是几轮视觉定稿后留下的组件专属间距。
+  // 按「统一配置标准」把数值集中登记在此，组件文件不再写 6/10/-6 魔法数；
+  // 数值本身保持原样，迁移后观感逐像素不变。
+  /// 分类列表：图标与文字之间的横向间距。
+  static const double gapTileIcon = 10;
+  /// 上传控件：角标内部留白。
+  static const double gapBadgeInner = 6;
+  /// 上传控件：角标相对右上角的偏移（负值）。
+  static const double badgeOffset = -6;
+
+  // ── 语义别名（桥接 token 定义层，值等价）────────────────────────
+  // 组件不再直接写 `AppSpacing.touchTarget` / `.pageHorizontal` /
+  // `.form*Gap` / `.s5` 等，统一从本层取；这里不另写数字。
+  static const double gapNone = kit.AppSpacing.s0;
+  static const double gapSection = kit.AppSpacing.s5;
+  static const double gapPageBottom = kit.AppSpacing.s10;
+  static const double gapControl = kit.AppSpacing.s12;
+  static const double gapSectionLoose = kit.AppSpacing.s24;
+  static const double pageInset = kit.AppSpacing.pageHorizontal;
+  static const double cardPaddingValue = kit.AppSpacing.cardPadding;
+  static const double touchTarget = kit.AppSpacing.touchTarget;
+  static const double controlHeightCompact = kit.AppSpacing.controlHeightCompact;
+  static const double formGroupGap = kit.AppSpacing.formGroupGapV;
+  static const double formFieldGapV = kit.AppSpacing.formFieldGapV;
+  static const double formFieldGapH = kit.AppSpacing.formFieldGapH;
+  static const double formLabelGap = kit.AppSpacing.formLabelGap;
+  static const double formTextGapV = kit.AppSpacing.formTextGapV;
+  static const double formItemGapV = kit.AppSpacing.formItemGapV;
 
   static const EdgeInsets zero = EdgeInsets.zero;
 }

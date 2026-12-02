@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:yuan/styles/theme_tokens.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 全软件统一的**页面内容骨架**（不是 Scaffold，不建第二层 Scaffold）。
 ///
@@ -95,9 +96,9 @@ class AppPageScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     final effectivePadding = padding ??
         const EdgeInsets.fromLTRB(
-          AppSpacing.md,
+          AppSpacingSpec.gapMd,
           AppLayout.pageTop,
-          AppSpacing.md,
+          AppSpacingSpec.gapMd,
           AppLayout.pageBottom,
         );
 
@@ -122,7 +123,7 @@ class AppPageScaffold extends StatelessWidget {
     return ColoredBox(
       // 独立预览（runApp 里直接挂本组件、外层没有 Scaffold）时
       // 仍需一个底色；在 AppShell 下与 Scaffold 背景同色，无副作用。
-      color: Theme.of(context).colorScheme.surface,
+      color: AppColorSpec.global(context).surface,
       child: SafeArea(
         child: Stack(
           children: <Widget>[
@@ -163,8 +164,8 @@ class AppPageScaffold extends StatelessWidget {
             // 右下角悬浮层：只定位一次，不读 viewInsets、不做第二层避让。
             if (floating != null)
               Positioned(
-                right: AppSpacing.md,
-                bottom: AppSpacing.md,
+                right: AppSpacingSpec.gapMd,
+                bottom: AppSpacingSpec.gapMd,
                 child: floating!,
               ),
           ],

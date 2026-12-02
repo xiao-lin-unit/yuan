@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../form/field_config.dart';
-import '../tokens/app_spacing.dart';
 import 'configs.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 【所属模块】components/fields · 字段控件
 /// 【实现功能】开关；SwitchListTile 自带标题与副标题（hasOwnLabel=true），不套 FormItem。
@@ -21,7 +21,7 @@ class AppSwitch extends StatelessWidget {
       enabled: ctx.enabled,
       label: config.label,
       child: SizedBox(
-        height: AppSpacing.touchTarget,
+        height: AppSpacingSpec.touchTarget,
         child: SwitchListTile(
           value: value,
           onChanged: ctx.enabled ? ctx.onChanged : null,

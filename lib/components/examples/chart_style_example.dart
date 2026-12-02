@@ -6,6 +6,7 @@ import 'package:yuan/styles/app_decorations.dart';
 import 'package:yuan/styles/app_typography.dart';
 import 'package:yuan/styles/theme_tokens.dart';
 import 'package:yuan/components/scaffold/app_page_scaffold.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 // ── 样例私有内容（只服务本页；样式一律走全局层）────────────────
 const String _kPageTitle = '图表样式样例';
@@ -141,9 +142,9 @@ class _ChartCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final cs = AppColorSpec.global(context);
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.all(AppSpacingSpec.gapMd),
       decoration: AppDecorations.card(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -158,7 +159,7 @@ class _ChartCard extends StatelessWidget {
                 ),
               ),
               for (final item in legend) ...<Widget>[
-                const SizedBox(width: AppSpacing.sm),
+                const SizedBox(width: AppSpacingSpec.gapSm),
                 Container(
                   width: AppComponentSize.calendarMarkerSize + 2,
                   height: AppComponentSize.calendarMarkerSize + 2,
@@ -167,7 +168,7 @@ class _ChartCard extends StatelessWidget {
                     shape: BoxShape.circle,
                   ),
                 ),
-                const SizedBox(width: AppSpacing.xxs),
+                const SizedBox(width: AppSpacingSpec.gapXxs),
                 Text(
                   item.label,
                   style: context.appText.caption,
@@ -175,7 +176,7 @@ class _ChartCard extends StatelessWidget {
               ],
             ],
           ),
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: AppSpacingSpec.gapMd),
           child,
         ],
       ),

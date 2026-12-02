@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../tokens/app_metrics.dart';
-import '../tokens/app_spacing.dart';
 import 'app_surface.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 /// 【所属模块】components/data · 业务展示族
 /// 【实现功能】说明 / 提示卡：一张中性卡里列若干条「短标签 + 说明」，可带前导语义图标，去掉原来的 ⓘ 点开弹框与装饰线。
 /// 【使用限制】只读；不持有状态、不弹浮层；说明文案由调用方给；color 为空时图标取 onSurfaceVariant。
@@ -32,13 +32,13 @@ class AppNoteCard extends StatelessWidget {
   Widget build(BuildContext context) {
     if (items.isEmpty) return const SizedBox.shrink();
     final ThemeData theme = Theme.of(context);
-    final ColorScheme cs = theme.colorScheme;
+    final ColorScheme cs = AppColorSpec.global(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.pageHorizontal),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.pageInset),
       child: Container(
         width: double.infinity,
         decoration: AppSurface.card(context),
-        padding: const EdgeInsets.all(AppSpacing.s4),
+        padding: const EdgeInsets.all(AppSpacingSpec.gapMd),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -49,16 +49,16 @@ class AppNoteCard extends StatelessWidget {
                 style: theme.textTheme.titleSmall
                     ?.copyWith(color: cs.onSurface, fontWeight: FontWeight.w600),
               ),
-              const SizedBox(height: AppSpacing.s3),
+              const SizedBox(height: AppSpacingSpec.gapSm),
             ],
             for (int i = 0; i < items.length; i++) ...<Widget>[
-              if (i > 0) const SizedBox(height: AppSpacing.s3),
+              if (i > 0) const SizedBox(height: AppSpacingSpec.gapSm),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   if (icon != null || items[i].icon != null)
                     Padding(
-                      padding: const EdgeInsets.only(right: AppSpacing.s2),
+                      padding: const EdgeInsets.only(right: AppSpacingSpec.gapXs),
                       child: Icon(
                         items[i].icon ?? icon!,
                         size: AppIconSize.sm,
@@ -75,7 +75,7 @@ class AppNoteCard extends StatelessWidget {
                           style: theme.textTheme.labelMedium
                               ?.copyWith(color: cs.onSurface),
                         ),
-                        const SizedBox(height: AppSpacing.s1),
+                        const SizedBox(height: AppSpacingSpec.gapXxs),
                         Text(
                           items[i].text,
                           style: theme.textTheme.bodySmall

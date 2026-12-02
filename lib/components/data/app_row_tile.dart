@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../tokens/app_metrics.dart';
-import '../tokens/app_spacing.dart';
 import 'app_surface.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 【所属模块】components/data · 业务展示族
 /// 【实现功能】通用列表行：可选拖柄 / 前导 / 标题 / 副标题 / 尾随数值 / 徽章 / 点击，统一 48dp 触控区与中性卡面。
@@ -16,12 +16,12 @@ class AppValueBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final ColorScheme cs = theme.colorScheme;
+    final ColorScheme cs = AppColorSpec.global(context);
     return Container(
       decoration: AppSurface.badge(context),
       padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.s2,
-        vertical: AppSpacing.s1,
+        horizontal: AppSpacingSpec.gapXs,
+        vertical: AppSpacingSpec.gapXxs,
       ),
       child: Text(
         text,
@@ -72,26 +72,26 @@ class AppRowTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final ColorScheme cs = theme.colorScheme;
+    final ColorScheme cs = AppColorSpec.global(context);
     final bool hasRight = trailing != null || badge != null;
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.s2),
+      padding: const EdgeInsets.only(bottom: AppSpacingSpec.gapXs),
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(AppRadius.sm),
+          borderRadius: BorderRadius.circular(AppRadiusSpec.surfaceTile),
           child: Semantics(
             button: onTap != null,
             label: title,
             child: Container(
               decoration: AppSurface.tile(context),
               constraints:
-                  const BoxConstraints(minHeight: AppSpacing.touchTarget),
+                  const BoxConstraints(minHeight: AppSpacingSpec.touchTarget),
               padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.s4,
-                vertical: AppSpacing.s3,
+                horizontal: AppSpacingSpec.gapMd,
+                vertical: AppSpacingSpec.gapSm,
               ),
               child: Row(
                 children: <Widget>[
@@ -99,7 +99,7 @@ class AppRowTile extends StatelessWidget {
                     ReorderableDragStartListener(
                       index: dragIndex!,
                       child: Padding(
-                        padding: const EdgeInsets.only(right: AppSpacing.s2),
+                        padding: const EdgeInsets.only(right: AppSpacingSpec.gapXs),
                         child: Icon(
                           Icons.drag_indicator,
                           size: AppIconSize.md,
@@ -109,7 +109,7 @@ class AppRowTile extends StatelessWidget {
                     ),
                   if (leading != null) ...<Widget>[
                     leading!,
-                    const SizedBox(width: AppSpacing.s3),
+                    const SizedBox(width: AppSpacingSpec.gapSm),
                   ],
                   // 中间文字：flex 子节点，宽度由 Row 分配，标题单行省略。
                   Expanded(
@@ -125,7 +125,7 @@ class AppRowTile extends StatelessWidget {
                           style: theme.textTheme.bodyLarge,
                         ),
                         if (subtitle != null) ...<Widget>[
-                          const SizedBox(height: AppSpacing.s1),
+                          const SizedBox(height: AppSpacingSpec.gapXxs),
                           Text(
                             subtitle!,
                             maxLines: 1,
@@ -138,7 +138,7 @@ class AppRowTile extends StatelessWidget {
                     ),
                   ),
                   if (hasRight) ...<Widget>[
-                    const SizedBox(width: AppSpacing.s2),
+                    const SizedBox(width: AppSpacingSpec.gapXs),
                     // 右侧列同样是 flex 子节点：金额在上、徽章在下，
                     // 不再各自拿 unbounded 宽度去和中间文字抢横向空间。
                     Expanded(
@@ -161,7 +161,7 @@ class AppRowTile extends StatelessWidget {
                               ),
                             ),
                           if (badge != null) ...<Widget>[
-                            const SizedBox(height: AppSpacing.s1),
+                            const SizedBox(height: AppSpacingSpec.gapXxs),
                             Align(
                               alignment: Alignment.centerRight,
                               child: badge!,

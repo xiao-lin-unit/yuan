@@ -61,7 +61,7 @@ class SheetOption<T> {
   final Color? swatch;
 }
 
-/// 分类网格项。颜色由 `SheetPalette.categoryTone(index)` 按位置派生，
+/// 分类网格项。图标色由 `AppColorSpec.fixedIcon` 按 IconData 稳定映射，
 /// 业务层不传颜色，只传语义图标。
 @immutable
 class SheetCategory<T> {

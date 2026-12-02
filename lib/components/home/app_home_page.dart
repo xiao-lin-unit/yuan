@@ -1,11 +1,12 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:yuan/styles/app_typography.dart';
 
 import 'package:yuan/styles/theme_tokens.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
+import 'package:yuan/styles/app_typography.dart';
 
 // ── 组件私有尺寸（只服务本文件，全部引用全局令牌）───────────────
 const double _kActionRowHeight = kMinTapTarget;
-const double _kActionGap = AppSpacing.xxs;
+const double _kActionGap = AppSpacingSpec.gapXxs;
 
 /// **Home 页**（底导 / 侧边 rail 直接打开的 5 个页面之一）的统一套用组件。
 ///
@@ -91,9 +92,9 @@ class AppHomePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final EdgeInsetsGeometry effectivePadding = padding ??
         const EdgeInsets.fromLTRB(
-          AppSpacing.md,
+          AppSpacingSpec.gapMd,
           AppLayout.pageTop,
-          AppSpacing.md,
+          AppSpacingSpec.gapMd,
           AppLayout.pageBottom,
         );
 
@@ -125,7 +126,7 @@ class AppHomePage extends StatelessWidget {
     // 约束，Column 里的 Expanded 才有确定高度。不传 floating 时 Stack 里
     // 只有一个 Positioned.fill(Column)，与改造前逐像素一致，其它 Home 页零影响。
     return ColoredBox(
-      color: Theme.of(context).colorScheme.surface,
+      color: AppColorSpec.global(context).surface,
       child: SafeArea(
         child: Stack(
           children: <Widget>[
@@ -155,8 +156,8 @@ class AppHomePage extends StatelessWidget {
             // 不做第二层键盘避让。与 [bottom] 不要同时传，会重叠。
             if (floating != null)
               Positioned(
-                right: AppSpacing.md,
-                bottom: AppSpacing.md,
+                right: AppSpacingSpec.gapMd,
+                bottom: AppSpacingSpec.gapMd,
                 child: floating!,
               ),
           ],
@@ -180,8 +181,8 @@ class _HomeActionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: AppSpacing.xxs,
+          horizontal: AppSpacingSpec.gapMd,
+          vertical: AppSpacingSpec.gapXxs,
         ),
         child: SizedBox(
           height: _kActionRowHeight,

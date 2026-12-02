@@ -8,15 +8,16 @@ import 'package:yuan/components/icon/app_icon_badge.dart';
 import 'package:yuan/components/sheet/parts/sheet_primitives.dart';
 import 'package:yuan/components/icons/app_icons.dart';
 import '../../../styles/app_decorations.dart';
-import '../../../styles/app_typography.dart';
 import '../../../styles/theme_tokens.dart';
 import '../../../utils/money_format.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
+import '../../../styles/app_typography.dart';
 
 // ── 组件私有尺寸（只服务本文件，全部引用全局令牌）───────────────
 const double _kIconSize = 36;
 const double _kIconGlyphSize = AppIconSize.medium;
 const double _kCardMinHeight = 76;
-const double _kBadgeRadius = AppRadius.small;
+const double _kBadgeRadius = AppRadiusSpec.small;
 const double _kGroupHeaderHeight = kMinTapTarget;
 
 /// 资产 / 负债类型 → 语义图标。与账户页 `accountTypeIcon` 同一写法：
@@ -66,7 +67,7 @@ class AzGroupSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme cs = Theme.of(context).colorScheme;
+    final ColorScheme cs = AppColorSpec.global(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -75,10 +76,10 @@ class AzGroupSection extends StatelessWidget {
           onTap: onToggle,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              AppSpacing.xs,
-              AppSpacing.md,
-              AppSpacing.xxs,
+              AppSpacingSpec.gapMd,
+              AppSpacingSpec.gapXs,
+              AppSpacingSpec.gapMd,
+              AppSpacingSpec.gapXxs,
             ),
             child: SizedBox(
               height: _kGroupHeaderHeight,
@@ -93,15 +94,15 @@ class AzGroupSection extends StatelessWidget {
                       color: cs.onSurfaceVariant,
                     ),
                   ),
-                  const SizedBox(width: AppSpacing.xs),
+                  const SizedBox(width: AppSpacingSpec.gapXs),
                   Expanded(
                     child: Text(group.label, style: context.appText.sectionHeader),
                   ),
-                  const SizedBox(width: AppSpacing.xs),
+                  const SizedBox(width: AppSpacingSpec.gapXs),
                   Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.xs,
-                      vertical: AppSpacing.xxs,
+                      horizontal: AppSpacingSpec.gapXs,
+                      vertical: AppSpacingSpec.gapXxs,
                     ),
                     decoration: BoxDecoration(
                       color: cs.surfaceContainerHighest,
@@ -110,7 +111,7 @@ class AzGroupSection extends StatelessWidget {
                     child: Text('${group.entryCount}',
                         style: context.appText.caption),
                   ),
-                  const SizedBox(width: AppSpacing.sm),
+                  const SizedBox(width: AppSpacingSpec.gapSm),
                   Text(
                     MoneyFormat.yuan0(group.total),
                     style: context.appText.menuTitle
@@ -127,8 +128,8 @@ class AzGroupSection extends StatelessWidget {
           if (group.entryCount == 0)
             Padding(
               padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md,
-                vertical: AppSpacing.xs,
+                horizontal: AppSpacingSpec.gapMd,
+                vertical: AppSpacingSpec.gapXs,
               ),
               child: Text('暂无记录', style: context.appText.caption),
             ),
@@ -159,15 +160,15 @@ class AzTypeBlockView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           Padding(
             padding: const EdgeInsets.only(
-              top: AppSpacing.xxs,
-              bottom: AppSpacing.xxs,
+              top: AppSpacingSpec.gapXxs,
+              bottom: AppSpacingSpec.gapXxs,
             ),
             // 两个裸 Text 在 Row 里都拿 **unbounded** 横向约束：金额一长
             // （如 ¥1,234,567）+ 分组名一长，两者自然宽相加就超父宽，
@@ -236,25 +237,25 @@ class AzEntryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppThemeTokens tokens = context.tokens;
-    final ColorScheme cs = Theme.of(context).colorScheme;
+    final ColorScheme cs = AppColorSpec.global(context);
     final String name = row.text('name').isEmpty ? '未命名' : row.text('name');
     final String status = row.text('status');
     final bool overdue = status == '逾期' || status == 'overdue';
     final bool liability = spec.side == 'liability';
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+      padding: const EdgeInsets.only(bottom: AppSpacingSpec.gapXs),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(AppRadius.item),
+          borderRadius: BorderRadius.circular(AppRadiusSpec.itemLoose),
           child: Container(
             decoration: AppDecorations.item(context),
             constraints: const BoxConstraints(minHeight: _kCardMinHeight),
             padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.sm,
-              vertical: AppSpacing.sm,
+              horizontal: AppSpacingSpec.gapSm,
+              vertical: AppSpacingSpec.gapSm,
             ),
             child: Row(
               children: <Widget>[
@@ -265,14 +266,14 @@ class AzEntryCard extends StatelessWidget {
                   tone: null,
                   index: index,
                 ),
-                const SizedBox(width: AppSpacing.sm),
+                const SizedBox(width: AppSpacingSpec.gapSm),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
                       Text(name, style: context.appText.menuTitle),
-                      const SizedBox(height: AppSpacing.xxs),
+                      const SizedBox(height: AppSpacingSpec.gapXxs),
                       Text(
                         <String>[
                           spec.label,
@@ -285,7 +286,7 @@ class AzEntryCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SizedBox(width: AppSpacing.xs),
+                const SizedBox(width: AppSpacingSpec.gapXs),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   mainAxisSize: MainAxisSize.min,
@@ -297,11 +298,11 @@ class AzEntryCard extends StatelessWidget {
                       ),
                     ),
                     if (status.isNotEmpty) ...<Widget>[
-                      const SizedBox(height: AppSpacing.xxs),
+                      const SizedBox(height: AppSpacingSpec.gapXxs),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.xs,
-                          vertical: AppSpacing.xxs,
+                          horizontal: AppSpacingSpec.gapXs,
+                          vertical: AppSpacingSpec.gapXxs,
                         ),
                         decoration: BoxDecoration(
                           color: (overdue ? tokens.warning : cs.primary)
@@ -460,7 +461,7 @@ List<Widget> azAttachedSections(
     // `[ ... ]` 里，放语句位置会报 Expected an identifier。直接 out.add 两次。
     for (final AzRecord r in rows) {
       out.add(AppInfoGrid(items: azInfoItems(r)));
-      out.add(const SizedBox(height: AppSpacing.xs));
+      out.add(const SizedBox(height: AppSpacingSpec.gapXs));
     }
   }
   if (out.isEmpty) {

@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:yuan/styles/theme_tokens.dart' as tk;
 
-import '../tokens/app_spacing.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 【所属模块】components/data · 业务展示族（全软件唯一快筛标签组件）
 /// 【实现功能】前导图标 + 文案 + 计数的受控快筛标签；外观对齐账户详情页原先的 `ChoiceChip`（32dp 高、10dp 圆角、无描边、labelLarge、14dp 小图标），选中态改为 `ColorScheme.primary / onPrimary` 高对比组合。账户首页、账户详情页、资债页三处共用本组件。
@@ -16,7 +16,7 @@ import '../tokens/app_spacing.dart';
 /// 描边、字阶、选中色全不一样，改一处要改三处。
 ///
 /// 现在三处都调本组件：外观参数取自详情页那套**项目视觉微调令牌**
-/// （`AppComponentSize.chipHeight` / `AppRadius.small` / `AppIconSize.small`），
+/// （`AppComponentSize.chipHeight` / `AppRadiusSpec.small` / `AppIconSize.small`），
 /// 所以看起来仍是详情页的 ChoiceChip；只有选中色换成主题色里对比度最高的
 /// `primary + onPrimary`——`ColorScheme` 保证二者对比度，8 套种子 × 日夜
 /// 都成立，且与上一轮底导 tab 的选中口径一致。
@@ -43,7 +43,7 @@ class AppFilterChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final ColorScheme cs = theme.colorScheme;
+    final ColorScheme cs = AppColorSpec.global(context);
 
     // 未选底色与详情页全局 chipTheme 的 base 同源（AppThemeTokens.card）：
     // 亮色 surfaceContainerLow / 暗色 surfaceContainerHigh。
@@ -69,7 +69,7 @@ class AppFilterChip extends StatelessWidget {
         onTap: onSelected,
         child: Container(
           height: tk.AppComponentSize.chipHeight,
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s3),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapSm),
           decoration: BoxDecoration(
             color: bg,
             // 详情页 ChoiceChip 的 `side: BorderSide.none`：不画描边。
@@ -91,7 +91,7 @@ class AppFilterChip extends StatelessWidget {
                   ),
                 ),
                 // 对齐全局 chipTheme 的 labelPadding（xxs = 4dp）。
-                const SizedBox(width: AppSpacing.s1),
+                const SizedBox(width: AppSpacingSpec.gapXxs),
               ],
               Text(
                 text,

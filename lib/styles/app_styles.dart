@@ -4,6 +4,7 @@ import 'app_decorations.dart';
 import 'app_typography.dart';
 import 'theme_tokens.dart';
 import 'spec/app_spec.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 全局样式门面（唯一允许业务层直接引用的样式入口）。
 ///
@@ -19,8 +20,8 @@ import 'spec/app_spec.dart';
 ///   `BorderRadius.circular(魔法数)` / `EdgeInsets.all(魔法数)`。
 abstract final class AppStyles {
   // ── 间距 / 圆角（全局令牌别名）──────────────────────────────
-  static const double pageHPadding = AppSpacing.md;
-  static const double sectionGap = AppSpacing.md;
+  static const double pageHPadding = AppSpacingSpec.gapMd;
+  static const double sectionGap = AppSpacingSpec.gapMd;
   static const double cardRadius = AppRadiusSpec.hero;
   static const double itemRadius = AppRadiusSpec.itemLoose;
 

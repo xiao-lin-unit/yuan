@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'app_stroke.dart';
 import 'theme_tokens.dart';
 import 'spec/app_spec.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 全软件共用的**容器装饰**工厂。
 ///
@@ -31,7 +32,7 @@ abstract final class AppDecorations {
   ///
   /// [border] 仅供少数确实需要轮廓的场景显式开启；默认 false。
   static BoxDecoration card(BuildContext context, {bool border = false}) {
-    final cs = Theme.of(context).colorScheme;
+    final cs = AppColorSpec.global(context);
     return BoxDecoration(
       color: cs.surfaceContainerLow,
       borderRadius: BorderRadius.circular(AppRadiusSpec.card),
@@ -44,7 +45,7 @@ abstract final class AppDecorations {
   /// 列表项 / 分区内容：与卡片同一套中性底，**默认无描边**。
   /// 层级靠留白与字阶，不靠描边、也不靠阴影堆叠。
   static BoxDecoration item(BuildContext context, {bool border = false}) {
-    final cs = Theme.of(context).colorScheme;
+    final cs = AppColorSpec.global(context);
     return BoxDecoration(
       color: cs.surfaceContainerLow,
       borderRadius: BorderRadius.circular(AppRadiusSpec.card),
@@ -57,7 +58,7 @@ abstract final class AppDecorations {
   /// 弹层 / BottomSheet 容器：不透明 surface + 发丝线 + 极轻阴影。
   /// 弹层浮在内容之上，仍需要一道边界提示「这是浮层」，但线宽收细。
   static BoxDecoration sheet(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final cs = AppColorSpec.global(context);
     return BoxDecoration(
       color: cs.surface,
       borderRadius:
@@ -78,7 +79,7 @@ abstract final class AppDecorations {
   /// 输入框是少数**必须**保留轮廓的场景 —— 它靠边框告诉用户「这里能填」；
   /// 卡片 / 列表项不需要这层提示，所以只有这里有线。
   static BoxDecoration field(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final cs = AppColorSpec.global(context);
     return BoxDecoration(
       color: cs.surfaceContainerLow,
       borderRadius: BorderRadius.circular(AppRadiusSpec.card),
@@ -95,7 +96,7 @@ abstract final class AppDecorations {
     Gradient? gradient,
     bool glow = false,
   }) {
-    final cs = Theme.of(context).colorScheme;
+    final cs = AppColorSpec.global(context);
     return BoxDecoration(
       color: cs.surfaceContainerHighest,
       borderRadius: BorderRadius.circular(AppRadiusSpec.card),
@@ -104,7 +105,7 @@ abstract final class AppDecorations {
 
   /// 纯描边（禁用态、空槽位）：本质就是一条线，保留但按新线宽收细。
   static BoxDecoration outline(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final cs = AppColorSpec.global(context);
     return BoxDecoration(
       color: cs.surfaceContainerLow,
       borderRadius: BorderRadius.circular(AppRadiusSpec.card),

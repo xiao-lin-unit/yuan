@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import '../tokens/app_spacing.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 【所属模块】components/layout · 布局族
 /// 【实现功能】间距容器；`compact: true` 等价于 Space.Compact（子项间距归零），普通态用 8 点网格统一间隔。
@@ -11,8 +11,8 @@ class AppSpace extends StatelessWidget {
     super.key,
     this.children = const [],
     this.axis = Axis.horizontal,
-    this.spacing = AppSpacing.s2,
-    this.runSpacing = AppSpacing.s3,
+    this.spacing = AppSpacingSpec.gapXs,
+    this.runSpacing = AppSpacingSpec.gapSm,
     this.compact = false,
   });
   final List<Widget> children;
@@ -24,7 +24,7 @@ class AppSpace extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (children.isEmpty) return const SizedBox.shrink();
-    final gap = compact ? AppSpacing.s0 : spacing;
+    final gap = compact ? AppSpacingSpec.gapNone : spacing;
     if (axis == Axis.horizontal && children.length > 1) {
       return Wrap(spacing: gap, runSpacing: runSpacing, children: children);
     }

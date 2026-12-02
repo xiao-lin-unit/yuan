@@ -11,8 +11,6 @@ import '../../../service/category_controller.dart';
 import '../../../service/credit_card_account_controller.dart';
 import '../../../service/savings_account_controller.dart';
 import '../../../styles/app_decorations.dart';
-import '../../../styles/app_typography.dart';
-import '../../../styles/theme_tokens.dart';
 import '../../../utils/money_format.dart';
 import 'package:yuan/components/icons/app_icons.dart';
 import 'package:yuan/components/sheet/app_sheet_shell.dart';
@@ -22,6 +20,8 @@ import 'package:yuan/components/sheet/contents/form_sheet_content.dart';
 import 'package:yuan/components/sheet/parts/sheet_primitives.dart';
 import 'package:yuan/components/sheet/sheet_form_items.dart';
 import 'package:yuan/components/sheet/sheet_models.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
+import '../../../styles/app_typography.dart';
 
 // ── 模块私有文案 / 校验上限（样式一律走全局令牌）────────────────
 const String _kNameHint = '例如：工资卡、微信零钱、公积金';
@@ -1239,7 +1239,7 @@ class _TypeFieldState extends State<_TypeField> {
   @override
   Widget build(BuildContext context) => Container(
         decoration: AppDecorations.field(context),
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapSm),
         child: DropdownButton<AccountType>(
           value: _value,
           isExpanded: true,
@@ -1301,7 +1301,7 @@ class _AccountPickerFieldState extends State<_AccountPickerField> {
   @override
   Widget build(BuildContext context) => Container(
         decoration: AppDecorations.field(context),
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapSm),
         child: DropdownButton<int>(
           value: _effectiveValue,
           isExpanded: true,
@@ -1356,7 +1356,7 @@ class _InterestMethodFieldState extends State<_InterestMethodField> {
   @override
   Widget build(BuildContext context) => Container(
         decoration: AppDecorations.field(context),
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapSm),
         child: DropdownButton<CreditInterestMethod>(
           value: _value,
           isExpanded: true,

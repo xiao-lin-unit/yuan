@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import '../tokens/app_metrics.dart';
-import '../tokens/app_spacing.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 【所属模块】components/data · 业务展示族
 /// 【实现功能】页面级标题行：大标题 + 右上角动作区，替代各页手写的标题 + IconButton 组合。
@@ -14,10 +13,10 @@ class AppPageHeader extends StatelessWidget {
     this.subtitle,
     this.actions,
     this.padding = const EdgeInsets.fromLTRB(
-      AppSpacing.pageHorizontal,
-      AppSpacing.s2,
-      AppSpacing.pageHorizontal,
-      AppSpacing.s3,
+      AppSpacingSpec.pageInset,
+      AppSpacingSpec.gapXs,
+      AppSpacingSpec.pageInset,
+      AppSpacingSpec.gapSm,
     ),
   });
 
@@ -29,7 +28,7 @@ class AppPageHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final ColorScheme cs = theme.colorScheme;
+    final ColorScheme cs = AppColorSpec.global(context);
     return Padding(
       padding: padding,
       child: Row(
@@ -48,7 +47,7 @@ class AppPageHeader extends StatelessWidget {
                   ),
                 ),
                 if (subtitle != null) ...<Widget>[
-                  const SizedBox(height: AppSpacing.s1),
+                  const SizedBox(height: AppSpacingSpec.gapXxs),
                   Text(
                     subtitle!,
                     style: theme.textTheme.bodySmall
@@ -61,8 +60,8 @@ class AppPageHeader extends StatelessWidget {
           if (actions != null)
             for (final Widget a in actions!)
               SizedBox(
-                width: AppSpacing.touchTarget,
-                height: AppSpacing.touchTarget,
+                width: AppSpacingSpec.touchTarget,
+                height: AppSpacingSpec.touchTarget,
                 child: Center(child: a),
               ),
         ],

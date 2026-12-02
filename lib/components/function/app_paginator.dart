@@ -1,8 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:yuan/styles/app_typography.dart';
 import 'package:yuan/styles/theme_tokens.dart';
 import 'package:yuan/components/icons/app_icons.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
+import 'package:yuan/styles/app_typography.dart';
 
 /// 通用分页条：**纯展示、无内部状态**（页码由使用方的 Controller 持有）。
 ///
@@ -50,8 +51,8 @@ class AppPaginator extends StatelessWidget {
     return Wrap(
       alignment: WrapAlignment.center,
       crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: AppSpacing.xs,
-      runSpacing: AppSpacing.xxs,
+      spacing: AppSpacingSpec.gapXs,
+      runSpacing: AppSpacingSpec.gapXxs,
       children: <Widget>[
         IconButton(
           icon: const Icon(AppIcons.chevronLeft, size: AppIconSize.medium),

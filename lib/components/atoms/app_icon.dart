@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../tokens/app_metrics.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 【所属模块】components/atoms · 基础族
 /// 【实现功能】统一图标尺寸与语义色，所有图标走 AppIconSize，禁止散落的 18/22/26 字面量。
@@ -23,7 +24,7 @@ class AppIcon extends StatelessWidget {
   Widget build(BuildContext context) => Icon(
         icon,
         size: size,
-        color: color ?? Theme.of(context).colorScheme.onSurfaceVariant,
+        color: color ?? AppColorSpec.global(context).onSurfaceVariant,
         semanticLabel: semanticLabel,
       );
 }

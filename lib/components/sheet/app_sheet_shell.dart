@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:yuan/components/sheet/parts/sheet_primitives.dart';
 import 'package:yuan/styles/sheet_tokens.dart';
-import 'package:yuan/styles/theme_tokens.dart';
 import 'package:yuan/styles/spec/app_spec.dart';
+import 'package:yuan/styles/theme_tokens.dart';
 
 /// 全软件**唯一**的 Sheet 外壳。
 ///
@@ -187,7 +187,7 @@ class AppSheetShell extends StatelessWidget {
                           const Padding(
                             padding: EdgeInsets.only(
                               top: AppSheetSize.topPadding,
-                              bottom: AppSpacing.xs,
+                              bottom: AppSpacingSpec.gapXs,
                             ),
                             child: SheetGrabber(),
                           ),
@@ -202,7 +202,7 @@ class AppSheetShell extends StatelessWidget {
                           Padding(
                             padding: const EdgeInsets.fromLTRB(
                               AppSheetSize.horizontalPadding,
-                              AppSpacing.xs,
+                              AppSpacingSpec.gapXs,
                               AppSheetSize.horizontalPadding,
                               AppSheetSize.sectionGap,
                             ),
@@ -224,8 +224,8 @@ class AppSheetShell extends StatelessWidget {
                         if (showHomeIndicator)
                           const Padding(
                             padding: EdgeInsets.only(
-                              top: AppSpacing.xs,
-                              bottom: AppSpacing.sm,
+                              top: AppSpacingSpec.gapXs,
+                              bottom: AppSpacingSpec.gapSm,
                             ),
                             child: SheetHomeIndicator(),
                           ),

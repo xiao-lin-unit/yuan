@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
-import '../tokens/app_metrics.dart';
-import '../tokens/app_spacing.dart';
 import 'app_surface.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 /// 【所属模块】components/data · 业务展示族
 /// 【实现功能】分段选择：受控泛型 Tabs，选中态用 primaryContainer 而非彩色渐变，48dp 高。
 /// 【使用限制】受控：selected 与 onChanged 必须由调用方持有；组件内不保存选中值；options 至少 2 项由调用方保证。
@@ -28,12 +27,12 @@ class AppChoiceTabs<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final ColorScheme cs = theme.colorScheme;
+    final ColorScheme cs = AppColorSpec.global(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.pageHorizontal),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.pageInset),
       child: Container(
         decoration: AppSurface.badge(context),
-        padding: const EdgeInsets.all(AppSpacing.s1),
+        padding: const EdgeInsets.all(AppSpacingSpec.gapXxs),
         child: Row(
           children: <Widget>[
             for (final AppChoiceOption<T> o in options)
@@ -44,11 +43,11 @@ class AppChoiceTabs<T> extends StatelessWidget {
                   child: GestureDetector(
                     onTap: () => onChanged(o.value),
                     child: Container(
-                      height: AppSpacing.controlHeightCompact,
+                      height: AppSpacingSpec.controlHeightCompact,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         color: o.value == selected ? cs.primaryContainer : null,
-                        borderRadius: BorderRadius.circular(AppRadius.xs),
+                        borderRadius: BorderRadius.circular(AppRadiusSpec.surfaceBadge),
                       ),
                       child: Text(
                         o.label,

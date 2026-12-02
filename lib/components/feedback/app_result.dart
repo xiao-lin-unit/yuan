@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import '../contracts/app_content_status.dart';
 import '../crosscutting/app_l10n.dart';
-import '../tokens/app_spacing.dart';
 import 'app_empty.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 【所属模块】components/feedback · 反馈族
 /// 【实现功能】异常 / 成功 / 空结果统一结果页，覆盖 AppContentStatus.error / noNetwork / empty，AppPageState 统一调度。
@@ -41,27 +41,27 @@ class AppResult extends StatelessWidget {
       );
     }
     final isNetwork = status == AppContentStatus.noNetwork;
-    final scheme = Theme.of(context).colorScheme;
+    final scheme = AppColorSpec.global(context);
     return Semantics(
       liveRegion: true,
       label: title ?? (isNetwork ? AppL10n.noNetwork : AppL10n.error),
       child: Center(
         child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.s6),
+          padding: const EdgeInsets.all(AppSpacingSpec.gapLg),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(isNetwork ? Icons.wifi_off : Icons.error_outline,
-                  color: scheme.error, size: AppSpacing.s12),
-              const SizedBox(height: AppSpacing.s4),
+                  color: scheme.error, size: AppSpacingSpec.gapControl),
+              const SizedBox(height: AppSpacingSpec.gapMd),
               Text(title ?? (isNetwork ? AppL10n.noNetwork : AppL10n.error),
                   style: Theme.of(context).textTheme.titleMedium),
               if (description != null) ...[
-                const SizedBox(height: AppSpacing.s2),
+                const SizedBox(height: AppSpacingSpec.gapXs),
                 Text(description!, style: Theme.of(context).textTheme.bodySmall),
               ],
               if (onRetry != null) ...[
-                const SizedBox(height: AppSpacing.s6),
+                const SizedBox(height: AppSpacingSpec.gapLg),
                 FilledButton(
                     onPressed: onRetry,
                     child: Text(retryLabel ?? AppL10n.retry)),

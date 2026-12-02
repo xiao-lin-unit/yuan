@@ -3,6 +3,7 @@ import 'package:yuan/service/image/image_ref.dart';
 
 import 'package:yuan/components/icons/app_icons.dart';
 import 'package:yuan/components/image/app_image.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 头像：图片能力仍走 commons 的 AppImageRef（吃 ImageRef + ImageStorage），
 /// 组件库 atoms/AppImageRef 吃 ImageProvider，两者不同源，不强行替换。
@@ -17,7 +18,7 @@ class UserAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme cs = Theme.of(context).colorScheme;
+    final ColorScheme cs = AppColorSpec.global(context);
     return AppImageRef(
       ref: avatarRef,
       size: _kAvatarSize,

@@ -17,12 +17,13 @@ import 'package:yuan/components/icons/app_icons.dart';
 import '../../service/ledger/az_controller.dart';
 import '../../service/ledger/az_liability_service.dart';
 import '../../service/ledger/az_repayment_service.dart';
-import '../../styles/app_typography.dart';
 import '../../styles/hero_backgrounds.dart';
 import '../../styles/theme_tokens.dart';
 import '../../utils/money_format.dart';
 import 'az_sheets.dart';
 import 'widgets/az_cards.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
+import '../../styles/app_typography.dart';
 
 const String _kNotFoundTitle = '负债不存在';
 const String _kNotFoundBody = '这条记录可能已被删除。';
@@ -134,7 +135,7 @@ class LiabilityDetailScreen extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
             child: AppSceneryFrame(
               asset: HeroBackgrounds.of('liabilityDetail'),
               child: AppSummaryHero(
@@ -161,15 +162,15 @@ class LiabilityDetailScreen extends StatelessWidget {
           ),
           // ★ 留白按层级查表：主角 → 操作 md → 主信息 lg
           //   → 附表大区块 xl → 组内 md。与资产 / 账户详情页同一套节奏。
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: AppSpacingSpec.gapMd),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
             child: AppFunctionGrid(actions: actions),
           ),
-          const SizedBox(height: AppSpacing.lg),
+          const SizedBox(height: AppSpacingSpec.gapLg),
           // 当期应还：只展示已生成的一条 pending / overdue，不预测未来期数。
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
             child: AppInfoGrid(
               groupLabel: '当期应还',
               items: <AppInfoItem>[
@@ -195,30 +196,30 @@ class LiabilityDetailScreen extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: AppSpacingSpec.gapMd),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
             child: AppInfoGrid(
               items: azInfoItems(row),
               groupLabel: '负债信息',
             ),
           ),
           if (spec != null) ...<Widget>[
-            const SizedBox(height: AppSpacing.xl),
+            const SizedBox(height: AppSpacingSpec.gapXl),
             AppFunctionSection(
               title: '${spec.label} · $_kSubSection',
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
                 child: sub == null
                     ? Text(_kNoSub, style: context.appText.caption)
                     : AppInfoGrid(items: azInfoItems(sub)),
               ),
             ),
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: AppSpacingSpec.gapMd),
             AppFunctionSection(
               title: _kAttachSection,
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisSize: MainAxisSize.min,

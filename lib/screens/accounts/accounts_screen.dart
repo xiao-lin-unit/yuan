@@ -27,6 +27,7 @@ import 'package:yuan/components/icons/app_icons.dart';
 import 'package:yuan/components/scaffold/app_page_scaffold.dart';
 import 'widgets/account_card.dart';
 import 'widgets/account_sheets.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 // ── 页面私有常量：只留文案，样式全部由 components/data/ 新组件接管 ──
 
@@ -212,7 +213,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
       showAppBar: false,
       padding: const EdgeInsets.fromLTRB(
         0,
-        AppSpacing.xs,
+        AppSpacingSpec.gapXs,
         0,
         AppLayout.pageBottom,
       ),
@@ -232,7 +233,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.xs),
+          const SizedBox(height: AppSpacingSpec.gapXs),
           // Hero 风景图：内部 AppMetricCard 一行未改，靠子树 ColorScheme
           // 覆盖让卡面透明、文字固定白；图片缺失时自动回退深色底。
           // 换图只改 lib/styles/hero_backgrounds.dart 的 'accounts' 一项。
@@ -240,26 +241,26 @@ class _AccountsScreenState extends State<AccountsScreen> {
             asset: HeroBackgrounds.of('accounts'),
             child: _heroFor(context, stats, scoped),
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: AppSpacingSpec.gapSm),
           AppNoteCard(
             title: '还款提醒',
             icon: Icons.schedule_outlined,
-            accent: theme.colorScheme.tertiary,
+            accent: AppColorSpec.global(context).tertiary,
             items: _reminderItems(controller.upcomingRepayments(DateTime.now())),
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: AppSpacingSpec.gapSm),
           AppSearchInput(
             controller: _search,
             hint: _kSearchHint,
             onChanged: (String v) => setState(() => _keyword = v),
             onClear: _keyword.isEmpty ? null : _clearSearch,
           ),
-          const SizedBox(height: AppSpacing.xs),
+          const SizedBox(height: AppSpacingSpec.gapXs),
           _filterChips(active),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: AppSpacingSpec.gapSm),
           if (nothingAtAll)
             const Padding(
-              padding: EdgeInsets.only(top: AppSpacing.xl),
+              padding: EdgeInsets.only(top: AppSpacingSpec.gapXl),
               child: AppEmpty(
                 icon: AppIcons.accountAdd,
                 message: _kEmptyTitle,
@@ -268,7 +269,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
             )
           else if (nothingShown)
             Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.xl),
+              padding: const EdgeInsets.only(top: AppSpacingSpec.gapXl),
               child: AppEmpty(
                 icon: searching ? AppIcons.search : AppIcons.accounts,
                 message: searching ? _kSearchEmptyTitle : _kFilterEmptyTitle,
@@ -286,7 +287,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
               searching,
             ),
           ],
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: AppSpacingSpec.gapMd),
           AppNoteCard(
             title: '提醒',
             items: _boardNotes(MoneyFormat.yuan0(controller.netWorthSoFar)),
@@ -303,7 +304,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
     AccountStats stats,
     List<AccountRecord> scoped,
   ) {
-    final ColorScheme cs = Theme.of(context).colorScheme;
+    final ColorScheme cs = AppColorSpec.global(context);
     final double availableCredit = scoped
         .where((AccountRecord r) => r.kind == AccountKind.credit)
         .fold<double>(
@@ -374,12 +375,12 @@ class _AccountsScreenState extends State<AccountsScreen> {
   /// 换样式只需改组件一处，三个页面一起生效。
   Widget _filterChips(List<AccountRecord> active) => SingleChildScrollView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             for (var i = 0; i < _AccountFilter.values.length; i++) ...<Widget>[
-              if (i > 0) const SizedBox(width: AppSpacing.xs),
+              if (i > 0) const SizedBox(width: AppSpacingSpec.gapXs),
               _filterChip(_AccountFilter.values[i], _countFor(active, i)),
             ],
           ],
@@ -499,7 +500,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
         ),
         if (!collapsed)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
             // 与分类页 _buildList 同一套写法：页壳 AppPageScaffold 已经有
             // SingleChildScrollView，这里 shrinkWrap + 禁止自身滚动，
             // 把滚动手势交给外层唯一一处；拖柄用显式 index 绑定，

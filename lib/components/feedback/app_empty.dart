@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../crosscutting/app_l10n.dart';
 import '../tokens/app_metrics.dart';
-import '../tokens/app_spacing.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 【所属模块】components/feedback · 反馈族
 /// 【实现功能】无数据空态；统一图标、标题、说明、操作按钮与 48dp 触控区，消费 AppContentStatus.empty。
@@ -27,13 +27,13 @@ class AppEmpty extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final gap = compact ? AppSpacing.s2 : AppSpacing.s4;
+    final scheme = AppColorSpec.global(context);
+    final gap = compact ? AppSpacingSpec.gapXs : AppSpacingSpec.gapMd;
     return Semantics(
       label: message ?? AppL10n.empty,
       child: Center(
         child: Padding(
-          padding: EdgeInsets.all(compact ? AppSpacing.s3 : AppSpacing.s6),
+          padding: EdgeInsets.all(compact ? AppSpacingSpec.gapSm : AppSpacingSpec.gapLg),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -42,7 +42,7 @@ class AppEmpty extends StatelessWidget {
               Text(message ?? AppL10n.empty,
                   style: Theme.of(context).textTheme.bodyMedium),
               if (description != null) ...[
-                SizedBox(height: compact ? AppSpacing.s1 : AppSpacing.s2),
+                SizedBox(height: compact ? AppSpacingSpec.gapXxs : AppSpacingSpec.gapXs),
                 Text(description!,
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodySmall

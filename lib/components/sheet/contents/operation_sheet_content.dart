@@ -3,6 +3,7 @@ import 'package:yuan/components/sheet/parts/sheet_media.dart';
 import 'package:yuan/components/sheet/parts/sheet_primitives.dart';
 import 'package:yuan/components/sheet/sheet_models.dart';
 import 'package:yuan/styles/theme_tokens.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 原型 ④「操作 / 媒体控制」：右上「收起」+ 封面与元信息 + 进度条 +
 /// 时间 + 五个控制图标 + 底部两栏文字动作。
@@ -65,7 +66,7 @@ class OperationSheetContent extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: AppSpacing.md),
+        const SizedBox(height: AppSpacingSpec.gapMd),
         SheetMediaControls(
           title: title,
           subtitle: subtitle,

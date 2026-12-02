@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../tokens/app_metrics.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 【所属模块】components/atoms · 基础族
 /// 【实现功能】统一图片占位 / 错误态 / 圆角；不写死色值与尺寸，全部取 colorScheme 与 AppRadius。
@@ -26,13 +27,13 @@ class AppImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (builder != null) return builder!(context);
-    final scheme = Theme.of(context).colorScheme;
+    final scheme = AppColorSpec.global(context);
     final placeholder = Container(
       width: width,
       height: height,
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
+        borderRadius: BorderRadius.circular(AppRadiusSpec.surfaceTile),
       ),
       alignment: Alignment.center,
       child: Icon(Icons.image_outlined,
@@ -43,7 +44,7 @@ class AppImage extends StatelessWidget {
       label: semanticLabel,
       image: semanticLabel != null,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppRadius.sm),
+        borderRadius: BorderRadius.circular(AppRadiusSpec.surfaceTile),
         child: Image(
           image: imageProvider!,
           width: width,

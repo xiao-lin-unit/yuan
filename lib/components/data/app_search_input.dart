@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../tokens/app_metrics.dart';
-import '../tokens/app_spacing.dart';
 import 'app_surface.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 /// 【所属模块】components/data · 业务展示族
 /// 【实现功能】搜索输入框：中性填充面 + 前导搜索图标 + 可选清除，固定 48dp 高，键盘动作统一 search。
 /// 【使用限制】受控：controller 由调用方持有并 dispose；组件不持有关键字，onChanged 只转发；不画装饰线、不写彩色。
@@ -24,23 +24,23 @@ class AppSearchInput extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final ColorScheme cs = theme.colorScheme;
+    final ColorScheme cs = AppColorSpec.global(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.pageHorizontal),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.pageInset),
       child: Container(
-        height: AppSpacing.touchTarget,
+        height: AppSpacingSpec.touchTarget,
         // 搜索框是输入框而非卡片/列表项：显式保留一道 0.5dp 发丝线，
         // 告诉用户「这里能填」。卡片与列表项已统一默认无描边。
         decoration: AppSurface.tile(
           context,
-          radius: AppRadius.sm,
+          radius: AppRadiusSpec.surfaceTile,
           border: true,
         ),
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s3),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapSm),
         child: Row(
           children: <Widget>[
             Icon(Icons.search, size: AppIconSize.md, color: cs.onSurfaceVariant),
-            const SizedBox(width: AppSpacing.s2),
+            const SizedBox(width: AppSpacingSpec.gapXs),
             Expanded(
               child: TextField(
                 controller: controller,
@@ -68,8 +68,8 @@ class AppSearchInput extends StatelessWidget {
                 child: GestureDetector(
                   onTap: onClear,
                   child: SizedBox(
-                    width: AppSpacing.touchTarget,
-                    height: AppSpacing.touchTarget,
+                    width: AppSpacingSpec.touchTarget,
+                    height: AppSpacingSpec.touchTarget,
                     child: Icon(Icons.close,
                         size: AppIconSize.sm, color: cs.onSurfaceVariant),
                   ),

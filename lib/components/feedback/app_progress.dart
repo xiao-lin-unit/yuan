@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../crosscutting/app_l10n.dart';
-import '../tokens/app_spacing.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 【所属模块】components/feedback · 反馈族
 /// 【实现功能】线性 / 圆形进度；`value` 为 null 时走不确定态，统一消费 AppContentStatus.loading 的展示语义。
@@ -15,7 +15,7 @@ class AppProgress extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final scheme = AppColorSpec.global(context);
     final indicator = circular
         ? CircularProgressIndicator(value: value, color: scheme.primary)
         : LinearProgressIndicator(value: value, color: scheme.primary);
@@ -27,7 +27,7 @@ class AppProgress extends StatelessWidget {
         children: [
           indicator,
           if (label != null) ...[
-            const SizedBox(height: AppSpacing.s2),
+            const SizedBox(height: AppSpacingSpec.gapXs),
             Text(label!, style: Theme.of(context).textTheme.bodySmall),
           ],
         ],

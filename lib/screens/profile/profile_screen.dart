@@ -11,6 +11,7 @@ import 'widgets/user/profile_user_section.dart';
 import 'widgets/function/profile_function_section.dart';
 import 'widgets/manage/profile_manage_section.dart';
 import 'widgets/about/profile_about_section.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 当前已注册的二级页 key，与 router_shell.dart 里 ShellRoute 内部的
 /// GoRoute 一一对应（路径为 `/profile/<key>`）。
@@ -50,7 +51,7 @@ class ProfileScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppPageScaffold(
       showAppBar: false,
-      padding: const EdgeInsets.fromLTRB(0, AppSpacing.xs, 0, AppLayout.pageBottom),
+      padding: const EdgeInsets.fromLTRB(0, AppSpacingSpec.gapXs, 0, AppLayout.pageBottom),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -59,17 +60,17 @@ class ProfileScreen extends StatelessWidget {
             '我的',
             subtitle: '资料、偏好与关于',
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: AppSpacingSpec.gapSm),
           const ProfileUserSection(),
-          const SizedBox(height: AppSpacing.lg),
+          const SizedBox(height: AppSpacingSpec.gapLg),
           const AppSectionTitle('功能', hint: '常用设置与数据'),
           const ProfileFunctionSection(),
-          const SizedBox(height: AppSpacing.lg),
+          const SizedBox(height: AppSpacingSpec.gapLg),
           const AppSectionTitle('管理', hint: '分类与回收站'),
           ProfileManageSection(
             onItemTap: (String? key) => _onItemTap(context, key),
           ),
-          const SizedBox(height: AppSpacing.lg),
+          const SizedBox(height: AppSpacingSpec.gapLg),
           const AppSectionTitle('关于'),
           ProfileAboutSection(
             onAboutTap: () => _onItemTap(context, 'about'),

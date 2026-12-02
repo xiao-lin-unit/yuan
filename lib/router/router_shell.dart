@@ -12,6 +12,7 @@ import '../screens/analysis/analysis_screen.dart';
 import '../screens/category/category_management_screen.dart';
 import '../screens/profile/profile_screen.dart';
 import '../styles/theme_tokens.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 class RouteNavigation {
   final String label;
@@ -106,7 +107,7 @@ class AppShell extends StatelessWidget {
     // 选中图标 / 文字统一 `cs.onPrimary` —— ColorScheme 保证二者对比度，
     // 8 套种子 × 日夜都成立；未选中仍走中性 onSurfaceVariant。
     // 底导与侧边 rail 共用这一份色对，两种形态长相一致。
-    final ColorScheme cs = Theme.of(context).colorScheme;
+    final ColorScheme cs = AppColorSpec.global(context);
     final Color selectedIndicator = cs.primary;
     final Color selectedForeground = cs.onPrimary;
     final Color unselectedForeground = cs.onSurfaceVariant;
@@ -177,10 +178,10 @@ class AppShell extends StatelessWidget {
                   ),
                 ),
                 // 颜色走全局 DividerTheme（AppStroke 低对比中性色），
-                // 宽度走 AppBorder.thin，不在页面里写死。
+                // 宽度走 AppBorderSpec.hairline，不在页面里写死。
                 const VerticalDivider(
                   width: 1,
-                  thickness: AppBorder.thin,
+                  thickness: AppBorderSpec.hairline,
                 ),
                 Expanded(child: child),
               ],

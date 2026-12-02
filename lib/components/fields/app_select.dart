@@ -2,8 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import '../crosscutting/app_l10n.dart';
 import '../contracts/app_overlay.dart';
 import '../form/field_config.dart';
-import '../tokens/app_spacing.dart';
 import 'configs.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 【所属模块】components/fields · 字段控件
 /// 【实现功能】单选 / 多选选择器，本地或远程选项共用 AppCollection<T>；BottomSheet 统一外壳，无结果走空态。
@@ -42,7 +42,7 @@ class AppSelect<T> extends StatelessWidget {
               maxHeight: MediaQuery.sizeOf(sheetContext).height / 2),
           child: options.isEmpty
               ? Padding(
-                  padding: const EdgeInsets.all(AppSpacing.s6),
+                  padding: const EdgeInsets.all(AppSpacingSpec.gapLg),
                   child: Center(child: Text(AppL10n.empty)),
                 )
               : ListView(

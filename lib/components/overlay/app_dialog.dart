@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../contracts/app_overlay.dart';
 import '../crosscutting/app_l10n.dart';
-import '../tokens/app_metrics.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 【所属模块】components/overlay · 浮层族
 /// 【实现功能】Dialog 统一入口；`AppDialog.confirm()` 收口 ConfirmDialog / MessageBox，层叠取 AppOverlaySpec.dialog（AppZIndex.dialog）。
@@ -27,7 +27,7 @@ class AppDialog {
         title: title == null ? null : Text(title),
         content: builder?.call(ctx) ?? content,
         shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.lg)),
+            borderRadius: BorderRadius.circular(AppRadiusSpec.surfaceLarge)),
         actions: [
           TextButton(
               onPressed: () => Navigator.of(ctx).pop(),
@@ -43,7 +43,7 @@ class AppDialog {
     String? content,
     bool danger = false,
   }) async {
-    final scheme = Theme.of(context).colorScheme;
+    final scheme = AppColorSpec.global(context);
     final ok = await showDialog<bool>(
       context: context,
       barrierDismissible: AppOverlaySpec.dialog.barrierDismissible,

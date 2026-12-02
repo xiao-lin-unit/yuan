@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import '../tokens/app_metrics.dart';
-import '../tokens/app_spacing.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 【所属模块】components/data · 业务展示族
 /// 【实现功能】分区标题：左对齐标签 + 可选说明 + 可选右侧动作，统一 8 点网格留白与字阶。
@@ -26,13 +25,13 @@ class AppSectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final ColorScheme cs = theme.colorScheme;
+    final ColorScheme cs = AppColorSpec.global(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(
-        AppSpacing.pageHorizontal,
-        AppSpacing.s4,
-        AppSpacing.pageHorizontal,
-        AppSpacing.s2,
+        AppSpacingSpec.pageInset,
+        AppSpacingSpec.gapMd,
+        AppSpacingSpec.pageInset,
+        AppSpacingSpec.gapXs,
       ),
       child: Row(
         children: <Widget>[
@@ -49,7 +48,7 @@ class AppSectionTitle extends StatelessWidget {
                   ),
                 ),
                 if (hint != null) ...<Widget>[
-                  const SizedBox(height: AppSpacing.s1),
+                  const SizedBox(height: AppSpacingSpec.gapXxs),
                   Text(
                     hint!,
                     style: theme.textTheme.bodySmall
@@ -61,13 +60,13 @@ class AppSectionTitle extends StatelessWidget {
           ),
           if (trailing != null) trailing!,
           if (actionLabel != null && onAction != null) ...<Widget>[
-            const SizedBox(width: AppSpacing.s1),
+            const SizedBox(width: AppSpacingSpec.gapXxs),
             TextButton(
               onPressed: onAction,
               style: TextButton.styleFrom(
                 minimumSize: const Size(
-                  AppSpacing.touchTarget,
-                  AppSpacing.touchTarget,
+                  AppSpacingSpec.touchTarget,
+                  AppSpacingSpec.touchTarget,
                 ),
                 tapTargetSize: MaterialTapTargetSize.padded,
               ),

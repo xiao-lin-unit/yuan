@@ -1,11 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:yuan/styles/app_icon_tone.dart';
-import 'package:yuan/styles/app_typography.dart';
 import 'package:yuan/styles/sheet_tokens.dart';
 import 'package:yuan/styles/theme_tokens.dart';
 import 'package:yuan/components/icon/app_icon_badge.dart';
 import 'package:yuan/components/icons/app_icons.dart';
 import 'package:yuan/components/state/app_state_frame.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
+import 'package:yuan/styles/app_typography.dart';
 
 // ── 组件私有样式（只服务本文件）────────────────────────────────
 const double _kIllustrationSize = AppSheetSize.iconBadgeSize;
@@ -51,7 +52,7 @@ class AppErrorState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = context.appText;
-    final cs = Theme.of(context).colorScheme;
+    final cs = AppColorSpec.global(context);
     return AppStateFrame(
       children: <Widget>[
         AppIconBadge(
@@ -61,14 +62,14 @@ class AppErrorState extends StatelessWidget {
           size: _kIllustrationSize,
           iconSize: AppIconSize.empty,
         ),
-        const SizedBox(height: AppSpacing.lg),
+        const SizedBox(height: AppSpacingSpec.gapLg),
         Text(
           title,
           textAlign: TextAlign.center,
           style: text.emptyTitle,
         ),
         if (description != null) ...<Widget>[
-          const SizedBox(height: AppSpacing.xs),
+          const SizedBox(height: AppSpacingSpec.gapXs),
           Text(
             description!,
             textAlign: TextAlign.center,
@@ -76,7 +77,7 @@ class AppErrorState extends StatelessWidget {
           ),
         ],
         if (details != null) ...<Widget>[
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: AppSpacingSpec.gapSm),
           Text(
             details!,
             textAlign: TextAlign.center,
@@ -86,7 +87,7 @@ class AppErrorState extends StatelessWidget {
           ),
         ],
         if (onRetry != null) ...<Widget>[
-          const SizedBox(height: AppSpacing.lg),
+          const SizedBox(height: AppSpacingSpec.gapLg),
           FilledButton(
             onPressed: onRetry,
             child: Text(retryLabel),

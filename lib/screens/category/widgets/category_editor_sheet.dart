@@ -18,6 +18,7 @@ import 'package:yuan/components/sheet/app_sheet_shell.dart';
 import 'package:yuan/components/sheet/contents/form_sheet_content.dart';
 import 'package:yuan/components/sheet/parts/sheet_primitives.dart';
 import 'package:yuan/components/sheet/sheet_form_items.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 // ── 组件私有内容（只服务本文件）────────────────────────────────
 const String _kNameHint = '比如：早餐、宠物用品、房租';
@@ -305,7 +306,9 @@ class _IconFieldState extends State<_IconField> {
   @override
   Widget build(BuildContext context) {
     final p = SheetPalette.of(context);
-    final cs = Theme.of(context).colorScheme;
+    final cs = AppColorSpec.global(context);
+    final AppComponentColors colors = AppColorSpec.component(context);
+    final AppSpecialColors special = AppColorSpec.special(context);
     final SheetText text = SheetText.of(context);
 
     return Column(
@@ -313,7 +316,7 @@ class _IconFieldState extends State<_IconField> {
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         Text(_kIconLabel, style: text.sectionLabel),
-        const SizedBox(height: AppSpacing.sm),
+        const SizedBox(height: AppSpacingSpec.gapSm),
         Row(
           children: <Widget>[
             _imageMode
@@ -344,7 +347,7 @@ class _IconFieldState extends State<_IconField> {
                     },
                     child: _BuiltInPreview(iconKey: _iconKey),
                   ),
-            const SizedBox(width: AppSpacing.sm),
+            const SizedBox(width: AppSpacingSpec.gapSm),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -365,21 +368,21 @@ class _IconFieldState extends State<_IconField> {
                       _emit();
                     },
                   ),
-                  const SizedBox(height: AppSpacing.xs),
+                  const SizedBox(height: AppSpacingSpec.gapXs),
                   Text(_kUploadTip, style: text.caption),
                 ],
               ),
             ),
           ],
         ),
-        const SizedBox(height: AppSpacing.sm),
+        const SizedBox(height: AppSpacingSpec.gapSm),
         GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: _kIconColumns,
-            mainAxisSpacing: AppSpacing.xxs,
-            crossAxisSpacing: AppSpacing.xxs,
+            mainAxisSpacing: AppSpacingSpec.gapXxs,
+            crossAxisSpacing: AppSpacingSpec.gapXxs,
           ),
           itemCount: AppIcons.categoryIconKeys.length,
           itemBuilder: (BuildContext context, int i) {
@@ -392,17 +395,23 @@ class _IconFieldState extends State<_IconField> {
                 decoration: BoxDecoration(
                   color: selected
                       ? p.selectedTint
-                      : cs.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(AppRadius.small),
+                      : colors.badge,
+                  borderRadius: BorderRadius.circular(AppRadiusSpec.small),
                   border: selected
-                      ? Border.all(color: cs.primary, width: AppBorder.focused)
+                      ? AppBorderSpec.outlineOf(
+                          cs,
+                          color: special.selectedIcon,
+                          width: AppBorderSpec.emphasis,
+                        )
                       : null,
                 ),
                 alignment: Alignment.center,
                 child: Icon(
                   AppIcons.categoryIcon(key),
                   size: AppIconSize.medium,
-                  color: selected ? cs.primary : cs.onSurfaceVariant,
+                  color: selected
+                      ? special.selectedIcon
+                      : colors.onChipIdle,
                 ),
               ),
             );
@@ -473,7 +482,7 @@ class _OrderFieldState extends State<_OrderField> {
         children: <Widget>[
           Container(
             decoration: AppDecorations.field(context),
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapSm),
             child: TextField(
               controller: _controller,
               keyboardType: TextInputType.number,
@@ -488,11 +497,11 @@ class _OrderFieldState extends State<_OrderField> {
                 filled: false,
                 border: InputBorder.none,
                 isCollapsed: true,
-                contentPadding: EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                contentPadding: EdgeInsets.symmetric(vertical: AppSpacingSpec.gapSm),
               ),
             ),
           ),
-          const SizedBox(height: AppSpacing.xxs),
+          const SizedBox(height: AppSpacingSpec.gapXxs),
           Text(_kOrderTip, style: SheetText.of(context).caption),
         ],
       );
@@ -543,7 +552,7 @@ class _ChoiceFieldState extends State<_ChoiceField> {
               widget.onChanged(_value);
             },
           ),
-          const SizedBox(height: AppSpacing.xs),
+          const SizedBox(height: AppSpacingSpec.gapXs),
           Text(widget.tip, style: SheetText.of(context).caption),
         ],
       );
@@ -563,15 +572,15 @@ class _MiniButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final cs = AppColorSpec.global(context);
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        height: kMinTapTarget - AppSpacing.sm,
+        height: kMinTapTarget - AppSpacingSpec.gapSm,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: emphasized ? cs.primaryContainer : cs.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(AppRadius.small + 2),
+          borderRadius: BorderRadius.circular(AppRadiusSpec.small + 2),
         ),
         child: Text(
           label,

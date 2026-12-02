@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../contracts/app_control_base.dart';
-import '../tokens/app_metrics.dart';
-import '../tokens/app_spacing.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 【所属模块】components/atoms · 基础族
 /// 【实现功能】统一按钮；variant 枚举 + builder 逃生口，不抄 50 个原生参数；异步期间锁 busy、展示 loading 并禁点。
@@ -60,14 +59,14 @@ class _AppButtonState extends State<AppButton> {
       variant: widget.variant,
     );
     if (widget.builder != null) return widget.builder!(context, ctl);
-    final scheme = Theme.of(context).colorScheme;
+    final scheme = AppColorSpec.global(context);
     final child = ctl.state == AppControlState.loading
         ? SizedBox(
-            width: AppSpacing.s4,
-            height: AppSpacing.s4,
+            width: AppSpacingSpec.gapMd,
+            height: AppSpacingSpec.gapMd,
             // 进度圈描边不是边框，走专用常量；收细边框时不影响它。
             child: const CircularProgressIndicator(
-                strokeWidth: AppBorder.progressStroke),
+                strokeWidth: AppBorderSpec.progressStroke),
           )
         : Text(widget.label);
     final onPressed = ctl.interactable ? _handle : null;

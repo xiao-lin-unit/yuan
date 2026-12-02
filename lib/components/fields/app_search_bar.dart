@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../form/field_config.dart';
-import '../tokens/app_spacing.dart';
 import 'configs.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 【所属模块】components/fields · 字段控件
 /// 【实现功能】移动端搜索栏；受控值 + 键盘 search action 直接提交，历史记录持久化由业务层做，组件不写文件。
@@ -47,7 +47,7 @@ class _AppSearchBarState extends State<AppSearchBar> {
         textField: true,
         label: widget.config.label,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s4),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
           child: TextField(
             controller: _c,
             focusNode: widget.ctx.focusNode,

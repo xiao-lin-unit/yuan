@@ -13,6 +13,8 @@ import 'package:yuan/styles/theme_tokens.dart'
 ///   ③ 固定色 = 图标固定彩色（与主题、明暗完全解耦）；
 ///   ④ 特殊位置色 = Hero / 底导 / 弹层 / 品牌头 / 选中标记；
 ///   ⑤ 组件色 = 按组件语义分组的容器、文字、徽章、描边色。
+/// 【统一配置标准】① 全局色：组件不得直接写 `Theme.of(context).colorScheme`，
+///   一律 `AppColorSpec.global(context)`；②④ 语义/特殊/组件/固定四组按分类接口取。
 /// 【使用限制】本文件**不定义任何新的颜色数值**：所有值取自 ColorScheme、
 ///   AppThemeTokens、AppFixedColors、AppStroke、AppColorEmphasis。
 ///   想改主题色请改 seed / fromSeed / soften，想改选中浓淡请改 accentTint，

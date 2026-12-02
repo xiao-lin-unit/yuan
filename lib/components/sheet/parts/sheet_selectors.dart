@@ -6,12 +6,13 @@ import 'package:yuan/styles/color_math.dart';
 import 'package:yuan/styles/sheet_tokens.dart';
 import 'package:yuan/styles/theme_tokens.dart';
 import 'package:yuan/styles/spec/app_spec.dart';
+import 'package:yuan/styles/app_fixed_colors.dart';
 
 // ── 组件私有常量（只服务本文件）────────────────────────────────
 const double _kTagHeight = 40;
 const double _kTagHPadding = AppSpacingSpec.gapMd;
 const double _kTagGap = AppSpacingSpec.gapXs;
-const double _kOptionContainerRadius = AppRadius.card;
+const double _kOptionContainerRadius = AppRadiusSpec.hero;
 const double _kOptionIconGap = AppSpacingSpec.gapMd;
 const double _kOptionHPadding = AppSpacingSpec.gapMd;
 const double _kTileGap = AppSpacingSpec.gapSm;
@@ -94,7 +95,7 @@ class _TagPill extends StatelessWidget {
                   size: AppIconSize.small,
                   color: selectedStyle.color,
                 ),
-                const SizedBox(width: AppSpacing.xxs),
+                const SizedBox(width: AppSpacingSpec.gapXxs),
               ],
               Text(
                 label,
@@ -150,7 +151,7 @@ class SheetOptionList<T> extends StatelessWidget {
                   // height 是分隔线占用的总空间，保持 1dp 呼吸；
                   // thickness 走全局发丝线，颜色由 AppStroke 派生。
                   height: 1,
-                  thickness: AppBorder.thin,
+                  thickness: AppBorderSpec.hairline,
                   color: p.dividerColor,
                 ),
             ],
@@ -206,7 +207,7 @@ class _OptionRow<T> extends StatelessWidget {
                       : AppIcons.radioUnchecked,
                   size: AppSheetSize.optionRadioSize,
                   color: selected
-                      ? Theme.of(context).colorScheme.primary
+                      ? AppColorSpec.global(context).primary
                       : p.mutedText,
                 ),
               ],
@@ -262,7 +263,7 @@ class _OptionLeading<T> extends StatelessWidget {
       option.icon!,
       size: AppIconSize.medium,
       color: selected
-          ? Theme.of(context).colorScheme.primary
+          ? AppColorSpec.global(context).primary
           : p.mutedText,
     );
   }
@@ -336,7 +337,13 @@ class _CategoryTile<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme cs = Theme.of(context).colorScheme;
+    // 统一配置标准：全局色由规格层发放，图标色对走「固定色」组。
+    // 同一个 IconData 永远拿到同一组写死色对，换主题 / 切明暗都不变。
+    final ColorScheme cs = AppColorSpec.global(context);
+    final FixedIconPalette fixed = AppColorSpec.fixedIcon(
+      category.icon,
+      index: index,
+    );
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
@@ -347,18 +354,23 @@ class _CategoryTile<T> extends StatelessWidget {
             width: AppSheetSize.categoryTileSize,
             height: AppSheetSize.categoryTileSize,
             decoration: BoxDecoration(
-              color: selected ? cs.primaryContainer : cs.surfaceContainerHighest,
+              color: fixed.background,
               borderRadius: BorderRadius.circular(AppSheetRadius.tile),
-              border: AppBorderSpec.outlineOf(
-                cs,
-                color: selected ? cs.primary : cs.outlineVariant,
-              ),
+              // 显隐由本组件自己决定：选中才画一圈高对比主题色描边，
+              // 未选不画；彩色底与彩色图标在两种状态下都保持可见。
+              border: selected
+                  ? AppBorderSpec.outlineOf(
+                      cs,
+                      color: cs.primary,
+                      width: AppBorderSpec.emphasis,
+                    )
+                  : null,
             ),
             alignment: Alignment.center,
             child: Icon(
               category.icon,
               size: AppSheetSize.categoryIconSize,
-              color: selected ? cs.onPrimaryContainer : cs.onSurfaceVariant,
+              color: fixed.foreground,
             ),
           ),
           const SizedBox(height: _kTileLabelGap),

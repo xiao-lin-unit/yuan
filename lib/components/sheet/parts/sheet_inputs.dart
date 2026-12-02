@@ -25,7 +25,7 @@ const double _kCounterGap = AppSpacingSpec.gapXxs;
 /// 不改变平时的滚动手感。
 double _keyboardScrollPadding(BuildContext context) {
   final double raw = MediaQuery.viewInsetsOf(context).bottom;
-  if (raw <= 0) return AppSpacing.md;
+  if (raw <= 0) return AppSpacingSpec.gapMd;
   return raw > AppSheetSize.keyboardScrollPadding
       ? raw
       : AppSheetSize.keyboardScrollPadding;
@@ -63,7 +63,7 @@ class _FormFieldShell extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         Padding(
-          padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+          padding: const EdgeInsets.only(bottom: AppSpacingSpec.gapXs),
           child: Text(label, style: sheetText.fieldLabel),
         ),
         _FieldBox(singleLine: singleLine, child: child),
@@ -170,7 +170,7 @@ class SheetSingleLineFormField extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = SheetText.of(context);
     final p = SheetPalette.of(context);
-    final cs = Theme.of(context).colorScheme;
+    final cs = AppColorSpec.global(context);
 
     return _FormFieldShell(
       label: label,
@@ -286,7 +286,7 @@ class SheetMultiLineFormField extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = SheetText.of(context);
     final p = SheetPalette.of(context);
-    final cs = Theme.of(context).colorScheme;
+    final cs = AppColorSpec.global(context);
 
     return _FormFieldShell(
       label: label,
@@ -433,7 +433,7 @@ class SheetFormLabeledRow extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         Padding(
-          padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+          padding: const EdgeInsets.only(bottom: AppSpacingSpec.gapXs),
           child: Text(label!, style: SheetText.of(context).formLabel),
         ),
         child,

@@ -35,7 +35,7 @@ class SheetGradientButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = SheetPalette.of(context);
     final text = SheetText.of(context);
-    final cs = Theme.of(context).colorScheme;
+    final cs = AppColorSpec.global(context);
     final enabled = onPressed != null && !loading;
     final activeVisual = onPressed != null;
 
@@ -60,7 +60,7 @@ class SheetGradientButton extends StatelessWidget {
             children: <Widget>[
               if (icon != null) ...<Widget>[
                 Icon(icon, size: AppIconSize.medium, color: foreground),
-                const SizedBox(width: AppSpacing.xs),
+                const SizedBox(width: AppSpacingSpec.gapXs),
               ],
               Text(
                 label,
@@ -74,13 +74,13 @@ class SheetGradientButton extends StatelessWidget {
       width: double.infinity,
       decoration: BoxDecoration(
         color: activeVisual ? background : p.unselectedTint,
-        borderRadius: BorderRadius.circular(AppRadius.small),
+        borderRadius: BorderRadius.circular(AppRadiusSpec.small),
       ),
       child: Material(
         type: MaterialType.transparency,
-        borderRadius: BorderRadius.circular(AppRadius.small),
+        borderRadius: BorderRadius.circular(AppRadiusSpec.small),
         child: InkWell(
-          borderRadius: BorderRadius.circular(AppRadius.small),
+          borderRadius: BorderRadius.circular(AppRadiusSpec.small),
           onTap: enabled ? onPressed : null,
           child: Center(
             child: (loading || enabled)
@@ -119,14 +119,14 @@ class SheetPlainButton extends StatelessWidget {
       width: double.infinity,
       decoration: BoxDecoration(
         color: p.unselectedTint,
-        borderRadius: BorderRadius.circular(AppRadius.small),
-        border: AppBorderSpec.schemeOutlineOf(Theme.of(context).colorScheme),
+        borderRadius: BorderRadius.circular(AppRadiusSpec.small),
+        border: AppBorderSpec.schemeOutlineOf(AppColorSpec.global(context)),
       ),
       child: Material(
         type: MaterialType.transparency,
-        borderRadius: BorderRadius.circular(AppRadius.small),
+        borderRadius: BorderRadius.circular(AppRadiusSpec.small),
         child: InkWell(
-          borderRadius: BorderRadius.circular(AppRadius.small),
+          borderRadius: BorderRadius.circular(AppRadiusSpec.small),
           onTap: onPressed,
           child: Center(
             child: Text(

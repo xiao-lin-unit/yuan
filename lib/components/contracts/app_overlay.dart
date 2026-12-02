@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../tokens/app_elevation.dart';
-import '../tokens/app_spacing.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 【所属模块】components/contracts · 统一契约（浮层族）
 /// 【实现功能】浮层族共用的 placement / zIndex / 遮罩 / 焦点陷阱 / 路由感知规格，并提供 6 个静态 preset。
@@ -15,7 +15,7 @@ class AppOverlaySpec {
     required this.zIndex,
     this.anchorKey,
     this.placement = AppOverlayPlacement.center,
-    this.offset = AppSpacing.s2,
+    this.offset = AppSpacingSpec.gapXs,
     this.barrierDismissible = true,
     this.barrierOpacity = 0.32,
     this.focusTrap = false,

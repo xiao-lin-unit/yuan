@@ -3,6 +3,7 @@ import 'package:yuan/styles/app_fixed_colors.dart';
 import 'package:yuan/styles/app_icon_tone.dart';
 
 import 'package:yuan/styles/theme_tokens.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 // ── 组件私有样式（只服务本文件）────────────────────────────────
 const double _kBadgeSize = 36;
@@ -54,7 +55,7 @@ class AppIconBadge extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: fixed.background,
-          borderRadius: BorderRadius.circular(AppRadius.small),
+          borderRadius: BorderRadius.circular(AppRadiusSpec.small),
         ),
         child: Icon(
           icon,

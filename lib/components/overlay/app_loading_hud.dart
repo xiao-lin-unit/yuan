@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../contracts/app_overlay.dart';
 import '../crosscutting/app_l10n.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 【所属模块】components/overlay · 浮层族
 /// 【实现功能】全局阻塞 Loading；层叠取 AppOverlaySpec.hud（AppZIndex.hud），并强制 AbsorbPointer 阻止下层交互。
@@ -32,7 +33,7 @@ class AppLoadingHUD {
             absorbing: true,
             child: Container(
               color: AppOverlaySpec.hud.barrierOpacity > 0
-                  ? Theme.of(context).colorScheme.scrim.withAlpha(1)
+                  ? AppColorSpec.global(context).scrim.withAlpha(1)
                   : null,
               alignment: Alignment.center,
               child: const CircularProgressIndicator(),

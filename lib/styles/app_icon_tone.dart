@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'color_math.dart';
 import 'theme_tokens.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 全软件图标浓度。
 ///
@@ -36,7 +37,7 @@ class AppIconTone {
 
   static AppIconTone of(BuildContext context) {
     final theme = Theme.of(context);
-    return AppIconTone._(theme.colorScheme, context.tokens, theme.brightness);
+    return AppIconTone._(AppColorSpec.global(context), context.tokens, theme.brightness);
   }
 
   bool get isVivid => intensity == AppIconIntensity.vivid;
@@ -57,7 +58,7 @@ class AppIconTone {
     return hsl.withSaturation((hsl.saturation * 1.25).clamp(0.62, 0.86)).toColor();
   }
 
-  /// 12 色相环：与 `SheetPalette.categoryTone` 同一套算法（从 seed 起
+  /// 12 色相环（历史算法，图标网格已改走 `AppColorSpec.fixedIcon`）：从 seed 起
   /// 每 34°），所以菜单 / 分区 / 底导 / 分类网格属于同一种视觉语言。
   /// 鲜明档把饱和度提到 0.72，明度按明暗取 0.68 / 0.44。
   Color forIndex(int index) {

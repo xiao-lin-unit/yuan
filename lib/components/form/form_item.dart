@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
-import '../tokens/app_spacing.dart';
 import '../tokens/app_tokens.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 【所属模块】components/form · 表单字段外壳
 /// 【实现功能】统一渲染 label、必填星、控件、错误文案与帮助文案；错误态用 Semantics(liveRegion:true) 朗读。
@@ -25,7 +25,7 @@ class FormItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
-    final scheme = Theme.of(context).colorScheme;
+    final scheme = AppColorSpec.global(context);
     return Semantics(
       liveRegion: errorText != null,
       label: errorText == null ? null : '$label：$errorText',
@@ -38,16 +38,16 @@ class FormItem extends StatelessWidget {
             children: [
               Text(label, style: tokens.labelStyle),
               if (required) ...[
-                const SizedBox(width: AppSpacing.formLabelGap),
+                const SizedBox(width: AppSpacingSpec.formLabelGap),
                 Text('*', style: TextStyle(color: scheme.error)),
               ],
             ],
           ),
-          const SizedBox(height: AppSpacing.formLabelGap),
+          const SizedBox(height: AppSpacingSpec.formLabelGap),
           child,
           if (errorText != null || helper != null)
             Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.formTextGapV),
+              padding: const EdgeInsets.only(top: AppSpacingSpec.formTextGapV),
               child: Text(
                 errorText ?? helper!,
                 style: errorText != null ? tokens.errorStyle : tokens.helperStyle,

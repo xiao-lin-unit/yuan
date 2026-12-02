@@ -3,11 +3,11 @@ import 'package:provider/provider.dart';
 
 import '../atoms/app_button.dart';
 import '../crosscutting/app_l10n.dart';
-import '../tokens/app_spacing.dart';
 import '../tokens/app_tokens.dart';
 import 'field_config.dart';
 import 'form_controller.dart';
 import 'form_item.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 【所属模块】components/form · 配置驱动表单容器（核心目标）
 /// 【实现功能】使用侧只传「内容」：`AppForm(fields: [...], onSubmit: ...)`；字段自己描述、自己渲染、自己校验，容器按 sections / layout 排布并统一提交锁与焦点链。
@@ -140,8 +140,8 @@ class _FormBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final fields = form.fields;
     final gap = form.layout == FormLayout.compact
-        ? AppSpacing.formFieldGapV
-        : AppSpacing.formItemGapV;
+        ? AppSpacingSpec.formFieldGapV
+        : AppSpacingSpec.formItemGapV;
     final tiles = <Widget>[];
     for (var i = 0; i < fields.length; i++) {
       tiles.add(wrap(
@@ -162,8 +162,8 @@ class _FormBody extends StatelessWidget {
     Widget list;
     if (form.layout == FormLayout.twoColumn) {
       list = Wrap(
-        spacing: AppSpacing.formFieldGapH,
-        runSpacing: AppSpacing.formFieldGapV,
+        spacing: AppSpacingSpec.formFieldGapH,
+        runSpacing: AppSpacingSpec.formFieldGapV,
         children: tiles,
       );
     } else {
@@ -184,13 +184,13 @@ class _FormBody extends StatelessWidget {
       for (final s in sections) {
         if (s.title.isNotEmpty) {
           grouped.add(Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.s2),
+            padding: const EdgeInsets.only(bottom: AppSpacingSpec.gapXs),
             child: Text(s.title, style: Theme.of(context).textTheme.titleSmall),
           ));
         }
         if (s.helper != null) {
           grouped.add(Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.s2),
+            padding: const EdgeInsets.only(bottom: AppSpacingSpec.gapXs),
             child: Text(s.helper!, style: Theme.of(context).textTheme.bodySmall),
           ));
         }
@@ -202,7 +202,7 @@ class _FormBody extends StatelessWidget {
           if (j > 0) grouped.add(SizedBox(height: gap));
           grouped.add(tiles[indices[j]]);
         }
-        grouped.add(const SizedBox(height: AppSpacing.formGroupGapV));
+        grouped.add(const SizedBox(height: AppSpacingSpec.formGroupGap));
       }
       list = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -216,7 +216,7 @@ class _FormBody extends StatelessWidget {
       children: [
         list,
         if (form.showSubmit) ...[
-          SizedBox(height: AppSpacing.formGroupGapV),
+          SizedBox(height: AppSpacingSpec.formGroupGap),
           Selector<FormController, bool>(
             selector: (_, c) => c.submitting,
             builder: (context, busy, _) => AppButton(

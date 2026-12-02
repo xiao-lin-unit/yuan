@@ -1,8 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../crosscutting/app_l10n.dart';
-import '../tokens/app_metrics.dart';
-import '../tokens/app_spacing.dart';
 import '../tokens/app_tokens.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 【所属模块】components/form · 表单契约
 /// 【实现功能】`FieldConfig<T>` 统一字段契约 + `FieldContext` 非泛型渲染上下文 + 共享输入框装饰，字段自己描述、自己渲染、自己校验。
@@ -103,7 +102,7 @@ InputDecoration fieldDecoration(
     fillColor: ctx.enabled ? t.fieldFill : t.disabledFill,
     isDense: true,
     contentPadding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.s4, vertical: AppSpacing.s3),
+        horizontal: AppSpacingSpec.gapMd, vertical: AppSpacingSpec.gapSm),
     labelText: label,
     hintText: hint,
     helperText: helperText,
@@ -116,9 +115,9 @@ InputDecoration fieldDecoration(
     helperStyle: t.helperStyle,
     border: border(t.fieldBorder, t.borderWidth),
     enabledBorder: border(t.fieldBorder, t.borderWidth),
-    focusedBorder: border(t.fieldBorderFocused, AppBorder.widthFocused),
+    focusedBorder: border(t.fieldBorderFocused, AppBorderSpec.emphasis),
     errorBorder: border(t.fieldBorderError, t.borderWidth),
-    focusedErrorBorder: border(t.fieldBorderError, AppBorder.widthFocused),
+    focusedErrorBorder: border(t.fieldBorderError, AppBorderSpec.emphasis),
     disabledBorder: border(t.disabledText, t.borderWidth),
   );
 }

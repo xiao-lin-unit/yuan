@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
-import '../tokens/app_metrics.dart';
-import '../tokens/app_spacing.dart';
 import 'app_surface.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 /// 【所属模块】components/data · 业务展示族
 /// 【实现功能】大数字主卡（Hero）：标签 / 主数值 / 口径说明 / 补充明细 / 一行指标条，全部中性表面。
 /// 【使用限制】受控：value 与 metrics 由调用方算好传入，组件不读数据库、不格式化金额；accent 为空时走 onSurface，只允许传 ColorScheme 角色色。
@@ -21,16 +20,16 @@ class AppMetricStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     if (items.isEmpty) return const SizedBox.shrink();
     final ThemeData theme = Theme.of(context);
-    final ColorScheme cs = theme.colorScheme;
+    final ColorScheme cs = AppColorSpec.global(context);
     return Row(
       children: <Widget>[
         for (int i = 0; i < items.length; i++) ...<Widget>[
           if (i > 0)
             Container(
-              width: AppBorder.width,
-              height: AppSpacing.s6,
+              width: AppBorderSpec.hairline,
+              height: AppSpacingSpec.gapLg,
               color: cs.outlineVariant,
-              margin: const EdgeInsets.symmetric(horizontal: AppSpacing.s3),
+              margin: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapSm),
             ),
           Expanded(
             child: Column(
@@ -44,7 +43,7 @@ class AppMetricStrip extends StatelessWidget {
                   style: theme.textTheme.labelSmall
                       ?.copyWith(color: cs.onSurfaceVariant),
                 ),
-                const SizedBox(height: AppSpacing.s1),
+                const SizedBox(height: AppSpacingSpec.gapXxs),
                 Text(
                   items[i].value,
                   maxLines: 1,
@@ -84,11 +83,11 @@ class AppMetricCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final ColorScheme cs = theme.colorScheme;
+    final ColorScheme cs = AppColorSpec.global(context);
     return Container(
       width: double.infinity,
       decoration: AppSurface.card(context),
-      padding: const EdgeInsets.all(AppSpacing.s5),
+      padding: const EdgeInsets.all(AppSpacingSpec.gapSection),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -98,7 +97,7 @@ class AppMetricCard extends StatelessWidget {
             style: theme.textTheme.labelMedium
                 ?.copyWith(color: cs.onSurfaceVariant),
           ),
-          const SizedBox(height: AppSpacing.s2),
+          const SizedBox(height: AppSpacingSpec.gapXs),
           Text(
             value,
             maxLines: 1,
@@ -110,7 +109,7 @@ class AppMetricCard extends StatelessWidget {
             ),
           ),
           if (caption != null) ...<Widget>[
-            const SizedBox(height: AppSpacing.s2),
+            const SizedBox(height: AppSpacingSpec.gapXs),
             Text(
               caption!,
               style: theme.textTheme.bodySmall
@@ -118,7 +117,7 @@ class AppMetricCard extends StatelessWidget {
             ),
           ],
           if (detail != null) ...<Widget>[
-            const SizedBox(height: AppSpacing.s1),
+            const SizedBox(height: AppSpacingSpec.gapXxs),
             Text(
               detail!,
               style: theme.textTheme.bodySmall
@@ -126,7 +125,7 @@ class AppMetricCard extends StatelessWidget {
             ),
           ],
           if (metrics.isNotEmpty) ...<Widget>[
-            const SizedBox(height: AppSpacing.s5),
+            const SizedBox(height: AppSpacingSpec.gapSection),
             AppMetricStrip(metrics),
           ],
         ],

@@ -1,8 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../crosscutting/app_l10n.dart';
 import '../state/app_config.dart';
-import '../tokens/app_metrics.dart';
-import '../tokens/app_spacing.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 【所属模块】components/feedback · 反馈族
 /// 【实现功能】加载骨架；多行占位块，减少动效开启时自动短路为静态占位，不播放 shimmer。
@@ -17,8 +16,8 @@ class AppSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final reduceMotion = AppConfig.of(context).reduceMotion;
-    final scheme = Theme.of(context).colorScheme;
-    final height = compact ? AppSpacing.s3 : AppSpacing.s4;
+    final scheme = AppColorSpec.global(context);
+    final height = compact ? AppSpacingSpec.gapSm : AppSpacingSpec.gapMd;
     return Semantics(
       label: AppL10n.loading,
       child: IgnorePointer(
@@ -29,15 +28,15 @@ class AppSkeleton extends StatelessWidget {
             for (var i = 0; i < lines; i++) ...[
               Container(
                 height: height,
-                width: i == lines - 1 ? AppSpacing.s24 : double.infinity,
+                width: i == lines - 1 ? AppSpacingSpec.gapSectionLoose : double.infinity,
                 decoration: BoxDecoration(
                   color: reduceMotion
                       ? scheme.surfaceContainer
                       : scheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(AppRadius.xs),
+                  borderRadius: BorderRadius.circular(AppRadiusSpec.surfaceBadge),
                 ),
               ),
-              if (i != lines - 1) const SizedBox(height: AppSpacing.s2),
+              if (i != lines - 1) const SizedBox(height: AppSpacingSpec.gapXs),
             ],
           ],
         ),

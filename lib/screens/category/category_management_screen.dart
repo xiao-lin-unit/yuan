@@ -11,10 +11,11 @@ import 'package:yuan/components/icons/app_icons.dart';
 import 'package:yuan/components/scaffold/app_page_scaffold.dart';
 import '../../database/category/category_record.dart';
 import '../../service/category_controller.dart';
-import '../../styles/app_typography.dart';
 import '../../styles/theme_tokens.dart';
 import 'widgets/category_editor_sheet.dart';
 import 'widgets/category_list_tile.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
+import '../../styles/app_typography.dart';
 
 // ── 页面私有内容（只服务本页，样式一律走全局层）───────────────
 const String _kPageTitle = '分类管理';
@@ -178,7 +179,7 @@ class _CategoryManagementScreenState
             title: _kListTitle,
             child: rows.isEmpty
                 ? Padding(
-                    padding: const EdgeInsets.only(top: AppSpacing.lg),
+                    padding: const EdgeInsets.only(top: AppSpacingSpec.gapLg),
                     child: AppEmpty(
                       icon: AppIcons.category,
                       message: '这里还没有分类',
@@ -189,10 +190,10 @@ class _CategoryManagementScreenState
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              AppSpacing.lg,
-              AppSpacing.md,
-              AppSpacing.xs,
+              AppSpacingSpec.gapMd,
+              AppSpacingSpec.gapLg,
+              AppSpacingSpec.gapMd,
+              AppSpacingSpec.gapXs,
             ),
             child: Text(
               _kind == CategoryKind.expense ? _kFootExpense : _kFootIncome,
@@ -226,7 +227,7 @@ class _CategoryManagementScreenState
     List<CategoryRecord> rows,
   ) =>
       Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
         child: ReorderableListView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),

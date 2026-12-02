@@ -3,10 +3,10 @@ import 'package:yuan/components/sheet/parts/sheet_primitives.dart';
 import 'package:yuan/components/sheet/parts/sheet_selectors.dart';
 import 'package:yuan/components/sheet/sheet_models.dart';
 import 'package:yuan/styles/sheet_tokens.dart';
-import 'package:yuan/styles/theme_tokens.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 原型 ⑥「分类网格」：「最近使用」胶囊 + 「全部 / N 个」小标题 +
-/// 4 列彩色图标网格 + 底部提示。
+/// 4 列固定彩色图标网格 + 底部提示。
 ///
 /// 标题/副标题/关闭按钮由调用方**静态**传给
 /// `AppSheetShell.show(header: SheetHeader(title: ..., trailing: SheetCloseButton()))`，
@@ -14,8 +14,9 @@ import 'package:yuan/styles/theme_tokens.dart';
 ///
 /// 点击任一分格即完成选择（原型提示「点击分类即可完成选择」），
 /// 不需要额外主按钮；选中项由组件内部持有并立即外抛 + 关闭。
-/// 分类颜色由 `SheetPalette.categoryTone(index)` 从主色等距旋转派生，
-/// 12 个格子天然协调，换主题 / 切明暗时整体平移。
+/// 图标颜色由 `AppColorSpec.fixedIcon(icon, index:)` 从写死色表取「饱和
+/// 前景 + 同色相浅底」，不读 ColorScheme / seed / 明暗，换 8 套主题都不变。
+/// 选中态只额外加一圈 `cs.primary` 描边，不覆盖彩色。
 class CategorySheetContent<T> extends StatefulWidget {
   const CategorySheetContent({
     super.key,
@@ -64,7 +65,7 @@ class _CategorySheetContentState<T> extends State<CategorySheetContent<T>> {
       children: <Widget>[
         if (widget.recent.isNotEmpty) ...<Widget>[
           SheetSectionLabel(label: widget.recentLabel),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: AppSpacingSpec.gapSm),
           SheetTagGroup<T>(
             tags: <SheetTag<T>>[
               for (final c in widget.recent)
@@ -84,7 +85,7 @@ class _CategorySheetContentState<T> extends State<CategorySheetContent<T>> {
           label: widget.allLabel,
           count: '${widget.categories.length} 个',
         ),
-        const SizedBox(height: AppSpacing.md),
+        const SizedBox(height: AppSpacingSpec.gapMd),
         SheetCategoryGrid<T>(
           categories: widget.categories,
           selected: _selected,

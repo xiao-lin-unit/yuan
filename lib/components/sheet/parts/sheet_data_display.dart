@@ -48,7 +48,7 @@ class SheetMetricCard extends StatelessWidget {
               children: <Widget>[
                 Text(metric.value, style: text.metricValue),
                 if (metric.unit != null) ...<Widget>[
-                  const SizedBox(width: AppSpacing.xxs),
+                  const SizedBox(width: AppSpacingSpec.gapXxs),
                   Text(metric.unit!, style: text.metricUnit),
                 ],
               ],
@@ -131,7 +131,7 @@ class SheetTrendBars extends StatelessWidget {
                   Expanded(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.xxs,
+                        horizontal: AppSpacingSpec.gapXxs,
                       ),
                       child: Align(
                         alignment: Alignment.bottomCenter,

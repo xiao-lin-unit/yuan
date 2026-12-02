@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../contracts/app_content_status.dart';
 import '../crosscutting/app_l10n.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 【所属模块】components/feedback · 反馈 Holder
 /// 【实现功能】反馈族唯一 context 入口，统一 message / success / error / warning / confirm / notify / loading；业务页面禁止直接调 showDialog 或 ScaffoldMessenger。
@@ -58,7 +59,7 @@ class _DefaultFeedback implements AppFeedback {
   void message(String text, {AppFeedbackLevel level = AppFeedbackLevel.info}) {
     final messenger = ScaffoldMessenger.maybeOf(context);
     if (messenger == null) return;
-    final scheme = Theme.of(context).colorScheme;
+    final scheme = AppColorSpec.global(context);
     final bg = switch (level) {
       AppFeedbackLevel.error => scheme.errorContainer,
       AppFeedbackLevel.warning => scheme.tertiaryContainer,
@@ -87,7 +88,7 @@ class _DefaultFeedback implements AppFeedback {
   @override
   Future<bool> confirm(String title,
       {String? content, bool danger = false}) async {
-    final scheme = Theme.of(context).colorScheme;
+    final scheme = AppColorSpec.global(context);
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(

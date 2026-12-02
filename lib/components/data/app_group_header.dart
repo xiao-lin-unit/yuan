@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../tokens/app_metrics.dart';
-import '../tokens/app_spacing.dart';
 import 'app_row_tile.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 /// 【所属模块】components/data · 业务展示族
 /// 【实现功能】可折叠分组标题：展开箭头 + 组名 + 数量徽章 + 组内合计，整行 48dp 可点。
 /// 【使用限制】受控：collapsed 由调用方持有，组件内只有 AnimatedRotation 的视觉状态；不读取列表数据、不计算合计。
@@ -26,22 +26,22 @@ class AppGroupHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final ColorScheme cs = theme.colorScheme;
+    final ColorScheme cs = AppColorSpec.global(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(
-        AppSpacing.pageHorizontal,
-        AppSpacing.s4,
-        AppSpacing.pageHorizontal,
-        AppSpacing.s2,
+        AppSpacingSpec.pageInset,
+        AppSpacingSpec.gapMd,
+        AppSpacingSpec.pageInset,
+        AppSpacingSpec.gapXs,
       ),
       child: InkWell(
         onTap: onToggle,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
+        borderRadius: BorderRadius.circular(AppRadiusSpec.surfaceTile),
         child: Semantics(
           button: true,
           label: label,
           child: SizedBox(
-            height: AppSpacing.touchTarget,
+            height: AppSpacingSpec.touchTarget,
             child: Row(
               children: <Widget>[
                 AnimatedRotation(
@@ -50,7 +50,7 @@ class AppGroupHeader extends StatelessWidget {
                   child: Icon(Icons.expand_more,
                       size: AppIconSize.md, color: cs.onSurfaceVariant),
                 ),
-                const SizedBox(width: AppSpacing.s2),
+                const SizedBox(width: AppSpacingSpec.gapXs),
                 Expanded(
                   child: Text(
                     label,
@@ -60,10 +60,10 @@ class AppGroupHeader extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(width: AppSpacing.s2),
+                const SizedBox(width: AppSpacingSpec.gapXs),
                 AppValueBadge('$count'),
                 if (sumText != null) ...<Widget>[
-                  const SizedBox(width: AppSpacing.s3),
+                  const SizedBox(width: AppSpacingSpec.gapSm),
                   Text(
                     sumText!,
                     style: theme.textTheme.titleSmall?.copyWith(

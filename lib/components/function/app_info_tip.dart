@@ -5,6 +5,7 @@ import 'package:yuan/components/components.dart' show AppDialog;
 
 import 'package:yuan/styles/theme_tokens.dart';
 import 'package:yuan/components/icons/app_icons.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 口径 / 提示文案的**点开式**弹框。
 ///
@@ -46,7 +47,7 @@ class AppInfoTip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final cs = AppColorSpec.global(context);
     return Tooltip(
       message: message,
       child: IconButton(

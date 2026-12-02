@@ -9,7 +9,7 @@ import 'package:yuan/styles/spec/app_spec.dart';
 const double _kTrackHeight = 4;
 const double _kTimeGap = AppSpacingSpec.gapXs;
 const double _kControlsGap = AppSpacingSpec.gapSm;
-const double _kCoverRadius = AppRadius.item;
+const double _kCoverRadius = AppRadiusSpec.itemLoose;
 const double _kCoverGap = AppSpacingSpec.gapMd;
 
 /// 原型「播放控制」弹层的内容：封面 + 标题/副标题 + 进度条 +
@@ -72,7 +72,7 @@ class SheetMediaControls extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
                   Text(title, style: text.mediaTitle),
-                  const SizedBox(height: AppSpacing.xxs),
+                  const SizedBox(height: AppSpacingSpec.gapXxs),
                   Text(subtitle, style: text.mediaSubtitle),
                 ],
               ),

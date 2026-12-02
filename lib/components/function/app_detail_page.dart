@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:yuan/styles/theme_tokens.dart';
 import 'package:yuan/components/icons/app_icons.dart';
 import 'package:yuan/components/scaffold/app_page_scaffold.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 /// ══════════════════════════════════════════════════════════════════
 /// 详情页的**外部框架**（账户 / 资产 / 负债三类明细页共用）
@@ -155,7 +156,7 @@ class AppDetailHeader extends StatelessWidget {
   final String title;
 
   /// 自定义标题区。传了它就不会自动套 `titleTextStyle`，品牌头下请自行
-  /// 把文字颜色取 `Theme.of(context).colorScheme.onPrimary`。
+  /// 把文字颜色取 `AppColorSpec.global(context).onPrimary`。
   final Widget? titleWidget;
   final Widget? leading;
   final List<Widget> actions;
@@ -164,7 +165,7 @@ class AppDetailHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final cs = AppColorSpec.global(context);
     final Widget bar = AppBar(
       primary: false,
       automaticallyImplyLeading: false,

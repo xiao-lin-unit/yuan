@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../tokens/app_elevation.dart';
-import '../tokens/app_metrics.dart';
-import '../tokens/app_spacing.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 【所属模块】components/atoms · 基础族
 /// 【实现功能】统一卡片；圆角、内边距、阴影全部取令牌与 colorScheme，禁止组件里写 13/18/28 之类非网格值。
@@ -14,7 +13,7 @@ class AppCard extends StatelessWidget {
     required this.child,
     this.onTap,
     this.level = 1,
-    this.padding = AppSpacing.cardPadding,
+    this.padding = AppSpacingSpec.cardPaddingValue,
     this.builder,
   });
   final Widget child;
@@ -25,7 +24,7 @@ class AppCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final scheme = AppColorSpec.global(context);
     final content = Padding(
       padding: EdgeInsets.all(padding),
       child: builder?.call(context) ?? child,
@@ -36,14 +35,14 @@ class AppCard extends StatelessWidget {
       child: Container(
         decoration: BoxDecoration(
           color: scheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderRadius: BorderRadius.circular(AppRadiusSpec.surfaceCard),
           boxShadow: AppElevation.of(scheme, level: level),
         ),
         child: onTap == null
             ? content
             : InkWell(
                 onTap: onTap,
-                borderRadius: BorderRadius.circular(AppRadius.md),
+                borderRadius: BorderRadius.circular(AppRadiusSpec.surfaceCard),
                 child: content,
               ),
       ),

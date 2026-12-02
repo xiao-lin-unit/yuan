@@ -1,4 +1,4 @@
-import 'package:yuan/components/components.dart' as kit;
+import 'package:yuan/components/tokens/app_metrics.dart' as kit;
 import 'package:yuan/styles/theme_tokens.dart' show AppRadius;
 
 /// 【所属模块】styles/spec · 圆角规格（按组件语义统一配置）
@@ -17,6 +17,12 @@ abstract final class AppRadiusSpec {
   const AppRadiusSpec._();
 
   // ── 项目视觉微调档（AppDecorations / Chip / Sheet / Dialog） ──────
+  /// 【统一配置标准】下列 5 档与 `styles/AppRadius` 同名同值，业务代码一律写
+  /// `AppRadiusSpec.xxx`，不再直接写 `AppRadius.xxx`：
+  ///   small=10 / itemLoose=14 / hero=20 / sheet=24 / dialog=28。
+  /// card / item / field / chip 是**组件语义别名**（卡片、列表项、输入框、快筛
+  /// 都用 10），不是项目档位名，数值沿用上一轮定稿，禁止改动。
+  static const double small = AppRadius.small;
   static const double card = AppRadius.small;
   static const double item = AppRadius.small;
   static const double field = AppRadius.small;
@@ -24,14 +30,17 @@ abstract final class AppRadiusSpec {
   static const double sheet = AppRadius.sheet;
   static const double dialog = AppRadius.dialog;
 
-  /// 宽松档：大卡 20 / 列表项 14，供 AppStyles 的 cardRadius / itemRadius
-  /// 等历史别名使用（它们仍被少数页面读取，数值必须保持）。
+  /// 宽松档：大卡 20 / 列表项 14。项目档 `AppRadius.card` / `AppRadius.item`
+  /// 统一映射到这两项，保证机械迁移后观感逐像素不变。
   static const double hero = AppRadius.card;
   static const double itemLoose = AppRadius.item;
 
   // ── 组件库规范档（AppSurface / 搜索框 / 徽章） ──────────────────
+  /// 与 `components/tokens/AppRadius` 同名档位一一对应：md=12 / sm=8 /
+  /// xs=4 / lg=16 / pill=999。组件库内部也统一写 `AppRadiusSpec.surface*`。
   static const double surfaceCard = kit.AppRadius.md;
   static const double surfaceTile = kit.AppRadius.sm;
   static const double surfaceBadge = kit.AppRadius.xs;
+  static const double surfaceLarge = kit.AppRadius.lg;
   static const double pill = kit.AppRadius.pill;
 }

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:yuan/styles/theme_tokens.dart';
 import 'package:yuan/components/icons/app_icons.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 // ── 模块私有文案 / 尺寸（样式一律走全局令牌）────────────────────
 const String _kMoreLabel = '更多操作';
@@ -108,7 +109,7 @@ class _AppFloatingActionsState extends State<AppFloatingActions> {
         if (_expanded)
           for (final AppFloatingAction a in actions)
             Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+              padding: const EdgeInsets.only(bottom: AppSpacingSpec.gapXs),
               // 子按钮 40dp、主按钮 56dp；包一层固定宽度让小按钮
               // 在 56dp 列内居中，右边缘与主按钮对齐。
               child: SizedBox(
@@ -154,7 +155,7 @@ class _AppFloatingActionsState extends State<AppFloatingActions> {
     required bool small,
     required VoidCallback onPressed,
   }) {
-    final cs = Theme.of(context).colorScheme;
+    final cs = AppColorSpec.global(context);
     final Color? background =
         a.emphasized ? cs.primary : null; // null = 走全局 FAB 主题
     final Color? foreground =

@@ -7,13 +7,14 @@ import '../../../styles/theme_tokens.dart';
 import 'package:yuan/components/icon/app_icon_badge.dart';
 import 'package:yuan/components/icons/app_icons.dart';
 import 'package:yuan/components/image/app_image.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 // ── 组件私有样式（只服务本文件）────────────────────────────────
 const double _kTileIconSize = 36;
 const double _kTileIconGlyph = 20;
 const double _kMiniActionHeight = 30;
 const double _kMiniActionMinWidth = 34;
-const double _kCardGap = 10;
+const double _kCardGap = AppSpacingSpec.gapTileIcon;
 const double _kHiddenOpacity = 0.5;
 
 /// 分类管理页的一行。业务私有组件：只服务本页面，样式仍全部引用全局令牌，
@@ -56,18 +57,18 @@ class CategoryListTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final cs = AppColorSpec.global(context);
     final text = context.appText;
 
     return Opacity(
       opacity: record.hidden ? _kHiddenOpacity : 1,
       child: Padding(
-        padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+        padding: const EdgeInsets.only(bottom: AppSpacingSpec.gapXs),
         child: Container(
           decoration: AppDecorations.item(context),
           padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.sm,
-            vertical: AppSpacing.sm,
+            horizontal: AppSpacingSpec.gapSm,
+            vertical: AppSpacingSpec.gapSm,
           ),
           child: Row(
             children: <Widget>[
@@ -75,12 +76,12 @@ class CategoryListTile extends StatelessWidget {
                 index: dragIndex,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.xxs,
+                    horizontal: AppSpacingSpec.gapXxs,
                   ),
                   child: Icon(
                     AppIcons.dragHandle,
                     size: AppIconSize.medium,
-                    color: cs.onSurfaceVariant,
+                    color: AppColorSpec.component(context).onChipIdle,
                   ),
                 ),
               ),
@@ -102,11 +103,11 @@ class CategoryListTile extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: text.menuTitle,
                     ),
-                    const SizedBox(height: AppSpacing.xxs),
+                    const SizedBox(height: AppSpacingSpec.gapXxs),
                     // ② 排序 + 徽章：Wrap 自动折行，不再横向溢出
                     Wrap(
-                      spacing: AppSpacing.xxs,
-                      runSpacing: AppSpacing.xxs,
+                      spacing: AppSpacingSpec.gapXxs,
+                      runSpacing: AppSpacingSpec.gapXxs,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: <Widget>[
                         Text(
@@ -116,11 +117,11 @@ class CategoryListTile extends StatelessWidget {
                         _Badge(
                           label: record.preset ? '预设' : '自定义',
                           background: record.preset
-                              ? cs.surfaceContainerHighest
-                              : cs.primaryContainer,
+                              ? AppColorSpec.component(context).badge
+                              : AppColorSpec.component(context).primaryContainer,
                           foreground: record.preset
-                              ? cs.onSurfaceVariant
-                              : cs.onPrimaryContainer,
+                              ? AppColorSpec.component(context).onChipIdle
+                              : AppColorSpec.component(context).onPrimaryContainer,
                         ),
                         if (record.hidden)
                           _Badge(
@@ -132,8 +133,8 @@ class CategoryListTile extends StatelessWidget {
                             record.necessity != CategoryNecessity.unset)
                           _Badge(
                             label: record.necessity.label,
-                            background: cs.primaryContainer,
-                            foreground: cs.onPrimaryContainer,
+                            background: AppColorSpec.component(context).primaryContainer,
+                            foreground: AppColorSpec.component(context).onPrimaryContainer,
                           ),
                         if (record.kind == CategoryKind.income &&
                             record.stability != CategoryStability.unset)
@@ -147,7 +148,7 @@ class CategoryListTile extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: AppSpacing.xxs),
+              const SizedBox(width: AppSpacingSpec.gapXxs),
               _MiniAction(
                 label: '${displayIndex + 1}',
                 onTap: onOrderTap,
@@ -220,7 +221,7 @@ class _TextFallback extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final cs = AppColorSpec.global(context);
     final String label = record.icon.value.isNotEmpty
         ? record.icon.value
         : (record.name.isEmpty ? '·' : record.name.substring(0, 1));
@@ -228,7 +229,7 @@ class _TextFallback extends StatelessWidget {
       width: _kTileIconSize,
       height: _kTileIconSize,
       alignment: Alignment.center,
-      color: cs.surfaceContainerHighest,
+      color: AppColorSpec.component(context).badge,
       child: Text(label, style: context.appText.caption),
     );
   }
@@ -249,12 +250,12 @@ class _Badge extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.xs,
+          horizontal: AppSpacingSpec.gapXs,
           vertical: 1,
         ),
         decoration: BoxDecoration(
           color: background,
-          borderRadius: BorderRadius.circular(AppRadius.sheet),
+          borderRadius: BorderRadius.circular(AppRadiusSpec.sheet),
         ),
         child: Text(
           label,
@@ -282,17 +283,17 @@ class _MiniAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final cs = AppColorSpec.global(context);
     final Color background = emphasized
-        ? cs.primaryContainer
-        : cs.surfaceContainerHighest;
+        ? AppColorSpec.component(context).primaryContainer
+        : AppColorSpec.component(context).badge;
     final Color foreground = danger
         ? cs.error
         : emphasized
-            ? cs.onPrimaryContainer
-            : cs.onSurfaceVariant;
+            ? AppColorSpec.component(context).onPrimaryContainer
+            : AppColorSpec.component(context).onChipIdle;
     return Padding(
-      padding: const EdgeInsets.only(left: AppSpacing.xxs),
+      padding: const EdgeInsets.only(left: AppSpacingSpec.gapXxs),
       child: Tooltip(
         message: tooltip,
         child: GestureDetector(
@@ -303,10 +304,10 @@ class _MiniAction extends StatelessWidget {
               minHeight: _kMiniActionHeight,
             ),
             alignment: Alignment.center,
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapXs),
             decoration: BoxDecoration(
               color: background,
-              borderRadius: BorderRadius.circular(AppRadius.small),
+              borderRadius: BorderRadius.circular(AppRadiusSpec.small),
             ),
             child: Text(
               label,

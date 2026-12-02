@@ -5,6 +5,7 @@ import 'package:yuan/styles/app_typography.dart';
 import 'package:yuan/styles/theme_tokens.dart';
 import 'package:yuan/components/icons/app_icons.dart';
 import 'package:yuan/components/scaffold/app_page_scaffold.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 // ── 预览页私有内容（只服务本页）────────────────────────────────
 const String _kPageTitle = '组件样式预览';
@@ -36,7 +37,7 @@ class _MaterialComponentsPreviewState
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final cs = AppColorSpec.global(context);
 
     return AppPageScaffold(
       title: _kPageTitle,
@@ -79,7 +80,7 @@ class _MaterialComponentsPreviewState
           _PreviewCard(
             title: 'Chip（选中态）',
             child: Wrap(
-              spacing: AppSpacing.xs,
+              spacing: AppSpacingSpec.gapXs,
               children: <Widget>[
                 ChoiceChip(
                   label: const Text('全部'),
@@ -146,12 +147,12 @@ class _MaterialComponentsPreviewState
                   ],
                   child: const Icon(AppIcons.edit),
                 ),
-                const SizedBox(width: AppSpacing.lg),
+                const SizedBox(width: AppSpacingSpec.gapLg),
                 const Badge(
                   label: Text('3'),
                   child: Icon(AppIcons.about),
                 ),
-                const SizedBox(width: AppSpacing.lg),
+                const SizedBox(width: AppSpacingSpec.gapLg),
                 const Expanded(
                   child: LinearProgressIndicator(value: 0.6),
                 ),
@@ -173,7 +174,7 @@ class _MaterialComponentsPreviewState
               child: const Text('打开日期选择器'),
             ),
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: AppSpacingSpec.gapSm),
           Text(
             'Drawer 与 FloatingActionButton 无需样例：在任意 Scaffold 中放'
             ' drawer / floatingActionButton 即自动应用已配置的主题。',
@@ -193,9 +194,9 @@ class _PreviewCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final cs = AppColorSpec.global(context);
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.all(AppSpacingSpec.gapMd),
       decoration: AppDecorations.card(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -205,7 +206,7 @@ class _PreviewCard extends StatelessWidget {
             style: AppTypography.sectionHeader
                 .copyWith(color: cs.onSurface),
           ),
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: AppSpacingSpec.gapMd),
           child,
         ],
       ),

@@ -10,7 +10,6 @@ import '../../database/account/account_record.dart';
 import '../../service/account_controller.dart';
 import '../../service/credit_card_account_controller.dart';
 import '../../service/savings_account_controller.dart';
-import '../../styles/app_typography.dart';
 import '../../styles/hero_backgrounds.dart';
 import '../../styles/theme_tokens.dart';
 import '../../utils/money_format.dart';
@@ -22,6 +21,7 @@ import 'package:yuan/components/function/app_paginator.dart';
 import 'package:yuan/components/icons/app_icons.dart';
 import 'widgets/account_sheets.dart';
 import 'package:yuan/styles/spec/app_spec.dart';
+import '../../styles/app_typography.dart';
 
 // ── 页面私有内容 ─────────────────────────────────────────────────
 const String _kNotFoundTitle = '账户不存在';
@@ -31,7 +31,7 @@ const String _kLedgerTitle = '出入流水';
 const String _kNoEntry =
     '暂无流水记录。记账、转账、还款或额度校准后将在此显示。';
 const String _kFilterEmpty = '该筛选下暂无流水记录，切回「全部」查看其它记录。';
-const double _kChipGap = AppSpacing.xs;
+const double _kChipGap = AppSpacingSpec.gapXs;
 
 /// 流水方向标签：只按 [AccountDirection] 过滤，不涉及账户类别、
 /// 不涉及金额计算。形态与账户首页的类型快筛一致。
@@ -214,12 +214,12 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        // ★ 留白按层级分配，不再一路 AppSpacing.sm 等权排队：
+        // ★ 留白按层级分配，不再一路 AppSpacingSpec.gapSm 等权排队：
         //   主角区 → 信息组：lg（同一块主信息里放松）
         //   信息组 → 流水区块：xl（两大区块之间最松）
         //   流水区块内部：md（组内收紧）
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
           // 默认 'accountDetail' 为 null → 直接返回子组件，观感零变化；
           // 想给摘要卡也加图，改 hero_backgrounds.dart 那一项即可。
           child: AppSceneryFrame(
@@ -227,26 +227,26 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
             child: _hero(context, catalog, account),
           ),
         ),
-        const SizedBox(height: AppSpacing.md),
+        const SizedBox(height: AppSpacingSpec.gapMd),
         // 功能入口：图标在上、文字在下，一行 5 个等分（参考基金详情页
         // 红框那一排「收益明细 / 持仓分析 / …」）。多于 5 项自动换行。
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
           child: AppFunctionGrid(actions: actions),
         ),
-        const SizedBox(height: AppSpacing.lg),
+        const SizedBox(height: AppSpacingSpec.gapLg),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
           child: AppInfoGrid(
             items: _infoItems(catalog, account),
             groupLabel: '账户信息',
           ),
         ),
-        const SizedBox(height: AppSpacing.xl),
+        const SizedBox(height: AppSpacingSpec.gapXl),
         AppFunctionSection(
           title: _kLedgerTitle,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
@@ -255,9 +255,9 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
                 // 两套标签与两套算式各自成段，不共用同一个 net 解释。
                 // 三格统计始终全量，不随分页 / 方向标签变化。
                 AppStatBar(items: _statItems(account, summary)),
-                const SizedBox(height: AppSpacing.md),
+                const SizedBox(height: AppSpacingSpec.gapMd),
                 _entryFilterChips(catalog),
-                const SizedBox(height: AppSpacing.md),
+                const SizedBox(height: AppSpacingSpec.gapMd),
                 ..._entryList(catalog, account),
               ],
             ),
@@ -540,7 +540,7 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
     if (catalog.detailTotal == 0) {
       return <Widget>[
         Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
+          padding: const EdgeInsets.symmetric(vertical: AppSpacingSpec.gapLg),
           child: Text(
             catalog.detailDirection == null ? _kNoEntry : _kFilterEmpty,
             style: context.appText.caption,
@@ -552,7 +552,7 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
     return <Widget>[
       if (pageRows.isEmpty)
         Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
+          padding: const EdgeInsets.symmetric(vertical: AppSpacingSpec.gapLg),
           child: Text(
             _kFilterEmpty,
             style: context.appText.caption,
@@ -561,7 +561,7 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
         )
       else
         AppLedgerList(groups: _groups(account, pageRows)),
-      const SizedBox(height: AppSpacing.sm),
+      const SizedBox(height: AppSpacingSpec.gapSm),
       AppPaginator(
         page: catalog.detailPage,
         pageCount: catalog.detailPageCount,

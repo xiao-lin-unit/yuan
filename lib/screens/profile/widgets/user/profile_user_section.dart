@@ -9,6 +9,7 @@ import '../../../../database/user/user_info.dart';
 import '../../../../service/user_controller.dart';
 import '../../../../styles/theme_tokens.dart';
 import 'edit_profile_sheet.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 /// ① 用户分区：用组件库 [AppIdentityCard] 重做，去掉手写卡面装饰。
 /// 业务逻辑（打开编辑 Sheet → UserController.updateProfile）一行未改。
@@ -35,7 +36,7 @@ class ProfileUserSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final UserInfo? user = context.watch<UserController>().user;
     if (user == null) {
-      return const SizedBox(height: AppLayout.listItemMinHeight + AppSpacing.lg);
+      return const SizedBox(height: AppLayout.listItemMinHeight + AppSpacingSpec.gapLg);
     }
     return AppIdentityCard(
       name: user.username,

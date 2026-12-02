@@ -6,6 +6,7 @@ import 'package:yuan/styles/app_decorations.dart';
 import 'package:yuan/styles/app_typography.dart';
 import 'package:yuan/styles/theme_tokens.dart';
 import 'package:yuan/components/scaffold/app_page_scaffold.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 // ── 样例私有内容（只服务本页）──────────────────────────────────
 const String _kPageTitle = '日历样式样例';
@@ -66,7 +67,7 @@ class _CalendarStyleExampleState extends State<CalendarStyleExample> {
   @override
   Widget build(BuildContext context) {
     final s = AppCalendarStyle.of(context);
-    final cs = Theme.of(context).colorScheme;
+    final cs = AppColorSpec.global(context);
 
     return AppPageScaffold(
       title: _kPageTitle,
@@ -74,7 +75,7 @@ class _CalendarStyleExampleState extends State<CalendarStyleExample> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Container(
-            padding: const EdgeInsets.all(AppSpacing.md),
+            padding: const EdgeInsets.all(AppSpacingSpec.gapMd),
             decoration: AppDecorations.card(context),
             child: TableCalendar<CalendarMark>(
               firstDay: _kFirstDay,
@@ -99,7 +100,7 @@ class _CalendarStyleExampleState extends State<CalendarStyleExample> {
           ),
           const SizedBox(height: AppLayout.sectionGap),
           Container(
-            padding: const EdgeInsets.all(AppSpacing.md),
+            padding: const EdgeInsets.all(AppSpacingSpec.gapMd),
             decoration: AppDecorations.item(context),
             child: Row(
               children: <Widget>[
@@ -120,9 +121,9 @@ class _CalendarStyleExampleState extends State<CalendarStyleExample> {
                     shape: BoxShape.circle,
                   ),
                 ),
-                const SizedBox(width: AppSpacing.xxs),
+                const SizedBox(width: AppSpacingSpec.gapXxs),
                 Text('收入', style: context.appText.caption),
-                const SizedBox(width: AppSpacing.sm),
+                const SizedBox(width: AppSpacingSpec.gapSm),
                 Container(
                   width: AppComponentSize.calendarMarkerSize + 2,
                   height: AppComponentSize.calendarMarkerSize + 2,
@@ -131,12 +132,12 @@ class _CalendarStyleExampleState extends State<CalendarStyleExample> {
                     shape: BoxShape.circle,
                   ),
                 ),
-                const SizedBox(width: AppSpacing.xxs),
+                const SizedBox(width: AppSpacingSpec.gapXxs),
                 Text('支出', style: context.appText.caption),
               ],
             ),
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: AppSpacingSpec.gapSm),
           Text(
             '打点颜色取自 AppThemeTokens 的语义色，换主题时自动重算。',
             style: AppTypography.caption.copyWith(color: cs.onSurfaceVariant),

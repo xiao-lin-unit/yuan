@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
-import '../tokens/app_metrics.dart';
-import '../tokens/app_spacing.dart';
 import 'app_surface.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 /// 【所属模块】components/data · 业务展示族
 /// 【实现功能】身份卡：头像位（Widget 由调用方给，组件不认识图片类型）+ 姓名 + 副标题 + 右侧动作。
 /// 【使用限制】受控：头像与文案由调用方构造并传入；组件不读 Provider、不查库；avatar 为空时用姓名首字占位。
@@ -28,20 +27,20 @@ class AppIdentityCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final ColorScheme cs = theme.colorScheme;
+    final ColorScheme cs = AppColorSpec.global(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.pageHorizontal),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.pageInset),
       child: Container(
         width: double.infinity,
         decoration: AppSurface.card(context),
-        padding: const EdgeInsets.all(AppSpacing.s4),
+        padding: const EdgeInsets.all(AppSpacingSpec.gapMd),
         child: Row(
           children: <Widget>[
             if (avatar != null)
               avatar!
             else
               CircleAvatar(
-                radius: AppSpacing.s5,
+                radius: AppSpacingSpec.gapSection,
                 backgroundColor: cs.primaryContainer,
                 child: Text(
                   name.isEmpty ? ' ' : name.substring(0, 1),
@@ -49,7 +48,7 @@ class AppIdentityCard extends StatelessWidget {
                       ?.copyWith(color: cs.onPrimaryContainer),
                 ),
               ),
-            const SizedBox(width: AppSpacing.s4),
+            const SizedBox(width: AppSpacingSpec.gapMd),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -61,7 +60,7 @@ class AppIdentityCard extends StatelessWidget {
                         ?.copyWith(fontWeight: FontWeight.w600),
                   ),
                   if (subtitle != null) ...<Widget>[
-                    const SizedBox(height: AppSpacing.s1),
+                    const SizedBox(height: AppSpacingSpec.gapXxs),
                     Text(
                       subtitle!,
                       maxLines: 2,
@@ -80,8 +79,8 @@ class AppIdentityCard extends StatelessWidget {
                 button: true,
                 label: actionLabel!,
                 child: SizedBox(
-                  width: AppSpacing.touchTarget,
-                  height: AppSpacing.touchTarget,
+                  width: AppSpacingSpec.touchTarget,
+                  height: AppSpacingSpec.touchTarget,
                   child: IconButton(
                     onPressed: onAction,
                     icon: const Icon(Icons.edit_outlined),

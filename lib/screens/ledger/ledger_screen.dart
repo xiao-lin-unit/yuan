@@ -19,18 +19,19 @@ import 'package:yuan/components/home/app_home_page.dart';
 import 'package:yuan/components/icons/app_icons.dart';
 import '../../service/ledger/az_controller.dart';
 import '../../styles/app_decorations.dart';
-import '../../styles/app_typography.dart';
 import '../../styles/hero_backgrounds.dart';
 import '../../styles/theme_tokens.dart';
 import '../../utils/money_format.dart';
 import 'az_sheets.dart';
 import 'az_view_contract.dart';
 import 'widgets/az_cards.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
+import '../../styles/app_typography.dart';
 
 // ── 页面私有尺寸与文案（与账户页同一套全局令牌）─────────────────
 const double _kSearchHeight = 40;
 const double _kClearSize = 32;
-const double _kChipGap = AppSpacing.xs;
+const double _kChipGap = AppSpacingSpec.gapXs;
 
 const String _kSearchHint = '搜索名称、类型或说明';
 const String _kSearchGroup = '搜索结果';
@@ -241,12 +242,12 @@ class _LedgerScreenState extends State<LedgerScreen> {
       // 标题已经在固定动作行里，滚动区顶部不必再留 pageTop(24)。
       padding: const EdgeInsets.fromLTRB(
         0,
-        AppSpacing.xs,
+        AppSpacingSpec.gapXs,
         0,
         AppLayout.pageBottom,
       ),
       hero: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
         // Hero 风景图：内部 AppSummaryHero 一行未改，靠子树 ColorScheme
         // 覆盖让卡面透明、文字固定白；图片缺失时自动回退深色底。
         // 换图只改 lib/styles/hero_backgrounds.dart 的 'ledger' 一项。
@@ -270,17 +271,17 @@ class _LedgerScreenState extends State<LedgerScreen> {
             ),
           ),
           _searchField(context, actions),
-          const SizedBox(height: AppSpacing.xs),
+          const SizedBox(height: AppSpacingSpec.gapXs),
           _filterChips(context, allGroups, actions),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: AppSpacingSpec.gapSm),
           if (!az.loaded)
             const Padding(
-              padding: EdgeInsets.only(top: AppSpacing.xl),
+              padding: EdgeInsets.only(top: AppSpacingSpec.gapXl),
               child: Center(child: AppProgress(circular: true)),
             )
           else if (nothingAtAll)
             Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.xl),
+              padding: const EdgeInsets.only(top: AppSpacingSpec.gapXl),
               child: AppEmpty(
                 icon: AppIcons.add,
                 message: _kEmptyTitle,
@@ -289,7 +290,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
             )
           else if (nothingShown)
             Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.xl),
+              padding: const EdgeInsets.only(top: AppSpacingSpec.gapXl),
               child: AppEmpty(
                 icon: searching ? AppIcons.search : AppIcons.ledger,
                 message: searching ? _kSearchEmptyTitle : _kFilterEmptyTitle,
@@ -308,11 +309,11 @@ class _LedgerScreenState extends State<LedgerScreen> {
                 onToggle: () => actions.toggleGroup(g.groupKey),
                 onTap: (AzRecord r) => actions.open(r.id),
               ),
-            const SizedBox(height: AppSpacing.sm),
+            const SizedBox(height: AppSpacingSpec.gapSm),
             Padding(
               padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md,
-                vertical: AppSpacing.xs,
+                horizontal: AppSpacingSpec.gapMd,
+                vertical: AppSpacingSpec.gapXs,
               ),
               child: Text(_kFootNote, style: context.appText.caption),
             ),
@@ -365,19 +366,19 @@ class _LedgerScreenState extends State<LedgerScreen> {
   /// 搜索框：与账户页 `_searchField` 逐行同构（40dp、全局 field 装饰、
   /// TextField 自己不画边框，显式覆盖 constraints 免得被全局 56dp 撑高）。
   Widget _searchField(BuildContext context, AzViewActions actions) {
-    final ColorScheme cs = Theme.of(context).colorScheme;
+    final ColorScheme cs = AppColorSpec.global(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
       child: Container(
         height: _kSearchHeight,
         decoration: AppDecorations.field(context),
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapSm),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
             Icon(AppIcons.search,
                 size: AppIconSize.small, color: cs.onSurfaceVariant),
-            const SizedBox(width: AppSpacing.xs),
+            const SizedBox(width: AppSpacingSpec.gapXs),
             Expanded(
               child: TextField(
                 controller: _search,
@@ -434,7 +435,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
     ];
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[

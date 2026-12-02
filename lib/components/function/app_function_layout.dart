@@ -13,6 +13,7 @@ import 'package:yuan/styles/app_typography.dart';
 import 'package:yuan/styles/theme_tokens.dart';
 import 'package:yuan/components/icons/app_icons.dart';
 import 'package:yuan/components/function/app_info_tip.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 // ── 组件私有样式（只服务本文件，全部引用全局令牌）──────────────
 // 统计格的**最小高度**，不是固定高度。
@@ -176,7 +177,7 @@ class AppStatBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final bool tabMode = onSelected != null;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
       child: Container(
         decoration: AppDecorations.card(context),
         clipBehavior: Clip.antiAlias,
@@ -187,7 +188,7 @@ class AppStatBar extends StatelessWidget {
                 if (i > 0)
                   const VerticalDivider(
                     width: 1,
-                    thickness: AppBorder.thin,
+                    thickness: AppBorderSpec.hairline,
                   ),
                 Expanded(
                   child: _StatCell(
@@ -219,7 +220,7 @@ class _StatCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final cs = AppColorSpec.global(context);
     // A 标准：选中态走 primaryContainer，换主题自动跟随。
     // InkWell 水波纹需要一层 Material 宿主，未选中格透明露出卡片底色。
     return Material(
@@ -259,7 +260,7 @@ class _StatCell extends StatelessWidget {
                         ),
                     ],
                   ),
-                  const SizedBox(height: AppSpacing.xxs),
+                  const SizedBox(height: AppSpacingSpec.gapXxs),
                   Text(
                     item.value,
                     style: context.appText.menuTitle.copyWith(
@@ -312,13 +313,13 @@ class AppHintBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final cs = AppColorSpec.global(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(
-        AppSpacing.sm,
-        AppSpacing.xs,
-        AppSpacing.sm,
-        AppSpacing.xs,
+        AppSpacingSpec.gapSm,
+        AppSpacingSpec.gapXs,
+        AppSpacingSpec.gapSm,
+        AppSpacingSpec.gapXs,
       ),
       child: Row(
         children: <Widget>[
@@ -502,7 +503,7 @@ class AppSummaryHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final cs = AppColorSpec.global(context);
     // A 标准：emphasized 不再产生第二套表面。两个分支统一走
     // AppDecorations.card（中性 surfaceContainerLow + 发丝线），
     // 去掉极淡中性渐变、阴影与「高一档明度」的视觉噪声。
@@ -527,10 +528,10 @@ class AppSummaryHero extends StatelessWidget {
       decoration: decoration,
       // ★ 留白按权重分配：主角区上下最松，分组指标区收紧。
       padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.lg,
-        AppSpacing.md,
-        AppSpacing.md,
+        AppSpacingSpec.gapMd,
+        AppSpacingSpec.gapLg,
+        AppSpacingSpec.gapMd,
+        AppSpacingSpec.gapMd,
       ),
       constraints: const BoxConstraints(minHeight: _kHeroMinHeight),
       child: Column(
@@ -574,7 +575,7 @@ class AppSummaryHero extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: AppSpacingSpec.gapMd),
           // 主角：全页唯一的大字号 + 纯中性文字，周围留白最大。
           AnimatedSwitcher(
             duration: AppMotion.medium,
@@ -591,7 +592,7 @@ class AppSummaryHero extends StatelessWidget {
             ),
           ),
           if (detail != null) ...<Widget>[
-            const SizedBox(height: AppSpacing.sm),
+            const SizedBox(height: AppSpacingSpec.gapSm),
             // 必须常驻的补充数据（账单日 / 还款日）；解释性文案已经收进
             // label 旁的小 ⓘ，这里不再出现一整行小灰字。
             Text(
@@ -601,9 +602,9 @@ class AppSummaryHero extends StatelessWidget {
             ),
           ],
           if (progress != null) ...<Widget>[
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: AppSpacingSpec.gapMd),
             ClipRRect(
-              borderRadius: BorderRadius.circular(AppRadius.small),
+              borderRadius: BorderRadius.circular(AppRadiusSpec.small),
               child: LinearProgressIndicator(
                 value: progress!.clamp(0.0, 1.0).toDouble(),
                 minHeight: _kProgressHeight,
@@ -615,17 +616,17 @@ class AppSummaryHero extends StatelessWidget {
           if (secondary.isNotEmpty) ...<Widget>[
             // 分组：一条细线把「主角区」与「次要指标组」隔开，
             // 组间 lg、组内 md，形成疏—密的层级节奏。
-            const SizedBox(height: AppSpacing.lg),
+            const SizedBox(height: AppSpacingSpec.gapLg),
             AppDivider(
               height: 1,
-              thickness: AppBorder.thin,
+              thickness: AppBorderSpec.hairline,
               color: cs.outlineVariant,
             ),
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: AppSpacingSpec.gapMd),
             Row(
               children: <Widget>[
                 for (var i = 0; i < secondary.length; i++) ...<Widget>[
-                  if (i > 0) const SizedBox(width: AppSpacing.md),
+                  if (i > 0) const SizedBox(width: AppSpacingSpec.gapMd),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.center,
@@ -652,7 +653,7 @@ class AppSummaryHero extends StatelessWidget {
                               ),
                           ],
                         ),
-                        const SizedBox(height: AppSpacing.xxs),
+                        const SizedBox(height: AppSpacingSpec.gapXxs),
                         Text(
                           secondary[i].value,
                           textAlign: TextAlign.center,
@@ -685,7 +686,7 @@ class AppInfoGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final cs = AppColorSpec.global(context);
     final t = context.tokens;
     final TextStyle labelStyle =
         context.appText.caption.copyWith(color: cs.onSurfaceVariant);
@@ -696,8 +697,8 @@ class AppInfoGrid extends StatelessWidget {
 
     Widget cell(AppInfoItem item) => Padding(
           padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: AppSpacing.sm,
+            horizontal: AppSpacingSpec.gapMd,
+            vertical: AppSpacingSpec.gapSm,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -728,7 +729,7 @@ class AppInfoGrid extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: AppSpacing.xxs),
+              const SizedBox(height: AppSpacingSpec.gapXxs),
               // 槽 2：固定两行展示区。内容再多也只占两行（尾部 …），
               // 不会把格子撑高；点开用与 ⓘ 完全相同的弹框看完整值。
               ConstrainedBox(
@@ -765,8 +766,8 @@ class AppInfoGrid extends StatelessWidget {
         if (groupLabel != null)
           Padding(
             padding: const EdgeInsets.only(
-              left: AppSpacing.xxs,
-              bottom: AppSpacing.xs,
+              left: AppSpacingSpec.gapXxs,
+              bottom: AppSpacingSpec.gapXs,
             ),
             child: Text(
               groupLabel!,
@@ -788,7 +789,7 @@ class AppInfoGrid extends StatelessWidget {
                 if (r > 0)
                   AppDivider(
                     height: 1,
-                    thickness: AppBorder.thin,
+                    thickness: AppBorderSpec.hairline,
                     color: t.divider,
                   ),
                 IntrinsicHeight(
@@ -803,7 +804,7 @@ class AppInfoGrid extends StatelessWidget {
                                 children: <Widget>[
                                   VerticalDivider(
                                     width: 1,
-                                    thickness: AppBorder.thin,
+                                    thickness: AppBorderSpec.hairline,
                                     color: t.divider,
                                   ),
                                   Expanded(child: cell(items[r * 2 + 1])),
@@ -871,8 +872,8 @@ class AppLedgerList extends StatelessWidget {
         for (final AppLedgerGroupData group in groups) ...<Widget>[
           Padding(
             padding: const EdgeInsets.only(
-              top: AppSpacing.sm,
-              bottom: AppSpacing.xxs,
+              top: AppSpacingSpec.gapSm,
+              bottom: AppSpacingSpec.gapXxs,
             ),
             child: Text(group.dateLabel, style: context.appText.caption),
           ),
@@ -884,7 +885,7 @@ class AppLedgerList extends StatelessWidget {
                   Icon(row.icon,
                       size: AppIconSize.medium,
                       color: row.positive ? tokens.income : tokens.expense),
-                  const SizedBox(width: AppSpacing.sm),
+                  const SizedBox(width: AppSpacingSpec.gapSm),
                   Expanded(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,

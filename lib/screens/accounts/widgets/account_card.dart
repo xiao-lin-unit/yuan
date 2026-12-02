@@ -6,6 +6,7 @@ import 'package:yuan/components/components.dart' as kit;
 import '../../../styles/app_fixed_colors.dart';
 import '../../../utils/money_format.dart';
 import 'package:yuan/components/icons/app_icons.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 账户形态 → 语义图标。放在业务模块内（不是全局图标表），
 /// 因为只有账户列表/明细用得到，且要认识 AccountType 这个业务枚举。
@@ -52,7 +53,7 @@ class AccountCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme cs = Theme.of(context).colorScheme;
+    final ColorScheme cs = AppColorSpec.global(context);
     final bool credit = account.kind == AccountKind.credit;
     final bool locked = account.kind == AccountKind.restricted;
     // 账户形态图标走固定彩色：同一形态永远同色，换主题 / 切深色不变。
@@ -63,11 +64,11 @@ class AccountCard extends StatelessWidget {
       title: account.name,
       subtitle: locked ? '受限 · ${account.subtitle}' : account.subtitle,
       leading: Container(
-        width: kit.AppSpacing.s10,
-        height: kit.AppSpacing.s10,
+        width: AppSpacingSpec.gapPageBottom,
+        height: AppSpacingSpec.gapPageBottom,
         decoration: BoxDecoration(
           color: fixed.background,
-          borderRadius: BorderRadius.circular(kit.AppRadius.sm),
+          borderRadius: BorderRadius.circular(AppRadiusSpec.surfaceTile),
         ),
         child: kit.AppIcon(
           typeIcon,

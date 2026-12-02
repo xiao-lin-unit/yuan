@@ -5,6 +5,7 @@ import 'package:yuan/components/icons/app_icons.dart';
 import '../app_typography.dart';
 import '../theme_tokens.dart';
 import '../spec/app_spec.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 // ── 适配层私有尺寸（只服务本文件）──────────────────────────────
 const int _kMaxMarkers = 3;
@@ -43,7 +44,7 @@ class AppCalendarStyle {
   final AppThemeTokens tokens;
 
   static AppCalendarStyle of(BuildContext context) => AppCalendarStyle(
-        Theme.of(context).colorScheme,
+        AppColorSpec.global(context),
         context.tokens,
       );
 
@@ -101,15 +102,15 @@ class AppCalendarStyle {
           color: divider.withValues(alpha: AppOpacity.outline),
           width: AppBorderSpec.hairline,
         ),
-        tablePadding: const EdgeInsets.only(bottom: AppSpacing.md),
-        cellMargin: const EdgeInsets.all(AppSpacing.xxs),
+        tablePadding: const EdgeInsets.only(bottom: AppSpacingSpec.gapMd),
+        cellMargin: const EdgeInsets.all(AppSpacingSpec.gapXxs),
         cellPadding: EdgeInsets.zero,
         cellAlignment: Alignment.center,
         rangeHighlightColor: today,
         markerDecoration: _circle(markerIncome),
         markerSize: AppComponentSize.calendarMarkerSize,
         markerMargin:
-            const EdgeInsets.symmetric(horizontal: AppSpacing.xxs / 4),
+            const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapXxs / 4),
         markersMaxCount: _kMaxMarkers,
         canMarkersOverflow: false,
       );
@@ -127,19 +128,19 @@ class AppCalendarStyle {
             AppTypography.caption.copyWith(color: onToday),
         formatButtonDecoration: BoxDecoration(
           color: today,
-          borderRadius: BorderRadius.circular(AppRadius.small),
+          borderRadius: BorderRadius.circular(AppRadiusSpec.small),
         ),
         formatButtonPadding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.sm,
-          vertical: AppSpacing.xs,
+          horizontal: AppSpacingSpec.gapSm,
+          vertical: AppSpacingSpec.gapXs,
         ),
         headerPadding:
-            const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-        headerMargin: const EdgeInsets.only(bottom: AppSpacing.xs),
-        leftChevronPadding: const EdgeInsets.all(AppSpacing.xs),
-        rightChevronPadding: const EdgeInsets.all(AppSpacing.xs),
-        leftChevronMargin: const EdgeInsets.all(AppSpacing.xxs),
-        rightChevronMargin: const EdgeInsets.all(AppSpacing.xxs),
+            const EdgeInsets.symmetric(vertical: AppSpacingSpec.gapSm),
+        headerMargin: const EdgeInsets.only(bottom: AppSpacingSpec.gapXs),
+        leftChevronPadding: const EdgeInsets.all(AppSpacingSpec.gapXs),
+        rightChevronPadding: const EdgeInsets.all(AppSpacingSpec.gapXs),
+        leftChevronMargin: const EdgeInsets.all(AppSpacingSpec.gapXxs),
+        rightChevronMargin: const EdgeInsets.all(AppSpacingSpec.gapXxs),
         leftChevronIcon: Icon(
           AppIcons.chevronLeft,
           size: AppIconSize.large,
@@ -152,7 +153,7 @@ class AppCalendarStyle {
         ),
         decoration: BoxDecoration(
           color: surface,
-          borderRadius: BorderRadius.circular(AppRadius.item),
+          borderRadius: BorderRadius.circular(AppRadiusSpec.itemLoose),
         ),
       );
 
@@ -180,7 +181,7 @@ class AppCalendarStyle {
         for (final mark in marks.take(_kMaxMarkers))
           Container(
             margin: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.xxs / 4,
+              horizontal: AppSpacingSpec.gapXxs / 4,
             ),
             width: AppComponentSize.calendarMarkerSize,
             height: AppComponentSize.calendarMarkerSize,

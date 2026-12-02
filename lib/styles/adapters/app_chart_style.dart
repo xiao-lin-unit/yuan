@@ -5,6 +5,7 @@ import '../app_typography.dart';
 import '../color_math.dart';
 import '../theme_tokens.dart';
 import '../spec/app_spec.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 /// fl_chart 的**唯一**样式适配层。
 ///
@@ -32,7 +33,7 @@ class AppChartStyle {
   final AppThemeTokens tokens;
 
   static AppChartStyle of(BuildContext context) => AppChartStyle(
-        Theme.of(context).colorScheme,
+        AppColorSpec.global(context),
         context.tokens,
       );
 
@@ -62,11 +63,11 @@ class AppChartStyle {
         verticalInterval: interval,
         getDrawingHorizontalLine: (value) => FlLine(
           color: grid,
-          strokeWidth: AppBorder.thin,
+          strokeWidth: AppBorderSpec.hairline,
         ),
         getDrawingVerticalLine: (value) => FlLine(
           color: grid,
-          strokeWidth: AppBorder.thin,
+          strokeWidth: AppBorderSpec.hairline,
         ),
       );
 
@@ -85,7 +86,7 @@ class AppChartStyle {
       final i = value.toInt();
       if (i < 0 || i >= bottomLabels.length) return const SizedBox.shrink();
       return Padding(
-        padding: const EdgeInsets.only(top: AppSpacing.xs),
+        padding: const EdgeInsets.only(top: AppSpacingSpec.gapXs),
         child: Text(bottomLabels[i], style: axisTextStyle),
       );
     }
@@ -125,12 +126,12 @@ class AppChartStyle {
       handleBuiltInTouches: true,
       touchTooltipData: LineTouchTooltipData(
         getTooltipColor: (_) => tooltipBackground,
-        tooltipBorderRadius: BorderRadius.circular(AppRadius.small),
+        tooltipBorderRadius: BorderRadius.circular(AppRadiusSpec.small),
         tooltipPadding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.sm,
-          vertical: AppSpacing.xs,
+          horizontal: AppSpacingSpec.gapSm,
+          vertical: AppSpacingSpec.gapXs,
         ),
-        tooltipMargin: AppSpacing.xs,
+        tooltipMargin: AppSpacingSpec.gapXs,
         tooltipBorder: BorderSide.none,
         fitInsideHorizontally: true,
         fitInsideVertically: true,
@@ -150,12 +151,12 @@ class AppChartStyle {
       enabled: true,
       touchTooltipData: BarTouchTooltipData(
         getTooltipColor: (_) => tooltipBackground,
-        tooltipBorderRadius: BorderRadius.circular(AppRadius.small),
+        tooltipBorderRadius: BorderRadius.circular(AppRadiusSpec.small),
         tooltipPadding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.sm,
-          vertical: AppSpacing.xs,
+          horizontal: AppSpacingSpec.gapSm,
+          vertical: AppSpacingSpec.gapXs,
         ),
-        tooltipMargin: AppSpacing.xs,
+        tooltipMargin: AppSpacingSpec.gapXs,
         tooltipBorder: BorderSide.none,
         fitInsideHorizontally: true,
         fitInsideVertically: true,
@@ -192,13 +193,13 @@ class AppChartStyle {
     required double toY,
     required Color color,
     double? maxY,
-    double width = AppSpacing.md,
+    double width = AppSpacingSpec.gapMd,
   }) =>
       BarChartRodData(
         toY: toY,
         color: color,
         width: width,
-        borderRadius: BorderRadius.circular(AppRadius.small),
+        borderRadius: BorderRadius.circular(AppRadiusSpec.small),
         backDrawRodData: maxY == null
             ? null
             : BackgroundBarChartRodData(
@@ -223,7 +224,7 @@ class AppChartStyle {
         titleStyle: AppTypography.labelSmall.copyWith(
           color: ColorMath.onColorFor(color),
         ),
-        cornerRadius: AppRadius.small,
+        cornerRadius: AppRadiusSpec.small,
       );
 
   // ── 整图组装 ────────────────────────────────────────────────
@@ -294,11 +295,11 @@ class AppChartStyle {
 
   PieChartData pieChart({
     required List<PieChartSectionData> sections,
-    double centerSpaceRadius = AppSpacing.xl,
+    double centerSpaceRadius = AppSpacingSpec.gapXl,
   }) =>
       PieChartData(
         sections: sections,
-        sectionsSpace: AppSpacing.xxs,
+        sectionsSpace: AppSpacingSpec.gapXxs,
         centerSpaceRadius: centerSpaceRadius,
         centerSpaceColor: Colors.transparent,
         startDegreeOffset: -90,
