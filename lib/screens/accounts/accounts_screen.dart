@@ -207,7 +207,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
     final AccountStats stats = controller.statsFor(scoped);
     final bool nothingAtAll = active.isEmpty && archived.isEmpty;
     final bool nothingShown = visible.isEmpty && visibleArchived.isEmpty;
-    final ThemeData theme = Theme.of(context);
+    // final ThemeData theme = Theme.of(context);
 
     return AppPageScaffold(
       showAppBar: false,

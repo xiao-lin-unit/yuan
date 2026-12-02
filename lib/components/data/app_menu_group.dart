@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import '../tokens/app_metrics.dart';
 import '../layout/app_divider.dart';
 import 'app_surface.dart';
-import 'app_row_tile.dart';
 import 'package:yuan/styles/spec/app_spec.dart';
 /// 【所属模块】components/data · 业务展示族
 /// 【实现功能】分组菜单：一张中性卡里纵向排列若干行，行间只用 1dp 发丝线，48dp 触控区 + 尾随箭头。
@@ -30,7 +29,7 @@ class AppMenuGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
+    // final ThemeData theme = Theme.of(context);
     final ColorScheme cs = AppColorSpec.global(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.pageInset),

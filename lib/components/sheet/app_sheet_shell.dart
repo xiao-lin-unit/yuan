@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:yuan/components/sheet/parts/sheet_primitives.dart';
 import 'package:yuan/styles/sheet_tokens.dart';
 import 'package:yuan/styles/spec/app_spec.dart';
-import 'package:yuan/styles/theme_tokens.dart';
 
 /// 全软件**唯一**的 Sheet 外壳。
 ///

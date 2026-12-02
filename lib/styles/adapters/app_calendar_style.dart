@@ -5,7 +5,6 @@ import 'package:yuan/components/icons/app_icons.dart';
 import '../app_typography.dart';
 import '../theme_tokens.dart';
 import '../spec/app_spec.dart';
-import 'package:yuan/styles/spec/app_spec.dart';
 
 // ── 适配层私有尺寸（只服务本文件）──────────────────────────────
 const int _kMaxMarkers = 3;

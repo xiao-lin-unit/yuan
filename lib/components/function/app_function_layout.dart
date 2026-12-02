@@ -327,6 +327,7 @@ class AppHintBanner extends StatelessWidget {
             title: label,
             message: message,
             size: AppIconSize.small,
+            iconLeadsLabel: true,
           ),
           // 第十一轮收 5 处 label 行时，这里被判为「父够宽 + 短标签」
           // 刻意跳过；但 Row 里非 flex 子节点拿的是 **unbounded** 横向

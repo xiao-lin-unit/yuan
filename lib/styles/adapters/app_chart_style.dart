@@ -5,7 +5,6 @@ import '../app_typography.dart';
 import '../color_math.dart';
 import '../theme_tokens.dart';
 import '../spec/app_spec.dart';
-import 'package:yuan/styles/spec/app_spec.dart';
 
 /// fl_chart 的**唯一**样式适配层。
 ///

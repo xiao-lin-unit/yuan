@@ -221,7 +221,7 @@ class _TextFallback extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = AppColorSpec.global(context);
+    // final cs = AppColorSpec.global(context);
     final String label = record.icon.value.isNotEmpty
         ? record.icon.value
         : (record.name.isEmpty ? '·' : record.name.substring(0, 1));
