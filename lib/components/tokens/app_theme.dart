@@ -42,6 +42,8 @@ class AppTheme {
         ),
       ),
       dividerTheme: DividerThemeData(color: scheme.outlineVariant, thickness: AppBorder.width),
+      // 组件库备用主题的兜底配色（深底 + 白字，本身是正确配对）。
+      // 业务反馈统一走 AppFeedback + AppColorSpec.feedback，显式色对优先。
       snackBarTheme: SnackBarThemeData(
         backgroundColor: scheme.inverseSurface,
         contentTextStyle: TextStyle(color: scheme.onInverseSurface),

@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:yuan/components/components.dart'
-    show AppEmpty, AppFeedback, AppSceneryFrame;
+    show AppEmpty, AppErrorText, AppFeedback, AppSceneryFrame;
 
 import '../../database/ledger/az_math.dart';
 import '../../database/ledger/az_record.dart';
@@ -354,7 +354,7 @@ class LiabilityDetailScreen extends StatelessWidget {
       }
     } catch (e) {
       if (context.mounted) {
-        AppFeedback.of(context).error('还款未生效：$e');
+        AppFeedback.of(context).error('还款未生效：${AppErrorText.of(e)}');
       }
     }
   }
@@ -380,7 +380,7 @@ class LiabilityDetailScreen extends StatelessWidget {
       }
     } catch (e) {
       if (!quiet && context.mounted) {
-        AppFeedback.of(context).error('逾期检查失败：$e');
+        AppFeedback.of(context).error('逾期检查失败：${AppErrorText.of(e)}');
       }
     }
   }
@@ -409,7 +409,7 @@ class LiabilityDetailScreen extends StatelessWidget {
           );
     } catch (e) {
       if (context.mounted) {
-        AppFeedback.of(context).error('保存失败：$e');
+        AppFeedback.of(context).error('保存失败：${AppErrorText.of(e)}');
       }
     }
   }

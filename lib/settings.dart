@@ -313,6 +313,9 @@ class ThemeSetting {
         textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
   );
 
+  // 这是「未显式指定色对」的 SnackBar 兜底：深底 + onInverseSurface 白字，
+  // 本身是正确配对。AppFeedback 会显式传 backgroundColor 与 Text.style
+  // （⑥ 反馈浮层色组），优先级高于本主题；改这里不会影响反馈提示。
   static SnackBarThemeData snackBarTheme(ColorScheme cs) => SnackBarThemeData(
     backgroundColor: cs.inverseSurface,
     contentTextStyle:

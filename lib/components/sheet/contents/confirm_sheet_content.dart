@@ -6,7 +6,7 @@ import 'package:yuan/components/sheet/parts/sheet_buttons.dart';
 import 'package:yuan/components/sheet/parts/sheet_primitives.dart';
 import 'package:yuan/components/sheet/sheet_models.dart';
 import 'package:yuan/styles/sheet_tokens.dart';
-import 'package:yuan/components/components.dart' show AppFeedback;
+import 'package:yuan/components/components.dart' show AppErrorText, AppFeedback;
 import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 原型 ②「危险确认」：居中圆形语义图标徽章 + 大标题 + 两行说明 +
@@ -83,7 +83,7 @@ class _ConfirmSheetContentState extends State<ConfirmSheetContent> {
       SheetActions.close(context);
     } catch (e) {
       if (!mounted) return;
-      AppFeedback.of(context).error('$e');
+      AppFeedback.of(context).error(AppErrorText.of(e));
     } finally {
       if (mounted) setState(() => _saving = false);
     }

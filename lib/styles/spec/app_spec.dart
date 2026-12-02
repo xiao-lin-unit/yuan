@@ -1,6 +1,6 @@
 /// 【所属模块】styles/spec · 样式规格层（统一入口）
 /// 【实现功能】把全软件样式按**维度拆分、按位置分类**收进同一目录：
-///   · `app_color_spec.dart`    颜色：全局 / 语义 / 固定 / 特殊位置 / 组件 五组；
+///   · `app_color_spec.dart`    颜色：全局 / 语义 / 固定 / 特殊位置 / 组件 / 反馈浮层 六组；
 ///   · `app_border_spec.dart`   边框：宽度档 + 线条工厂（显隐由组件自己定）；
 ///   · `app_spacing_spec.dart`  留白：按组件语义的上下左右 EdgeInsets + gap；
 ///   · `app_radius_spec.dart`   圆角：项目微调档与组件库规范档分别登记。
@@ -20,8 +20,11 @@
 /// ═══════════════ 统一配置标准（项目全局，硬约束） ═══════════════
 /// 全软件所有组件（含业务页面、迁入件、组件库展示件）只从本目录取样式：
 ///   1. 颜色 ① 全局色唯一入口 `AppColorSpec.global(context)`；
-///      ② 语义 / ③ 固定 / ④ 特殊位置 / ⑤ 组件 四类按 `semantic / fixedIcon /
-///      special / component` 分类取，组件不自行拼 `Color.lerp` 或写 hex。
+///      ② 语义 / ③ 固定 / ④ 特殊位置 / ⑤ 组件 / ⑥ 反馈浮层按
+///      `semantic / fixedIcon / special / component / feedback` 分类取，组件不自行拼
+///      `Color.lerp` 或写 hex。**⑥ 反馈色必须底与字成对取**：只设 `backgroundColor`
+///      而让文字继承 `snackBarTheme.contentTextStyle`（`onInverseSurface` 白字），
+///      配浅色容器底就是「粉红底白字、看不清」。
 ///   2. 边框 线宽三档与线条工厂一律 `AppBorderSpec.*`；**显隐由组件自己控制**
 ///      （`border: null` 不画，传工厂即画），规格层不提供 visible 开关。
 ///   3. 留白 组件内边距取 `AppSpacingSpec.<组件名>`，间距取 `gap*`；

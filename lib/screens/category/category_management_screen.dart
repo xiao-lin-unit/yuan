@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:yuan/components/components.dart'
-    show AppDialog, AppEmpty, AppFeedback, AppTokens;
+    show AppDialog, AppEmpty, AppErrorText, AppFeedback, AppTokens;
 
 import 'package:yuan/components/function/app_function_layout.dart';
 import 'package:yuan/components/icons/app_icons.dart';
@@ -283,7 +283,7 @@ class _CategoryManagementScreenState
       await action();
     } catch (e) {
       if (!context.mounted) return;
-      AppFeedback.of(context).error('$e');
+      AppFeedback.of(context).error(AppErrorText.of(e));
     }
   }
 

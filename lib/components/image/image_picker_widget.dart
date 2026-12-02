@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:yuan/components/components.dart' show AppFeedback;
+import 'package:yuan/components/components.dart' show AppFeedback, AppErrorText;
 import 'package:yuan/service/image/image_category.dart';
 import 'package:yuan/service/image/image_policy.dart';
 import 'package:yuan/service/image/image_ref.dart';
@@ -121,7 +121,7 @@ class _SingleImagePickerWidgetState extends State<SingleImagePickerWidget> {
       });
       widget.onImageChanged(candidate);
     } catch (e) {
-      _showError(e.toString());
+      _showError(AppErrorText.of(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -331,7 +331,7 @@ class _MultiImagePickerWidgetState extends State<MultiImagePickerWidget> {
           );
           added.add(NewImage(candidate));
         } catch (e) {
-          errors.add(e.toString()); // 单张失败不影响其余张
+          errors.add(AppErrorText.of(e)); // 单张失败不影响其余张
         }
       }
 
@@ -351,7 +351,7 @@ class _MultiImagePickerWidgetState extends State<MultiImagePickerWidget> {
         _showError(errors.first);
       }
     } catch (e) {
-      _showError(e.toString());
+      _showError(AppErrorText.of(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }

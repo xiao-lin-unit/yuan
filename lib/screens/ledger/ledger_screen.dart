@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:yuan/components/components.dart'
     show
         AppEmpty,
+        AppErrorText,
         AppFeedback,
         AppFilterChip,
         AppProgress,
@@ -133,7 +134,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
           );
     } catch (e) {
       if (!mounted) return;
-      AppFeedback.of(context).error('保存失败：$e');
+      AppFeedback.of(context).error('保存失败：${AppErrorText.of(e)}');
     }
   }
 

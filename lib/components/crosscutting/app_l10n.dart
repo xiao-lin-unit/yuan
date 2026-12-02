@@ -1,5 +1,5 @@
 /// 【所属模块】components/crosscutting · 文案统一出口
-/// 【实现功能】表单必填提示、校验错误、四态文案、刷新状态文案全部经此取，组件内禁止拼中文；本文件是唯一允许写中文文案的组件层文件。
+/// 【实现功能】表单必填提示、校验错误、四态文案、刷新状态文案与异常清洗兜底文案全部经此取，组件内禁止拼中文；本文件是唯一允许写中文文案的组件层文件。
 /// 【使用限制】与 AppConfig.locale 联动，新增文案先加 key 再使用；`tr` 未命中时返回 key 本身，禁止回退成硬编码中文；日期/数字格式化走 intl，不在此层实现。
 /// 【入参与结果】`tr(key, {args})` 返回替换 `{name}` 占位后的文案；静态 getter 返回常用文案（required / empty / error / noNetwork / retry / loading / pullToRefresh / canRelease / refreshing / complete）。
 /// 【异常与调用方处理】不抛异常；未命中 key 时返回 key 本身，调用方需自行在 debug 模式断言或补齐词条。
@@ -28,6 +28,7 @@ class AppL10n {
     'common.fab': '悬浮操作',
     'common.submit': '提交',
     'common.loadMore': '加载更多',
+    'error.generic': '操作未完成，请稍后重试',
   };
 
   static String tr(String key, {Map<String, Object?>? args}) {
@@ -55,4 +56,7 @@ class AppL10n {
   static String get fab => tr('common.fab');
   static String get submit => tr('common.submit');
   static String get loadMore => tr('common.loadMore');
+
+  /// 异常清洗后的通用兜底文案：原始错误属内部错误 / 堆栈时不向用户暴露。
+  static String get genericError => tr('error.generic');
 }

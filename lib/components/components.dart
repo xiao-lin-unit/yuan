@@ -37,6 +37,7 @@ export 'feedback/app_skeleton.dart';
 
 // crosscutting/
 export 'crosscutting/app_error_boundary.dart';
+export 'crosscutting/app_error_text.dart';
 export 'crosscutting/app_l10n.dart';
 
 // atoms/

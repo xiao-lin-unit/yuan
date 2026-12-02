@@ -7,7 +7,8 @@ import 'package:yuan/components/sheet/parts/sheet_primitives.dart';
 import 'package:yuan/components/sheet/parts/sheet_selectors.dart';
 import 'package:yuan/components/sheet/sheet_form_items.dart';
 import 'package:yuan/styles/sheet_tokens.dart';
-import 'package:yuan/components/components.dart' show AppDivider, AppFeedback;
+import 'package:yuan/components/components.dart'
+    show AppDivider, AppErrorText, AppFeedback;
 import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 表单顶栏「保存」按钮的显式触发器。
@@ -238,7 +239,7 @@ class _FormSheetContentState extends State<FormSheetContent> {
       if (mounted) SheetActions.close(context, values);
     } catch (e) {
       if (mounted) {
-        AppFeedback.of(context).error('保存失败：$e');
+        AppFeedback.of(context).error('保存失败：${AppErrorText.of(e)}');
       }
     } finally {
       if (mounted) setState(() => _saving = false);
