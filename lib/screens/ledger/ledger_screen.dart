@@ -4,7 +4,12 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:yuan/components/components.dart'
-    show AppEmpty, AppFeedback, AppProgress, AppSceneryFrame;
+    show
+        AppEmpty,
+        AppFeedback,
+        AppFilterChip,
+        AppProgress,
+        AppSceneryFrame;
 
 import '../../database/ledger/az_math.dart';
 import '../../database/ledger/az_record.dart';
@@ -408,8 +413,10 @@ class _LedgerScreenState extends State<LedgerScreen> {
     );
   }
 
-  /// 类型组快筛：与账户页 `_filterChips` 同一套 ChoiceChip（圆角 / 选中底
-  /// 全来自全局 ChipThemeData），数量与标签合成一个文本，不写任何颜色。
+  /// 类型组快筛：与账户首页、账户详情页共用同一个 [AppFilterChip]，
+  /// 外观仍是原来那套 ChoiceChip（32dp / 10dp 圆角 / 无描边），
+  /// 选中色统一为主题色高对比组合；数量与标签分两个参数传入，
+  /// 不在页面里拼字符串，也不写任何颜色 / 圆角 / 字阶。
   Widget _filterChips(
     BuildContext context,
     List<AzGroupStat> allGroups,
@@ -433,15 +440,12 @@ class _LedgerScreenState extends State<LedgerScreen> {
         children: <Widget>[
           for (var i = 0; i < chips.length; i++) ...<Widget>[
             if (i > 0) const SizedBox(width: _kChipGap),
-            ChoiceChip(
-              avatar: Icon(
-                chips[i].key == 'all' ? AppIcons.ledger : AppIcons.category,
-                size: AppIconSize.small,
-              ),
-              label: Text('${chips[i].label} ${chips[i].count}'),
+            AppFilterChip(
+              icon: chips[i].key == 'all' ? AppIcons.ledger : AppIcons.category,
+              label: chips[i].label,
+              count: chips[i].count,
               selected: _filter == chips[i].key,
-              showCheckmark: false,
-              onSelected: (bool _) => actions.onFilterChanged(chips[i].key),
+              onSelected: () => actions.onFilterChanged(chips[i].key),
             ),
           ],
         ],

@@ -369,8 +369,9 @@ class _AccountsScreenState extends State<AccountsScreen> {
     };
   }
 
-  /// 类型快筛：横向一排，多出屏幕可横滑。选中态、圆角、描边全部由
-  /// [AppFilterChip] 从 ColorScheme 角色色计算，本页不写任何颜色。
+  /// 类型快筛：横向一排，多出屏幕可横滑。与账户详情页、资债页共用同一个
+  /// [AppFilterChip] —— 外观、圆角、字阶、选中色三处同源，本页零颜色代码。
+  /// 换样式只需改组件一处，三个页面一起生效。
   Widget _filterChips(List<AccountRecord> active) => SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),

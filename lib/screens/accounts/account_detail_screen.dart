@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:yuan/components/components.dart'
-    show AppEmpty, AppProgress, AppSceneryFrame;
+    show AppEmpty, AppFilterChip, AppProgress, AppSceneryFrame;
 
 import '../../database/account/account_record.dart';
 import '../../service/account_controller.dart';
@@ -484,8 +484,9 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
     ];
   }
 
-  /// 方向标签：与账户首页同一套 ChoiceChip + 全局 ChipThemeData，
-  /// 数量与标签合成一个文本，本页不写任何颜色 / 圆角。
+  /// 方向标签：与账户首页、资债页共用同一个 [AppFilterChip]，
+  /// 外观仍是本页原来那套 ChoiceChip（32dp / 10dp 圆角 / 无描边），
+  /// 选中色统一为主题色高对比组合；本页不写任何颜色 / 圆角 / 字阶。
   /// 条数取共享账本的 COUNT 结果，不是当前页的 10 条。
   Widget _entryFilterChips(AccountController catalog) =>
       SingleChildScrollView(
@@ -506,12 +507,12 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
       );
 
   Widget _entryChip(AccountController catalog, _EntryFilter f, int count) =>
-      ChoiceChip(
-        avatar: Icon(_entryFilterIcon(f), size: AppIconSize.small),
-        label: Text('${_entryFilterLabel(f)} $count'),
+      AppFilterChip(
+        icon: _entryFilterIcon(f),
+        label: _entryFilterLabel(f),
+        count: count,
         selected: catalog.detailDirection == _directionOf(f),
-        showCheckmark: false,
-        onSelected: (bool _) => _selectEntryFilter(catalog, f),
+        onSelected: () => _selectEntryFilter(catalog, f),
       );
 
   static int _countOf(AccountController catalog, _EntryFilter f) =>
