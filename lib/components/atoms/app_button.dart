@@ -65,7 +65,9 @@ class _AppButtonState extends State<AppButton> {
         ? SizedBox(
             width: AppSpacing.s4,
             height: AppSpacing.s4,
-            child: const CircularProgressIndicator(strokeWidth: AppBorder.widthFocused),
+            // 进度圈描边不是边框，走专用常量；收细边框时不影响它。
+            child: const CircularProgressIndicator(
+                strokeWidth: AppBorder.progressStroke),
           )
         : Text(widget.label);
     final onPressed = ctl.interactable ? _handle : null;

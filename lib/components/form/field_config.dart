@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../crosscutting/app_l10n.dart';
+import '../tokens/app_metrics.dart';
 import '../tokens/app_spacing.dart';
 import '../tokens/app_tokens.dart';
 
@@ -115,9 +116,9 @@ InputDecoration fieldDecoration(
     helperStyle: t.helperStyle,
     border: border(t.fieldBorder, t.borderWidth),
     enabledBorder: border(t.fieldBorder, t.borderWidth),
-    focusedBorder: border(t.fieldBorderFocused, t.borderWidth + 1),
+    focusedBorder: border(t.fieldBorderFocused, AppBorder.widthFocused),
     errorBorder: border(t.fieldBorderError, t.borderWidth),
-    focusedErrorBorder: border(t.fieldBorderError, t.borderWidth + 1),
+    focusedErrorBorder: border(t.fieldBorderError, AppBorder.widthFocused),
     disabledBorder: border(t.disabledText, t.borderWidth),
   );
 }

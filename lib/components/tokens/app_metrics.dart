@@ -11,8 +11,16 @@ class AppRadius {
 
 class AppBorder {
   const AppBorder._();
-  static const double width = 1;
-  static const double widthFocused = 2;
+
+  /// 常规划分线 / 容器描边：0.5dp，与项目 `AppStroke.width` 同档。
+  static const double width = 0.5;
+
+  /// 聚焦 / 选中线：1dp，与项目 `AppStroke.emphasisWidth` 同档。
+  static const double widthFocused = 1;
+
+  /// 进度圈描边：2dp。**不是边框**，只是以前误借了 `widthFocused`。
+  /// 单独拆出来，线宽收细时不会把 loading 圈一起压成一根发丝。
+  static const double progressStroke = 2;
 }
 
 class AppMotion {

@@ -10,19 +10,27 @@ import 'package:material_ui/material_ui.dart';
 /// 现在改为：**往背景里掺一点 onSurface 的中性色**。
 /// 亮色得到极浅灰线（不暗），暗色得到略亮的线（不是深沟），
 /// 两端都与容器底色同族，对比度天然低；再配 [AppStroke.width] 的
-/// 0.6dp 发丝线，划分感只剩「轻轻一道」。
+/// 0.5dp 发丝线，划分感只剩「轻轻一道」。
 ///
 /// 所有容器描边、分隔线、选项容器、图片占位框都从这里取色，
 /// 改一处即可整体调节，禁止组件里再写 `cs.outline` / `cs.outlineVariant`
 /// / `cs.onSurfaceVariant` 当边框色。
+///
+/// 【本轮：全项目边框收细】这里是**唯一的线宽真源**：
+/// `AppBorder.thin` / `AppBorder.focused` 都桥接到下面两个常量，
+/// 组件库 `kit.AppBorder.width` / `widthFocused` 按同一档取值。
+/// 卡片与列表项的边框已整体去掉（见 AppDecorations / AppSurface），
+/// 保留下来的输入框、弹层、选中环、分隔线统一按这一档走。
 abstract final class AppStroke {
   AppStroke._();
 
-  /// 常规划分线宽：0.6dp（2x 屏 ≈1 物理像素，3x 屏 ≈2）。
-  static const double width = 0.6;
+  /// 常规划分线宽：0.5dp（2x 屏 ≈1 物理像素）。
+  /// 由 0.6 再收一档，配合「卡片/列表项无描边」，整屏不再有框感。
+  static const double width = 0.5;
 
-  /// 需要明确可见的强调线（选中 / 聚焦 / 角标），仍比旧版 2dp 细。
-  static const double emphasisWidth = 1.5;
+  /// 需要明确可见的强调线（选中 / 聚焦 / 角标）：1dp。
+  /// 由 1.5 收细，仍能与 0.5dp 常规线拉开层次。
+  static const double emphasisWidth = 1.0;
 
   /// 中性色掺入比例：亮色 10% 黑、暗色 14% 白。
   static double _mix(ColorScheme cs) =>

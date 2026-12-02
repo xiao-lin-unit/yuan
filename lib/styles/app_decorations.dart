@@ -8,37 +8,53 @@ import 'theme_tokens.dart';
 /// 判定标准：只有被 ≥2 个不同组件使用的装饰才允许放在这里。
 /// 只属于某个组件的形状留在组件文件顶部的 `_k*` 私有常量区。
 ///
-/// 【本轮 A 标准】统一到「克制中性卡片风」：
-///   · 底色 = `surfaceContainerLow`，描边 = `outlineVariant` 极细发丝线；
-///   · 去掉渐变实色块、彩色光晕、重阴影、装饰线；
-///   · 圆角统一 10dp（AppRadius.small），8 点网格留白由调用方负责；
-///   · 颜色只从 ColorScheme 角色色取，8 套主题 × 日夜自动跟随，零脏色。
+/// 【A 标准】统一到「克制中性卡片风」：中性底 + 10dp 圆角 + 8 点网格留白，
+/// 颜色只从 ColorScheme 角色色取，8 套主题 × 日夜自动跟随，零脏色。
+///
+/// 【本轮：卡片 / 列表项去掉边框】
+/// `card()` / `item()` **默认不再画描边**：卡片之间靠 `surfaceContainerLow`
+/// 与页面 `surface` 的明度差 + 留白 + 字阶分层，不再靠一圈线把内容框起来。
+/// 以前每个 Hero、每个菜单组、每个账户行、每个资债行都带一圈
+/// `outlineVariant`，一屏叠十几个框，就是「边框看起来太宽」的根因。
+/// 两个方法都保留 [border] 逃生口（默认 false），个别确实需要轮廓的场景
+/// 显式传 true 即可，不用再回退整份文件。
+///
+/// 【其余边框统一收细】`sheet()` / `field()` / `outline()` 仍保留线，
+/// 常规线宽统一收细到 0.5dp；聚焦 / 选中 / 错误这类需要辨识的线走 1dp。
+/// 两个数值都只在 [AppStroke] 定义一次，全项目只有一个线宽真源。
 ///
 /// 这是**全软件换肤的唯一总源**：改这里，22 个业务页面 + 45 个
 /// commons 展示件 + 全部 Sheet 内容的表面一起变，业务侧一行不用动。
 abstract final class AppDecorations {
-  /// 页面级卡片：中性底 + 极细发丝线，无阴影。
-  static BoxDecoration card(BuildContext context) {
+  /// 页面级卡片：中性底 + 圆角，**默认无描边**、无阴影。
+  ///
+  /// [border] 仅供少数确实需要轮廓的场景显式开启；默认 false。
+  static BoxDecoration card(BuildContext context, {bool border = false}) {
     final cs = Theme.of(context).colorScheme;
     return BoxDecoration(
       color: cs.surfaceContainerLow,
       borderRadius: BorderRadius.circular(AppRadius.small),
-      border: Border.all(color: cs.outlineVariant, width: AppBorder.thin),
+      border: border
+          ? Border.all(color: cs.outlineVariant, width: AppBorder.thin)
+          : null,
     );
   }
 
-  /// 列表项 / 分区内容：与卡片同一套中性底 + 发丝线。
-  /// A 标准下层级靠留白与字阶，不靠阴影堆叠。
-  static BoxDecoration item(BuildContext context) {
+  /// 列表项 / 分区内容：与卡片同一套中性底，**默认无描边**。
+  /// 层级靠留白与字阶，不靠描边、也不靠阴影堆叠。
+  static BoxDecoration item(BuildContext context, {bool border = false}) {
     final cs = Theme.of(context).colorScheme;
     return BoxDecoration(
       color: cs.surfaceContainerLow,
       borderRadius: BorderRadius.circular(AppRadius.small),
-      border: Border.all(color: cs.outlineVariant, width: AppBorder.thin),
+      border: border
+          ? Border.all(color: cs.outlineVariant, width: AppBorder.thin)
+          : null,
     );
   }
 
   /// 弹层 / BottomSheet 容器：不透明 surface + 发丝线 + 极轻阴影。
+  /// 弹层浮在内容之上，仍需要一道边界提示「这是浮层」，但线宽收细。
   static BoxDecoration sheet(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return BoxDecoration(
@@ -58,8 +74,8 @@ abstract final class AppDecorations {
 
   /// 表单输入框容器：中性底 + 发丝线。
   ///
-  /// 与列表卡是同一套表面语言；输入框的「这里能填」靠边框 + 聚焦态
-  /// 区分，不再靠灰度差。label 已移到框上方（sheet_inputs.dart）。
+  /// 输入框是少数**必须**保留轮廓的场景 —— 它靠边框告诉用户「这里能填」；
+  /// 卡片 / 列表项不需要这层提示，所以只有这里有线。
   static BoxDecoration field(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return BoxDecoration(
@@ -71,7 +87,6 @@ abstract final class AppDecorations {
 
   /// 图标徽章容器：A 标准下**忽略**传入的彩色 container / gradient / glow，
   /// 统一中性底 + 单色图标，去掉「每页一个色相锚点」。
-  ///
   /// 参数保留（调用方零改动），旧版彩色逻辑想回退时只需恢复本方法。
   static BoxDecoration iconBadge(
     BuildContext context,
@@ -86,7 +101,7 @@ abstract final class AppDecorations {
     );
   }
 
-  /// 纯描边（禁用态、空槽位）
+  /// 纯描边（禁用态、空槽位）：本质就是一条线，保留但按新线宽收细。
   static BoxDecoration outline(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return BoxDecoration(

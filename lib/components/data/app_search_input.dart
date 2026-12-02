@@ -29,7 +29,13 @@ class AppSearchInput extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.pageHorizontal),
       child: Container(
         height: AppSpacing.touchTarget,
-        decoration: AppSurface.tile(context, radius: AppRadius.sm),
+        // 搜索框是输入框而非卡片/列表项：显式保留一道 0.5dp 发丝线，
+        // 告诉用户「这里能填」。卡片与列表项已统一默认无描边。
+        decoration: AppSurface.tile(
+          context,
+          radius: AppRadius.sm,
+          border: true,
+        ),
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s3),
         child: Row(
           children: <Widget>[

@@ -139,15 +139,17 @@ abstract final class AppIconSize {
   static const double empty = 28;
 }
 
-/// 描边宽度：常规 0.6dp 发丝线，强调 1.5dp。
+/// 描边宽度：常规 0.5dp 发丝线，强调 1dp。
 ///
 /// 旧版 1dp / 2dp 在高分屏上等于 2~4 个物理像素，加上中灰实色，
-/// 全屏卡片、列表、输入框都被框出很深的分界。現在按「划分是暗示
-/// 而不是墙」处理：细到只有贴近内容时才察觉，聚焦 / 选中仍保留
-/// 可辨识的强调宽度。所有 Divider thickness 也走这里，一处生效。
+/// 全屏卡片、列表、输入框都被框出很深的分界。本轮再收一档，并把两个值
+/// **桥接到 [AppStroke]** —— 那里是全项目唯一的线宽真源，改一处即可，
+/// 不再各写一份数字。所有 Divider thickness 也走这里，一处生效。
+/// 卡片 / 列表项的边框由 AppDecorations.card/item 与 AppSurface.card/tile
+/// 整体去掉，这里保留的是输入框、弹层、选中环、分隔线等仍需要线的场景。
 abstract final class AppBorder {
-  static const double thin = 0.6;
-  static const double focused = 1.5;
+  static const double thin = AppStroke.width;
+  static const double focused = AppStroke.emphasisWidth;
 }
 
 /// 窗口尺寸档位（Material 3 自适应断点）。

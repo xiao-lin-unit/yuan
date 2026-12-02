@@ -32,11 +32,14 @@ abstract final class AppStyles {
   static const TextStyle aboutTextStyle = AppTypography.body;
 
   // ── 容器装饰 ────────────────────────────────────────────────
-  static BoxDecoration cardDecoration(BuildContext context) =>
-      AppDecorations.card(context);
+  // 卡片 / 列表项默认无描边；[border] 仅供个别需要轮廓的场景显式开启。
+  static BoxDecoration cardDecoration(BuildContext context,
+          {bool border = false}) =>
+      AppDecorations.card(context, border: border);
 
-  static BoxDecoration itemDecoration(BuildContext context) =>
-      AppDecorations.item(context);
+  static BoxDecoration itemDecoration(BuildContext context,
+          {bool border = false}) =>
+      AppDecorations.item(context, border: border);
 
   static BoxDecoration sheetDecoration(BuildContext context) =>
       AppDecorations.sheet(context);
