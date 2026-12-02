@@ -26,16 +26,22 @@ Future<void> showInfoTipDialog(
 
 /// 紧跟在 label 旁的小 ⓘ 图标。
 ///
-/// 视觉上只有 [size]（默认 14dp）一圈淡灰线，不抢文字；点击热区扩到
-/// 28dp，保证手指点得到。`emphasized` 之类的强调形态刻意不做 —— 参考
-/// 页面里这些图标全都同色同大小，提示不该变成视觉焦点。
+/// 【整体化口径】「文字 + ⓘ」应当算**一个整体**：整体内部只留一个空格
+/// （[_kGap] = 4dp），整体**外侧**零留白，两侧留白一律由父级 Padding /
+/// 居中控制。这样统计格、Hero 提示位里 `Flexible(Text) + AppInfoTip`
+/// 这一组才能真正居中，而不是被 ⓘ 右边的空白推得偏左。
 ///
-/// 间距口径：ⓘ 是「跟着 label」的从属图标，不是独立按钮。原来
-/// `padding: EdgeInsets.zero` 下 14dp 图标在 28dp 热区里**居中**，
-/// 左右各留 7dp，紧跟文字时看起来隔了一大截。现在改成非对称 padding：
-/// 与文字相邻的一侧只留 2dp，剩余 12dp 全部放到远离文字的一侧，
-/// 2 + 14 + 12 正好补满 28dp 热区，图标不产生居中偏移、点击热区不变。
-/// 两种取值都由规格层档位派生，不在组件里写魔法数。
+/// ── 为什么换掉 IconButton ────────────────────────────────────
+/// 原来 `IconButton` 的 `BoxConstraints(minWidth: 28)` 会把 14dp 图标
+/// **居中**在 28dp 热区里，左右各 7dp；上一版改成非对称 2/12dp，虽贴近了
+/// 文字，但 12dp 仍在远离文字的一侧、照常计入整体宽度，ⓘ 右侧还是空一大截
+/// （截图里那个「两侧都有大量留白」）。只要继续用 `IconButton`，
+/// `constraints` 就同时是「布局宽度」和「点击热区」，没法让布局收紧。
+/// 本版改用 `GestureDetector` + 固定尺寸 [SizedBox]：布局占位只有
+/// `图标 + 一个空格`，外侧零多余留白。
+///
+/// 视觉上只有 [size]（默认 14dp）一圈淡灰线，不抢文字；`emphasized` 之类的
+/// 强调形态刻意不做 —— 参考页面里这些图标全都同色同大小，提示不该变成焦点。
 class AppInfoTip extends StatelessWidget {
   const AppInfoTip({
     super.key,
@@ -53,39 +59,50 @@ class AppInfoTip extends StatelessWidget {
 
   final double size;
 
-  /// ⓘ 是否位于 label **之前**（提示条行首图标）。默认 false = ⓘ 跟在
-  /// label 之后（统计格 / Hero 提示位 / 信息网格等 4 处）。两种位置下
-  /// 图标与文字的间距都是 [_kGap]，不会把留白推到文字那一侧。
+  /// ⓘ 是否位于 label **之前**（提示条行首）。默认 false = ⓘ 跟在 label 后
+  /// （统计格 / Hero 提示位 / 副指标 / 信息网格 4 处）。只决定 [_kGap] 落在
+  /// 图标左侧还是右侧，**贴文字的那一侧留一个空格，背文字的那一侧为 0**。
   final bool iconLeadsLabel;
 
-  /// 与文字相邻的间距：规格层最小档 `gapXxs`(4) 折半 = 2dp。
-  static const double _kGap = AppSpacingSpec.gapXxs / 2;
+  /// 文字与 ⓘ 之间：一个空格 = 规格层最小档 `gapXxs` = 4dp。
+  static const double _kGap = AppSpacingSpec.gapXxs;
 
-  /// 远离文字一侧的补齐留白：`gapSm` = 12dp；与 [_kGap] 合计 14dp，
-  /// 正好把 14dp 图标补满 28dp 热区。
-  static const double _kTail = AppSpacingSpec.gapSm;
+  /// 点击区高度取规格层 `gapXl`(32)。横向不再补到 28dp，避免把多余
+  /// 留白算进「文字 + ⓘ」整体的右边界；纵向 32dp 保证手指点得到。
+  static const double _kTapHeight = AppSpacingSpec.gapXl;
 
   @override
   Widget build(BuildContext context) {
     final cs = AppColorSpec.global(context);
     return Tooltip(
       message: message,
-      child: IconButton(
-        // 不传 IconButton 自带的 tooltip：外层 Tooltip 已经负责 hover /
-        // 长按，重复包一层会出现两个浮层。
-        icon: Icon(AppIcons.about, size: size, color: cs.onSurfaceVariant),
-        onPressed: () => unawaited(
-          showInfoTipDialog(context, title: title, message: message),
+      child: Semantics(
+        button: true,
+        child: GestureDetector(
+          // opaque：整块透明区域都接收点击，不只图标笔画。
+          behavior: HitTestBehavior.opaque,
+          onTap: () => unawaited(
+            showInfoTipDialog(context, title: title, message: message),
+          ),
+          // 布局占位只有 4 + 14 = 18dp；父 Row 不再被 28dp 撑开，
+          // 「文字 + ⓘ」整体的两侧留白完全交给父级。
+          child: SizedBox(
+            width: size + _kGap,
+            height: _kTapHeight,
+            child: Align(
+              // label 在前 → 图标靠右、空格留在左边；
+              // ⓘ 在前 → 图标靠左、空格留在右边。背文字一侧永远 0。
+              alignment: iconLeadsLabel
+                  ? Alignment.centerLeft
+                  : Alignment.centerRight,
+              child: Icon(
+                AppIcons.about,
+                size: size,
+                color: cs.onSurfaceVariant,
+              ),
+            ),
+          ),
         ),
-        // 非对称留白：贴文字一侧 2dp，另一侧 12dp 补齐热区。
-        // 去掉 visualDensity.compact —— 它会偷偷把 28dp 约束压成 26dp，
-        // 让上面 2+14+12 的精确配比失效、图标重新产生居中偏移。
-        padding: EdgeInsets.only(
-          left: iconLeadsLabel ? _kTail : _kGap,
-          right: iconLeadsLabel ? _kGap : _kTail,
-        ),
-        constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-        splashRadius: 18,
       ),
     );
   }
