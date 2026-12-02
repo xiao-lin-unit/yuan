@@ -5,16 +5,14 @@ import 'package:provider/provider.dart';
 
 import '../../../database/account/account_record.dart';
 import '../../../database/account/credit_card_rule.dart';
-import '../../../database/category/category_record.dart'
-    show CategoryIconKind, CategoryKind, CategoryRecord;
 import '../../../service/account_controller.dart';
-import '../../../service/category_controller.dart';
 import '../../../service/credit_card_account_controller.dart';
 import '../../../service/savings_account_controller.dart';
 import '../../../styles/app_decorations.dart';
 import '../../../utils/money_format.dart';
 import 'package:yuan/components/icons/app_icons.dart';
 import 'package:yuan/components/sheet/app_sheet_shell.dart';
+import 'package:yuan/components/sheet/contents/category_pick_adapter.dart';
 import 'package:yuan/components/sheet/contents/category_picker_sheet_content.dart';
 import 'package:yuan/components/sheet/contents/category_sheet_content.dart';
 import 'package:yuan/components/sheet/contents/confirm_sheet_content.dart';
@@ -111,23 +109,6 @@ Future<AccountKind?> showAccountKindPicker(BuildContext context) =>
       ),
     );
 
-/// 把分类记录映射成类型选择组件的候选项：**图标就是用户在「新增分类」
-/// 里选 / 上传的那个**，不是另写一套图标表。内置图标走 [AppIcons] 的固定
-/// 彩色徽章，上传图走统一图片层，坏数据退到名称首字。
-List<CategoryPick<Object>> _expensePicks(BuildContext context) => context
-    .read<CategoryController>()
-    .visible(CategoryKind.expense)
-    .map((CategoryRecord c) => CategoryPick<Object>(
-          value: c.id ?? 0,
-          label: c.name,
-          icon: c.icon.kind == CategoryIconKind.icon
-              ? AppIcons.categoryIcon(c.icon.value)
-              : null,
-          image: c.icon.imageRef,
-          fallbackText: c.name.isEmpty ? '·' : c.name.substring(0, 1),
-        ))
-    .toList(growable: false);
-
 /// ① 新增 / 编辑账户。**同一个 FormSheetContent**，但表单项与提交
 /// 处理器按 [kind] 分开：储蓄类走 [savings]，信用卡走 [credit]。
 Future<void> showAccountEditorSheet(
@@ -142,7 +123,7 @@ Future<void> showAccountEditorSheet(
   final formController = FormSheetController();
 
   // 可见支出分类，给「绑定用途」的分类网格选择器用（3.5，受限账户专属）。
-  final List<CategoryPick<Object>> bindingPicks = _expensePicks(context);
+  final List<CategoryPick<Object>> bindingPicks = expenseCategoryPicks(context);
 
   await AppSheetShell.show<SheetFormValues>(
     context,
@@ -881,23 +862,19 @@ Future<void> showAccountBindingsSheet(
   if (account.type == AccountType.socialSecurity) {
     throw StateError('社保账户不能绑定支出类型');
   }
-  final List<CategoryPick<Object>> picks = _expensePicks(context);
+  final List<CategoryPick<Object>> picks = expenseCategoryPicks(context);
   final Set<Object> initial =
       Set<Object>.from(catalog.bindingsOf(account.id!));
   // 与「新增账户」的绑定字段共用同一个类型选择组件：不再把全部分类
   // 平铺成一列标签，点选在 4 列图标网格里完成，取消不改库。
-  final Set<Object>? result = await AppSheetShell.show<Set<Object>>(
+  // 绑定是**多选**，显式传 mode，避免组件默认口径将来变化时踩空。
+  final Set<Object>? result = await CategoryPickerSheetContent.show<Object>(
     context,
-    header: const SheetHeader(
-      title: '可支付支出类型',
-      centered: true,
-      leading: SheetCloseButton(),
-    ),
-    child: CategoryPickerSheetContent<Object>(
-      items: picks,
-      initialSelected: initial,
-      hint: _kBindTip,
-    ),
+    items: picks,
+    initialSelected: initial,
+    mode: CategoryPickMode.multiple,
+    title: '可支付支出类型',
+    hint: _kBindTip,
   );
   if (result == null) return;
   await savings.setBindings(account.id!, result.whereType<int>().toSet());
@@ -1247,18 +1224,13 @@ class _BindingPickerFieldState extends State<_BindingPickerField> {
   }
 
   Future<void> _open() async {
-    final Set<Object>? result = await AppSheetShell.show<Set<Object>>(
+    final Set<Object>? result = await CategoryPickerSheetContent.show<Object>(
       context,
-      header: const SheetHeader(
-        title: '选择支出分类',
-        centered: true,
-        leading: SheetCloseButton(),
-      ),
-      child: CategoryPickerSheetContent<Object>(
-        items: widget.picks,
-        initialSelected: _selected,
-        hint: '可多选；未选择表示不限制用途。',
-      ),
+      items: widget.picks,
+      initialSelected: _selected,
+      mode: CategoryPickMode.multiple,
+      title: '选择支出分类',
+      hint: '可多选；未选择表示不限制用途。',
     );
     if (result == null || !mounted) return;
     setState(() => _selected = Set<Object>.of(result));
