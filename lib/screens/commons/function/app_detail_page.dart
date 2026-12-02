@@ -87,7 +87,8 @@ class AppDetailPage extends StatelessWidget {
   /// 首页和其它二级页不受影响。
   ///
   /// 这不是把主题色重新铺满：染色范围只有一条 kToolbarHeight 的顶栏，
-  /// 下面整片内容仍是中性 surface；状态、导航、分类标记继续走解耦的固定蓝。
+  /// 下面整片内容仍是中性 surface；记账语义色（收入 / 支出 / 提醒）仍与
+  /// 主题解耦，但选中 / 导航 / 分类标记现在跟随 `cs.primary`。
   final bool brandHeader;
 
   /// 右下角悬浮层：位置由 [AppPageScaffold] 的 Stack 决定，组件自己不定位。

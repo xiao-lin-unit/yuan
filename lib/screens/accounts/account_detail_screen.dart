@@ -375,26 +375,30 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
     );
   }
 
-  /// 分类标记：用**与主题解耦的固定蓝**淡底，承担「这是哪一类账户」的
-  /// 状态职能，不占用主色。放在 hero 提示位右上角，与居中的口径提示
-  /// 形成「主角 + 状态标记」的层级，而不是让分类也去排队。
+  /// 分类标记：用**当前主题色的容器色**做底，承担「这是哪一类账户」的
+  /// 状态职能。放在 hero 提示位右上角，与居中的口径提示形成
+  /// 「主角 + 状态标记」的层级。
+  ///
+  /// 口径变更：旧版用解耦固定蓝淡底 + 蓝字，现在跟随主题色。
+  /// 这里不用 `lerp(surface, primary, accentTint)` 配 `primary` 文字，
+  /// 是因为同色相深字压在同色相中浅底上对比度不足；改用 M3 的
+  /// `primaryContainer / onPrimaryContainer` 配对，对比度由 ColorScheme
+  /// 保证，且 A 旋钮提高 container 饱和度后色相足够明显。
   Widget _kindBadge(BuildContext context, AccountRecord account) {
     final cs = Theme.of(context).colorScheme;
-    final t = context.tokens;
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.sm,
         vertical: AppSpacing.xxs,
       ),
       decoration: BoxDecoration(
-        color: Color.lerp(cs.surface, t.info, AppColorEmphasis.accentTint) ??
-            cs.surfaceContainerHigh,
+        color: cs.primaryContainer,
         borderRadius: BorderRadius.circular(AppRadius.small),
       ),
       child: Text(
         account.kind.label,
         style: context.appText.caption.copyWith(
-          color: t.info,
+          color: cs.onPrimaryContainer,
           fontWeight: FontWeight.w600,
         ),
       ),

@@ -14,7 +14,9 @@ import '../../../commons/sheet/parts/sheet_primitives.dart';
 import '../../../commons/sheet/sheet_models.dart';
 
 /// ② 功能分区：用组件库 [AppMenuGroup] 重做。
-/// 主题选择弹层与异步写盘链路（_openThemeSheet）一行未改。
+/// 主题选择弹层仍走 [SelectSheetContent] + 先写盘再通知的异步链路；
+/// 本轮只把 8 个色块从「原始种子色」换成「实际生效的 cs.primary」，
+/// 消除「预览鲜红、界面灰粉」的落差（见 AppTheme.effectivePrimary）。
 const String _kThemeSheetTitle = '主题颜色';
 const String _kThemeSheetSubtitle = '选择后应用到整个软件';
 const String _kThemeApplyLabel = '应用';
@@ -27,6 +29,11 @@ class ProfileFunctionSection extends StatelessWidget {
   /// 的异步链路，必须走 SelectSheetContent 的等待成功后再关闭。
   Future<void> _openThemeSheet(BuildContext context) async {
     final controller = context.read<ThemeController>();
+    // 色块不再是原始种子色，而是该种子在当前明暗 / 对比度下**实际生效**
+    // 的 cs.primary；与 AppTheme._build 共用同一份色板生成链路。
+    final brightness =
+        controller.isDark(context) ? Brightness.dark : Brightness.light;
+    final contrast = controller.contrast;
 
     await AppSheetShell.show<String>(
       context,
@@ -43,7 +50,11 @@ class ProfileFunctionSection extends StatelessWidget {
             SheetOption<String>(
               value: key,
               label: ColorSetting.labelOf(key),
-              swatch: ColorSetting.themeColor(key),
+              swatch: AppTheme.effectivePrimary(
+                ColorSetting.themeColor(key),
+                brightness,
+                contrast,
+              ),
             ),
         ],
         onChanged: (String? key) => controller.setSeedKey(key!),

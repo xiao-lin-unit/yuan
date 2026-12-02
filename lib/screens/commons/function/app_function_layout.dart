@@ -142,8 +142,8 @@ class AppStatItem {
 ///   · **纯展示**（默认，不传 [selectedIndex] / [onSelected]）：三格只是数字，
 ///     完全静态，行为与旧版一致；
 ///   · **可点 tab**（成对传入 [selectedIndex] + [onSelected]）：每格变成
-///     可点击，选中格用**固定蓝淡底 + 2dp 固定蓝底部指示线**（当前所在
-///     分类是导航信息，不跟主题色偏）。
+///     可点击，选中格用**主题色容器底 + 主题色底部指示线**，跟随当前
+///     主题色（口径变更：旧版用解耦固定蓝）。
 ///
 /// 【动态逻辑说明】tab 模式是通用结构件里唯一一处动态行为，分步写清：
 ///   ① 页面持有「当前选中第几格」的状态，把下标和回调一起传进来；
@@ -151,7 +151,8 @@ class AppStatItem {
 ///   ③ 点某格 → `onSelected(i)` → 页面 setState → 组件重建 → 高亮同步；
 ///   ④ 边界：两个参数必须成对（assert 保证）；下标越界时按「无选中」渲染，
 ///      不会崩；未传回调时格子不可点、也不画高亮。
-/// 高亮色取自解耦的 `tokens.info`，换主题色不变；文字取 ColorScheme 中性色。
+/// 高亮色取 `cs.primaryContainer` / `cs.primary`，换主题自动跟随；
+/// 文字取 ColorScheme 中性色。
 class AppStatBar extends StatelessWidget {
   const AppStatBar({
     super.key,

@@ -85,12 +85,18 @@ class ColorMath {
     return hsl.withLightness(target).toColor();
   }
 
-  /// 把 `ColorScheme.fromSeed` 生成的 M3 色板从「高饱和工装色」压成柔和色。
+  /// 给 `ColorScheme.fromSeed` 的派生色板留一层**极轻**的饱和上限，
+  /// 只防极端霓虹种子色刺眼，不再把主题色压成灰白。
   ///
-  /// fromSeed 的 primaryContainer / secondaryContainer / tertiaryContainer
-  /// 饱和度偏高，铺到 indicator、chip 选中底、hero 卡上就是一眼认得出的
-  /// 「Flutter 默认皮肤」。这里只压饱和度、不动明度，所以 onXxx 前景的
-  /// 对比度几乎不变；亮暗两套走同一函数，换任意种子色都成立。
+  /// 【本轮口径变更：主题色要明显】旧版把 container 类 cap 到 0.30~0.34，
+  /// 相当于把饱和度砍掉三分之二：实测 `#D7E3FF`(S=1.00) → `#E4E8F2`(S=0.34)，
+  /// 加上 `surfaceTint` 也被 cap、卡片又改成中性 surface，"换主题色几乎看不
+  /// 出来、像掺了灰白"的根因就在这里。现在 cap 提到 0.70~0.88，
+  /// M3 派生色（S 通常 0.4~0.6）**完整透传**，只有极少数高饱和种子会被削一点。
+  ///
+  /// 仍然只改饱和度、不动明度：`onPrimary / onPrimaryContainer` 等前景
+  /// 的对比度不受影响；亮暗两套走同一函数，换任意种子色都成立。
+  /// 想彻底不压，把 cap 全部改成 1.0 即可，无需改调用点。
   static ColorScheme soften(ColorScheme scheme) {
     Color capSat(Color c, double cap) {
       final hsl = HSLColor.fromColor(c);
@@ -99,13 +105,13 @@ class ColorMath {
     }
 
     return scheme.copyWith(
-      primary: capSat(scheme.primary, 0.70),
-      primaryContainer: capSat(scheme.primaryContainer, 0.34),
-      secondary: capSat(scheme.secondary, 0.52),
-      secondaryContainer: capSat(scheme.secondaryContainer, 0.30),
-      tertiary: capSat(scheme.tertiary, 0.62),
-      tertiaryContainer: capSat(scheme.tertiaryContainer, 0.30),
-      surfaceTint: capSat(scheme.surfaceTint, 0.40),
+      primary: capSat(scheme.primary, 0.88),
+      primaryContainer: capSat(scheme.primaryContainer, 0.72),
+      secondary: capSat(scheme.secondary, 0.78),
+      secondaryContainer: capSat(scheme.secondaryContainer, 0.70),
+      tertiary: capSat(scheme.tertiary, 0.82),
+      tertiaryContainer: capSat(scheme.tertiaryContainer, 0.70),
+      surfaceTint: capSat(scheme.surfaceTint, 0.72),
     );
   }
 

@@ -63,14 +63,16 @@ abstract final class AppOpacity {
 /// 强调表面的配色旋钮。
 ///
 /// 【配色分工，改之前先读这段】
-///   · 主色只管**品牌与操作**（header 品牌位、悬浮按钮、主按钮）；
+///   · 主色管**品牌、操作与选中态**（header 品牌位、悬浮按钮、主按钮、
+///     底导 / TabBar / 快筛 / 分类标记）——本轮起这些标记跟随 `cs.primary`；
 ///   · 信息容器一律**中性**，靠明度 / 留白 / 细线分层，不靠色相；
-///   · 状态、导航、分类标记走一组**与主题解耦的固定对比色**（见 info）。
+///   · 只有**记账语义色**（收入绿 / 支出红 / 提醒橙 / 信息蓝，见
+///     `AppThemeTokens.info` 一组）仍与主题种子解耦，保证方向可辨识。
 /// 三者互不越界：强调色一旦铺满容器，就不再是强调色。
 ///
 /// [surfaceTint] 曾用来给 card / field 掺 4.5% 主色，结果粉色主题下
 /// 连「备注 未填写」这种最不该有存在感的字段都带粉。现在归零，信息层
-/// 完全中性；想让底色重新带一点主题倾向，只改这一个数即可。
+/// 完全中性；想让底色重新带一点主题倾向，只改这一个数即可（B 旋钮）。
 abstract final class AppColorEmphasis {
   /// 中性容器掺主色的比例：**0 = 信息层完全中性**。
   static const double surfaceTint = 0.0;
@@ -78,9 +80,10 @@ abstract final class AppColorEmphasis {
   /// 强调表面上的大数字至少与底色差 3:1（WCAG AA 大字号门槛）。
   static const double accentMinContrast = 3.0;
 
-  /// 状态 / 选中 / 导航标记的淡底强度（相对 surface 与 info 的插值）。
-  /// 用固定蓝而不是 primaryContainer，主题换色时这些标记不跟着偏。
-  static const double accentTint = 0.14;
+  /// 选中 / 导航 / 状态标记的淡底强度：`Color.lerp(surface, cs.primary, t)`。
+  /// 旧值 0.14 实测约 `#D9E3F4`，肉眼就是灰白；提到 0.42 后能明确看出
+  /// 当前主题色相。改这一个数即可整体调选中态浓淡。
+  static const double accentTint = 0.42;
 }
 
 /// 组件尺寸阶梯：Material 组件的固定尺寸统一放这里，
@@ -338,10 +341,11 @@ class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
     final Color onEmphasis = cs.onSurface;
     final Color accentOnEmphasis = cs.onSurface;
 
-    // 中性表面掺一点主色：整屏不再零彩度，但仍保持「中性卡」而不是主色卡。
-    // 只在这里算一次，card / field 共用；sheet 玻璃层、语义色、金额色
-    // 刻意不染（那三类不能带主色偏向）。只有两处调用且只是一行插值，
-    // 不再往 ColorMath 抽一层函数，少一次跳转。
+    // 中性表面的「掺主色」入口保留，但 `surfaceTint` 当前为 0（B 旋钮），
+    // card / field 完全中性，不出现「粉色主题连备注都带粉」。
+    // 想让信息层带一点主题倾向，只改 AppColorEmphasis.surfaceTint 一个数；
+    // sheet 玻璃层、语义色、金额色刻意不走这里（那三类不能带主色偏向）。
+    // 只算一次给 card / field 共用，不往 ColorMath 再抽一层，少一次跳转。
     Color tinted(Color neutral) => Color.lerp(
           neutral,
           cs.primary,

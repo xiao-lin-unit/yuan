@@ -21,6 +21,52 @@ class AppTheme {
   static ThemeData dark(Color seed, {double contrast = 0}) =>
       _get(seed, Brightness.dark, contrast);
 
+  /// 【所属模块】theme · 主题装配
+  /// 【实现功能】全库唯一的**色板生成**真源：`ColorScheme.fromSeed` →
+  ///   `boostContrast` → `soften`。`_build` 与 `effectivePrimary` 共用，
+  ///   保证「主题预览里看到的色块」与「界面实际生效的 primary」是同一颗色。
+  /// 【使用限制】不要在 `build()` 里拿它现算整树 ThemeData（完整主题仍只走
+  ///   [light] / [dark] 的缓存）；只想取一个代表色时用 [effectivePrimary]。
+  /// 【入参与结果】`(seed, brightness, contrast)` 返回 ColorScheme；`contrast`
+  ///   只影响 onSurface / outline 一类前景，不改变 primary。
+  /// 【异常与调用方处理】不抛异常；任意 ARGB 种子均可，调用方无需 try/catch。
+  static ColorScheme schemeFor(
+    Color seed,
+    Brightness brightness,
+    double contrast,
+  ) {
+    final base = ColorScheme.fromSeed(
+      seedColor: seed,
+      brightness: brightness,
+    );
+    // soften 只留一层极轻饱和上限，不再把主题色压成灰白（见 ColorMath.soften）。
+    return ColorMath.soften(ColorMath.boostContrast(base, contrast));
+  }
+
+  static final Map<String, Color> _primaryCache = <String, Color>{};
+
+  /// 【所属模块】theme · 主题装配
+  /// 【实现功能】返回某个种子色在当前明暗 / 对比度下**实际生效**的
+  ///   `cs.primary`，供主题选择弹层的 swatch 使用，消除「预览是鲜红、
+  ///   界面却是灰粉」的落差。
+  /// 【使用限制】只用于「代表色」展示，不要拿它当完整主题；结果按
+  ///   (seed, brightness, contrast) 缓存，随 [clearCache] 一起清理。
+  /// 【入参与结果】`(seed, brightness, contrast)` 返回 Color，永不为空。
+  /// 【异常与调用方处理】不抛异常；调用方须用当前 ThemeController 的
+  ///   `isDark(context)` / `contrast` 传参，传错只会让色块差一档、不影响功能。
+  static Color effectivePrimary(
+    Color seed,
+    Brightness brightness,
+    double contrast,
+  ) {
+    final key =
+        '${seed.toARGB32()}_${brightness.index}_${contrast.toStringAsFixed(2)}';
+    return _primaryCache.putIfAbsent(
+      key,
+      () => schemeFor(seed, brightness, contrast).primary,
+    );
+  }
+
   static ThemeData _get(Color seed, Brightness brightness, double contrast) {
     final key =
         '${seed.toARGB32()}_${brightness.index}_${contrast.toStringAsFixed(2)}';
@@ -33,13 +79,9 @@ class AppTheme {
   }
 
   static ThemeData _build(Color seed, Brightness brightness, double contrast) {
-    final base = ColorScheme.fromSeed(
-      seedColor: seed,
-      brightness: brightness,
-    );
-    // fromSeed 的标准 M3 色板偏「工装」：先压饱和度再交给全站派生，
-    // 换任意种子色 / 切明暗都自动跟随，业务层一个字不用改。
-    final cs = ColorMath.soften(ColorMath.boostContrast(base, contrast));
+    // 色板生成收成 [schemeFor] 一个真源：主题预览 swatch 也调它，
+    // 保证「设置里看到的色块」与「界面实际生效的 cs.primary」严格一致。
+    final cs = schemeFor(seed, brightness, contrast);
     final tokens = AppThemeTokens.fromScheme(cs, seed);
     // 组件库的 AppTokens 与项目定制的 AppThemeTokens 并存于同一个
     // extensions 列表（不同类型，互不覆盖）。注册后 AppTokens.of(context)
@@ -69,8 +111,8 @@ class AppTheme {
       ),
 
       appBarTheme: ThemeSetting.appBarTheme(cs),
-      navigationBarTheme: ThemeSetting.navigationBarTheme(cs, tokens),
-      navigationRailTheme: ThemeSetting.navigationRailTheme(cs, tokens),
+      navigationBarTheme: ThemeSetting.navigationBarTheme(cs),
+      navigationRailTheme: ThemeSetting.navigationRailTheme(cs),
       elevatedButtonTheme: ThemeSetting.elevatedButtonTheme(cs, tokens),
       textButtonTheme: ThemeSetting.textButtonTheme(cs),
       outlinedButtonTheme: ThemeSetting.outlinedButtonTheme(cs, tokens),
@@ -106,7 +148,10 @@ class AppTheme {
     );
   }
 
-  static void clearCache() => _cache.clear();
+  static void clearCache() {
+    _cache.clear();
+    _primaryCache.clear();
+  }
 }
 
 class ThemeController extends ChangeNotifier {

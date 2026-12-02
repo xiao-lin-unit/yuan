@@ -96,8 +96,8 @@ class ThemeSetting {
     iconTheme: IconThemeData(color: cs.onSurfaceVariant, size: AppIconSize.large),
   );
 
-  static NavigationBarThemeData navigationBarTheme(
-          ColorScheme cs, AppThemeTokens t) =>
+  /// 底导主题。选中色本轮起跟随 `cs.primary`，不再需要 `AppThemeTokens`。
+  static NavigationBarThemeData navigationBarTheme(ColorScheme cs) =>
       NavigationBarThemeData(
         // 底导与内容同底，只靠 indicator 提示选中，去掉「工具栏分界」。
         backgroundColor: cs.surface,
@@ -106,11 +106,12 @@ class ThemeSetting {
         elevation: 0,
         height: AppLayout.navigationBarHeight,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-        // 选中标记走**与主题解耦的固定蓝**：主题换成粉/绿时，导航仍是可
-        // 识别的同一套功能色，不会整屏跟着偏。
+        // 选中标记跟随**当前主题色**：由 cs.primary 与 surface 插值出明确
+        // 可辨的 tonal 底，换主题时导航与整屏品牌色保持一致。
+        // （口径变更：旧版用解耦固定蓝语义色，用户要求「主题色要明显」。）
         indicatorColor: Color.lerp(
               cs.surface,
-              t.info,
+              cs.primary,
               AppColorEmphasis.accentTint,
             ) ??
             cs.surfaceContainerHigh,
@@ -122,7 +123,7 @@ class ThemeSetting {
           final selected = states.contains(WidgetState.selected);
           return IconThemeData(
             size: AppIconSize.large,
-            color: selected ? t.info : cs.onSurfaceVariant,
+            color: selected ? cs.primary : cs.onSurfaceVariant,
           );
         }),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
@@ -137,22 +138,21 @@ class ThemeSetting {
         }),
       );
 
-  /// 侧边导航（宽屏断点新增控件）。
-  static NavigationRailThemeData navigationRailTheme(
-          ColorScheme cs, AppThemeTokens t) =>
+  /// 侧边导航（宽屏断点新增控件）。选中色跟随 `cs.primary`。
+  static NavigationRailThemeData navigationRailTheme(ColorScheme cs) =>
       NavigationRailThemeData(
         backgroundColor: cs.surfaceContainer,
         elevation: 0,
         indicatorColor: Color.lerp(
               cs.surface,
-              t.info,
+              cs.primary,
               AppColorEmphasis.accentTint,
             ) ??
             cs.surfaceContainerHigh,
         indicatorShape: const StadiumBorder(),
         selectedIconTheme: IconThemeData(
           size: AppIconSize.large,
-          color: t.info,
+          color: cs.primary,
         ),
         unselectedIconTheme: IconThemeData(
           size: AppIconSize.large,
@@ -354,9 +354,10 @@ class ThemeSetting {
   // 三条统一规则（与全局设计系统对齐）：
   //  1. 圆角只取 AppRadius（small / item / card / sheet / dialog），不写魔法数；
   //  2. 间距只取 AppSpacing（8pt 网格）与 kMinTapTarget（48dp 热区）；
-  //  3. 导航 / 快筛 / 分类这类**状态标记**统一走解耦的 tokens.info
-  //     （固定蓝淡底），品牌与操作位才用 cs.primary；状态层透明度取
-  //     AppOpacity。信息容器一律中性，不给主题色。
+  //  3. 导航 / 快筛 / 分类这类**状态标记**与品牌、操作位统一走
+  //     cs.primary（淡底 = lerp(surface, primary, accentTint)）；状态层
+  //     透明度取 AppOpacity。信息容器一律中性，不给主题色；只有记账
+  //     语义色仍用解耦的 tokens.info 一组。
   //
   // 这些控件此前走 Flutter M3 默认值，虽然跟随 colorScheme，但圆角档位、
   // 内边距、选中态容器色与项目里其它组件（卡片 / 列表 / 按钮）并不一致。
@@ -399,13 +400,16 @@ class ThemeSetting {
         return null;
       });
 
-  /// Chip：选中态 = 固定蓝淡底（与主题解耦），圆角 = small。
-  /// 快筛是「状态标记」不是品牌位，不该跟着主题色偏。
+  /// Chip：选中态 = 当前主题色淡底，圆角 = small。
+  /// 口径变更：旧版用解耦固定蓝，现在选中标记跟随 cs.primary（与底导、
+  /// TabBar、快筛 `AppFilterChip` 的实心 primary 口径一致）。
+  /// 业务快筛已统一到自绘 `AppFilterChip`，本主题主要覆盖预览页里的
+  /// 原生 Chip 与少数遗留调用点。
   static ChipThemeData chipTheme(ColorScheme cs, AppThemeTokens t) {
     final base = t.card;
     final selected = Color.lerp(
           cs.surface,
-          t.info,
+          cs.primary,
           AppColorEmphasis.accentTint,
         ) ??
         cs.surfaceContainerHigh;
@@ -420,7 +424,7 @@ class ThemeSetting {
         disabled: disabled,
       ),
       deleteIconColor: cs.onSurfaceVariant,
-      checkmarkColor: t.info,
+      checkmarkColor: cs.primary,
       showCheckmark: true,
       // 快筛 chip 靠底色区分即可，再画一圈框会和列表卡片叠成网格感。
       side: BorderSide.none,
@@ -464,23 +468,24 @@ class ThemeSetting {
     );
   }
 
-  /// TabBar：3dp **固定蓝**下划线（带圆角）、分隔线 1dp。
-  /// 当前所在页是导航信息，用与主题解耦的对比色，换主题也不偏色。
+  /// TabBar：3dp **当前主题色**下划线（带圆角）、分隔线 1dp。
+  /// 口径变更：旧版下划线 / 选中文字用解耦固定蓝，现在跟随 cs.primary；
+  /// `dividerColor` 仍走中性 t.divider（分隔线不该带主题色）。
   static TabBarThemeData tabBarTheme(ColorScheme cs, AppThemeTokens t) =>
       TabBarThemeData(
         indicator: UnderlineTabIndicator(
           borderSide: BorderSide(
-            color: t.info,
+            color: cs.primary,
             width: AppComponentSize.tabIndicatorHeight,
           ),
           borderRadius:
               BorderRadius.circular(AppComponentSize.tabIndicatorHeight),
         ),
-        indicatorColor: t.info,
+        indicatorColor: cs.primary,
         indicatorSize: TabBarIndicatorSize.label,
         dividerColor: t.divider,
         dividerHeight: AppBorder.thin,
-        labelColor: t.info,
+        labelColor: cs.primary,
         unselectedLabelColor: cs.onSurfaceVariant,
         labelStyle: textTheme.labelLarge?.copyWith(
           fontWeight: FontWeight.w600,
