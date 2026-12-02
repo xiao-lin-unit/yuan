@@ -336,7 +336,10 @@ class SheetTextAction extends StatelessWidget {
       child: Text(
         label,
         style: emphasized
-            ? SheetText.of(context).chipLabelSelected
+            ? SheetText.of(context).chipLabelSelected.copyWith(
+                  color: cs.primary,
+                  fontWeight: FontWeight.w600,
+                )
             : SheetText.of(context).optionLabel.copyWith(
                   color: cs.onSurfaceVariant,
                   fontWeight: FontWeight.w500,

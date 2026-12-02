@@ -16,7 +16,7 @@ const double _kOptionHPadding = AppSpacing.md;
 const double _kTileGap = AppSpacing.sm;
 const double _kTileLabelGap = AppSpacing.xs;
 
-/// 胶囊标签组：选中项浅紫底 + 主色文字 + 勾，未选浅灰底。
+/// 胶囊标签组：选中项 primaryContainer 底 + onPrimaryContainer 文字 + 勾。
 /// 复用在「编辑资料」的标签行与「分类选择」的最近使用行。
 class SheetTagGroup<T> extends StatelessWidget {
   const SheetTagGroup({
@@ -107,8 +107,8 @@ class _TagPill extends StatelessWidget {
   }
 }
 
-/// 单选列表：一个圆角容器包住若干行，选中行浅紫底 + 实心对勾圆，
-/// 未选行右侧空心圈，行间细分隔线。
+/// 单选列表：一个圆角容器包住若干行，选中行 primaryContainer 底 +
+/// 实心对勾圆，未选行右侧空心圈，行间 1dp 发丝线。
 class SheetOptionList<T> extends StatelessWidget {
   const SheetOptionList({
     super.key,
@@ -207,8 +207,9 @@ class _OptionRow<T> extends StatelessWidget {
                       ? AppIcons.radioChecked
                       : AppIcons.radioUnchecked,
                   size: AppSheetSize.optionRadioSize,
-                  // 选中是状态标记，走解耦的固定蓝而非主题主色。
-                  color: selected ? p.tokens.info : p.mutedText,
+                  color: selected
+                      ? Theme.of(context).colorScheme.primary
+                      : p.mutedText,
                 ),
               ],
             ),
@@ -252,20 +253,22 @@ class _OptionLeading<T> extends StatelessWidget {
                 : p.dividerColor.withValues(alpha: AppOpacity.outline),
             width: selected ? AppBorder.focused : AppBorder.thin,
           ),
-          boxShadow: selected ? p.primaryGlow : null,
+          // A 标准：无光晕。
         ),
       );
     }
     return Icon(
       option.icon!,
       size: AppIconSize.medium,
-      color: selected ? p.tokens.info : p.mutedText,
+      color: selected
+          ? Theme.of(context).colorScheme.primary
+          : p.mutedText,
     );
   }
 }
 
-/// 分类网格：圆角方形浅色底 + 彩色线性图标 + 下方文字，
-/// 选中项实心主色底 + 反色图标 + 光晕，文字变主色。
+/// 分类网格：圆角方形中性底 + 单色图标 + 下方文字，
+/// 选中项 primaryContainer 底 + 反色图标，无光晕。
 class SheetCategoryGrid<T> extends StatelessWidget {
   const SheetCategoryGrid({
     super.key,
@@ -332,7 +335,7 @@ class _CategoryTile<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color tone = p.categoryTone(index);
+    final ColorScheme cs = Theme.of(context).colorScheme;
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
@@ -343,17 +346,18 @@ class _CategoryTile<T> extends StatelessWidget {
             width: AppSheetSize.categoryTileSize,
             height: AppSheetSize.categoryTileSize,
             decoration: BoxDecoration(
-              // 选中态也走解耦的固定蓝，不再用主色实底。
-              color: selected ? p.tokens.info : p.categoryTileTone(index),
+              color: selected ? cs.primaryContainer : cs.surfaceContainerHighest,
               borderRadius: BorderRadius.circular(AppSheetRadius.tile),
-              // 每个格子再画一圈框会把弹层叠成网格感，去掉；主色光晕也
-              // 一并去掉，选中靠实底蓝就够了。
+              border: Border.all(
+                color: selected ? cs.primary : cs.outlineVariant,
+                width: AppBorder.thin,
+              ),
             ),
             alignment: Alignment.center,
             child: Icon(
               category.icon,
               size: AppSheetSize.categoryIconSize,
-              color: selected ? p.tokens.onInfo : tone,
+              color: selected ? cs.onPrimaryContainer : cs.onSurfaceVariant,
             ),
           ),
           const SizedBox(height: _kTileLabelGap),

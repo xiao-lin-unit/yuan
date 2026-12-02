@@ -6,11 +6,12 @@ import 'package:yuan/styles/theme_tokens.dart';
 const double _kLoadingSize = 20;
 const double _kLoadingStroke = 2;
 
-/// 原型里那种「蓝紫渐变 + 全圆角 + 同色柔和外发光」的主操作按钮。
+/// A 标准主操作按钮：**实心 role 色 + 10px 圆角 + 无渐变 + 无光晕**。
 ///
-/// 渐变与光晕全部来自 [SheetPalette]，不写死蓝色：
-/// [danger] = true 时自动切成语义「支出」红渐变（删除确认）。
+/// [danger] = true 时切成语义「支出」红实底（删除确认）。
 /// [loading] = true 时显示进度圈并禁用点击，配合 `await` 保存链路。
+/// 类名与构造参数一个未改，调用方零改动；渐变 getter 仍留在
+/// [SheetPalette] 里，想回退旧观感只需把本文件改回去。
 class SheetGradientButton extends StatelessWidget {
   const SheetGradientButton({
     super.key,
@@ -33,14 +34,15 @@ class SheetGradientButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = SheetPalette.of(context);
     final text = SheetText.of(context);
+    final cs = Theme.of(context).colorScheme;
     final enabled = onPressed != null && !loading;
     final activeVisual = onPressed != null;
 
-    final Gradient gradient = danger ? p.dangerGradient : p.primaryGradient;
+    // A 标准：实心色，不再消费 SheetPalette 的渐变 / 光晕。
+    final Color background =
+        danger ? p.tokens.expense : cs.primary;
     final Color foreground =
         danger ? p.onDangerGradient : p.onPrimaryGradient;
-    final List<BoxShadow> glow =
-        danger ? p.dangerGlow : p.primaryGlow;
 
     final Widget content = loading
         ? SizedBox(
@@ -70,16 +72,14 @@ class SheetGradientButton extends StatelessWidget {
       height: height,
       width: double.infinity,
       decoration: BoxDecoration(
-        gradient: activeVisual ? gradient : null,
-        color: activeVisual ? null : p.unselectedTint,
-        borderRadius: BorderRadius.circular(AppSheetRadius.pill),
-        boxShadow: activeVisual ? glow : null,
+        color: activeVisual ? background : p.unselectedTint,
+        borderRadius: BorderRadius.circular(AppRadius.small),
       ),
       child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(AppSheetRadius.pill),
+        type: MaterialType.transparency,
+        borderRadius: BorderRadius.circular(AppRadius.small),
         child: InkWell(
-          borderRadius: BorderRadius.circular(AppSheetRadius.pill),
+          borderRadius: BorderRadius.circular(AppRadius.small),
           onTap: enabled ? onPressed : null,
           child: Center(
             child: (loading || enabled)
@@ -97,7 +97,7 @@ class SheetGradientButton extends StatelessWidget {
   }
 }
 
-/// 次要按钮：浅灰胶囊、深色文字、无光晕（「再想想」）。
+/// 次要按钮：中性底 + 1dp 发丝线 + 10px 圆角（「再想想」）。
 class SheetPlainButton extends StatelessWidget {
   const SheetPlainButton({
     super.key,
@@ -118,17 +118,17 @@ class SheetPlainButton extends StatelessWidget {
       width: double.infinity,
       decoration: BoxDecoration(
         color: p.unselectedTint,
-        borderRadius: BorderRadius.circular(AppSheetRadius.pill),
+        borderRadius: BorderRadius.circular(AppRadius.small),
         border: Border.all(
-          color: p.dividerColor.withValues(alpha: AppOpacity.outline),
+          color: Theme.of(context).colorScheme.outlineVariant,
           width: AppBorder.thin,
         ),
       ),
       child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(AppSheetRadius.pill),
+        type: MaterialType.transparency,
+        borderRadius: BorderRadius.circular(AppRadius.small),
         child: InkWell(
-          borderRadius: BorderRadius.circular(AppSheetRadius.pill),
+          borderRadius: BorderRadius.circular(AppRadius.small),
           onTap: onPressed,
           child: Center(
             child: Text(

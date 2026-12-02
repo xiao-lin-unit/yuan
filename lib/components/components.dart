@@ -1,7 +1,7 @@
 /// 【所属模块】components · 桶导出（对外唯一 import 入口）
 /// 【实现功能】业务页面只写 `import 'package:yuan/components/components.dart';`，禁止深路径引用内部文件。
 /// 【使用限制】新增组件必须在对应的族目录下加文件并在此增加一行 export；本文件不放任何实现代码。
-/// 【入参与结果】无入参；导出 tokens / contracts / state / feedback / crosscutting / atoms / layout / form / fields / scaffold / overlay 全部公开符号。
+/// 【入参与结果】无入参；导出 tokens / contracts / state / feedback / crosscutting / atoms / layout / form / fields / scaffold / overlay / data 全部公开符号。
 /// 【异常与调用方处理】不抛异常；若页面同时 import 了 `package:yuan/styles/theme_tokens.dart` 与本桶导出，AppSpacing / AppRadius / AppMotion / AppLayout / AppTypography 等同名类会产生歧义，调用方需自行只选其一（见《组件库落地说明.md》）。
 ///
 /// 注意：项目原有的 `lib/components.dart` 是 Services 装配点，与本目录无关。
@@ -74,6 +74,20 @@ export 'fields/configs.dart';
 export 'scaffold/app_page_state.dart';
 export 'scaffold/app_refresh_list.dart';
 export 'scaffold/app_scaffold.dart';
+
+// data/ —— 业务展示族（P0 补齐）
+export 'data/app_surface.dart';
+export 'data/app_section_title.dart';
+export 'data/app_page_header.dart';
+export 'data/app_metric_card.dart';
+export 'data/app_row_tile.dart';
+export 'data/app_menu_group.dart';
+export 'data/app_choice_tabs.dart';
+export 'data/app_search_input.dart';
+export 'data/app_filter_chip.dart';
+export 'data/app_group_header.dart';
+export 'data/app_note_card.dart';
+export 'data/app_identity_card.dart';
 
 // overlay/
 export 'overlay/app_dialog.dart';

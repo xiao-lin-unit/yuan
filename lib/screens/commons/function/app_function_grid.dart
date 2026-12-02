@@ -40,7 +40,6 @@ class AppFunctionGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     if (actions.isEmpty) return const SizedBox.shrink();
     final cs = Theme.of(context).colorScheme;
-    final t = context.tokens;
     final int perRow = columns < 1 ? 1 : columns;
 
     final List<List<AppFloatingAction>> rows = <List<AppFloatingAction>>[];
@@ -67,13 +66,13 @@ class AppFunctionGrid extends StatelessWidget {
                 AppDivider(
                   height: 1,
                   thickness: AppBorder.thin,
-                  color: t.divider,
+                  color: cs.outlineVariant,
                 ),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   for (final AppFloatingAction action in rows[r])
-                    _cell(action, cs.primary, cs.onSurfaceVariant),
+                    _cell(action, cs.onSurfaceVariant, cs.onSurface),
                   // 多行时给末行补空位，保持每格宽度与满行一致、左对齐
                   // 不拉伸；只有一行（如资产页 2 项）则按实际数量均分，
                   // 不让两个格子只占左侧、右边空一大片。

@@ -1,12 +1,16 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:yuan/components/components.dart' show AppDivider;
+import 'package:yuan/components/components.dart'
+    show
+        AppChoiceOption,
+        AppChoiceTabs,
+        AppDivider,
+        AppSectionTitle;
 
 import '../../../styles/app_decorations.dart';
 import '../../../styles/app_typography.dart';
 import '../../../styles/theme_tokens.dart';
-import '../header/section_header.dart';
 import '../icons/app_icons.dart';
 import 'app_info_tip.dart';
 
@@ -51,7 +55,6 @@ const double _kInfoValueMinHeight = 45;
 // 下面几处 label 行统一用 `Flexible` 包 Text：Row 先把固定宽度分给
 // ⓘ，再把剩余宽度的**有界**约束交给 Text，省略号才真正起作用。
 // 这比缩小 ⓘ 热区更对——28dp 是最小可点目标，不该为排版让路。
-const double _kSegmentMinHeight = AppComponentSize.segmentedButtonHeight;
 const double _kStatIndicatorHeight = 2;
 
 /// 功能页的**结构层**（不是样式层，不是状态层）。
@@ -76,6 +79,11 @@ const double _kStatIndicatorHeight = 2;
 /// ```
 /// 样式一律走 lib/styles/ 与 AppDecorations；本文件不定义任何颜色、
 /// 字号、圆角数值，只把全局令牌拼成结构。
+///
+/// 【本轮 A 标准】分区标题与分段切换已委托给组件库新件
+/// `AppSectionTitle` / `AppChoiceTabs`；统计条选中态、
+/// Hero 卡表面统一到 `primaryContainer` + 中性 `AppDecorations.card`。
+/// 所有类名与构造参数不变，业务页面零改动。
 
 /// 分区：标题行 + 内容。标题行复用 [SectionHeader] 的上下留白与字号，
 /// 右侧动作可以是文字链接（「显示已隐藏」）或图标。
@@ -100,8 +108,8 @@ class AppFunctionSection extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          SectionHeader(
-            title: title,
+          AppSectionTitle(
+            title,
             actionLabel: actionLabel,
             onAction: onAction,
             trailing: trailing,
@@ -211,16 +219,10 @@ class _StatCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final t = context.tokens;
-    // InkWell 的水波纹画在最近的一层 Material 上；若直接用带不透明底色的
-    // Container，splash 会被那层颜色盖住。所以这里显式给每格铺一层 Material，
-    // 未选中格透明，露出整条卡片的底色。
-    // 选中是导航状态，走解耦的固定蓝淡底，不跟主题色偏。
+    // A 标准：选中态走 primaryContainer，换主题自动跟随。
+    // InkWell 水波纹需要一层 Material 宿主，未选中格透明露出卡片底色。
     return Material(
-      color: selected
-          ? (Color.lerp(cs.surface, t.info, AppColorEmphasis.accentTint) ??
-              cs.surfaceContainerHigh)
-          : Colors.transparent,
+      color: selected ? cs.primaryContainer : Colors.transparent,
       child: InkWell(
         onTap: onTap,
         // 不给 tight 高度：label 旁挂小 ⓘ 后这一列的内容自然高会超过 60，
@@ -244,7 +246,7 @@ class _StatCell extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: context.appText.caption.copyWith(
-                            color: selected ? t.info : null,
+                            color: selected ? cs.onPrimaryContainer : null,
                           ),
                         ),
                       ),
@@ -260,7 +262,7 @@ class _StatCell extends StatelessWidget {
                   Text(
                     item.value,
                     style: context.appText.menuTitle.copyWith(
-                      color: selected ? t.info : null,
+                      color: selected ? cs.onPrimaryContainer : null,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -273,7 +275,7 @@ class _StatCell extends StatelessWidget {
                   bottom: 0,
                   child: Container(
                     height: _kStatIndicatorHeight,
-                    color: t.info,
+                    color: cs.primary,
                   ),
                 ),
             ],
@@ -386,42 +388,13 @@ class AppSegmentTabs<T> extends StatelessWidget {
   final ValueChanged<T> onChanged;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.md,
-          AppSpacing.xxs,
-          AppSpacing.md,
-          AppSpacing.sm,
-        ),
-        child: SizedBox(
-          width: double.infinity,
-          child: SegmentedButton<T>(
-            segments: <ButtonSegment<T>>[
-              for (final AppSegmentOption<T> o in options)
-                ButtonSegment<T>(
-                  value: o.value,
-                  label: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: AppSpacing.xxs,
-                    ),
-                    child: Text(o.label),
-                  ),
-                ),
-            ],
-            selected: <T>{selected},
-            onSelectionChanged: (Set<T> next) {
-              if (next.isNotEmpty) onChanged(next.first);
-            },
-            showSelectedIcon: false,
-            // 让两段平分整行，和原型 .cm-tab 一致；不写死宽度。
-            emptySelectionAllowed: false,
-            style: Theme.of(context).segmentedButtonTheme.style?.copyWith(
-                  minimumSize: WidgetStateProperty.all<Size?>(
-                    const Size.fromHeight(_kSegmentMinHeight),
-                  ),
-                ),
-          ),
-        ),
+  Widget build(BuildContext context) => AppChoiceTabs<T>(
+        options: <AppChoiceOption<T>>[
+          for (final AppSegmentOption<T> o in options)
+            AppChoiceOption<T>(o.value, o.label),
+        ],
+        selected: selected,
+        onChanged: onChanged,
       );
 }
 
@@ -529,13 +502,9 @@ class AppSummaryHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final t = context.tokens;
-    final bool strong = emphasized;
-
-    // ★ 配色分工：信息层全中性。容器是高一档 neutral surface，口径 /
-    // 说明 / 次要指标都是 onSurface 系；只有调用方显式传语义 accent
-    // （信用卡额度条 warning）时才带色。主色退到 header / 悬浮操作。
-    final Color background = strong ? t.surfaceEmphasis : t.card;
+    // A 标准：emphasized 不再产生第二套表面。两个分支统一走
+    // AppDecorations.card（中性 surfaceContainerLow + 发丝线），
+    // 去掉极淡中性渐变、阴影与「高一档明度」的视觉噪声。
     final Color tone = accent ?? cs.onSurface;
 
     // ★ 三种「文字职能」分别取不同权重，而不是一路 caption：
@@ -551,28 +520,7 @@ class AppSummaryHero extends StatelessWidget {
       fontWeight: FontWeight.w700,
     );
 
-    // 强调分支只保留一层极淡的**中性**渐变（background 已不带主色），
-    // 给大卡一点体积；圆角 / 阴影仍全部来自 styles 层。
-    final BoxDecoration decoration = strong
-        ? BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: <Color>[
-                background,
-                Color.lerp(background, cs.surface, 0.34) ?? background,
-              ],
-            ),
-            borderRadius: BorderRadius.circular(AppRadius.card),
-            boxShadow: <BoxShadow>[
-              BoxShadow(
-                color: cs.shadow.withValues(alpha: AppElevation.cardAlpha),
-                offset: AppElevation.cardOffset,
-                blurRadius: AppElevation.cardBlur,
-              ),
-            ],
-          )
-        : AppDecorations.card(context);
+    final BoxDecoration decoration = AppDecorations.card(context);
 
     return Container(
       decoration: decoration,
@@ -667,7 +615,11 @@ class AppSummaryHero extends StatelessWidget {
             // 分组：一条细线把「主角区」与「次要指标组」隔开，
             // 组间 lg、组内 md，形成疏—密的层级节奏。
             const SizedBox(height: AppSpacing.lg),
-            AppDivider(height: 1, thickness: AppBorder.thin, color: t.divider),
+            AppDivider(
+              height: 1,
+              thickness: AppBorder.thin,
+              color: cs.outlineVariant,
+            ),
             const SizedBox(height: AppSpacing.md),
             Row(
               children: <Widget>[

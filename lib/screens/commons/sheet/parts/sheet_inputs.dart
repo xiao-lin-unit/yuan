@@ -11,10 +11,6 @@ const double _kSingleLineFieldHeight = AppSheetSize.formRowHeight;
 const double _kMultiLineFieldMinHeight = AppLayout.fieldMinHeight;
 const double _kMultiLineFieldPaddingV = AppSpacing.xs;
 const double _kFieldPaddingH = AppSpacing.sm;
-const double _kLabelGap = AppSpacing.sm;
-/// 多行 label 的顶部偏移 = 右侧框垂直内距(8) + 输入文字首行 leading(≈2)，
-/// 保证 label 与输入框首行文字齐平，而不是齐框顶。
-const double _kLabelTopInset = _kMultiLineFieldPaddingV + 2;
 const double _kSwitchRowMinHeight = AppSheetSize.formRowHeight;
 const double _kClearIconSize = AppIconSize.small;
 const double _kCounterGap = AppSpacing.xxs;
@@ -34,24 +30,19 @@ double _keyboardScrollPadding(BuildContext context) {
       : AppSheetSize.keyboardScrollPadding;
 }
 
-/// 两种文本行共用的**行骨架**（不画背景）。
+/// 两种文本行共用的**字段骨架**（不画背景）。
 ///
-/// ★ 本轮的关键统一：label **一律站在输入框外面**。
-/// 旧版把「整行灰底」画在这个外壳的 Container 上，于是单行 / 多行文本的
-/// label 落在灰底里；而标签组、下拉、开关走 [SheetFormLabeledRow] /
-/// [SheetSwitchRow]，label 在灰底外。同一张表单里两种 label 位置混着，
-/// 就是「有的 label 在灰色背景内、有的在外面」的根因。
+/// 【本轮 A 标准】label 从「左侧固定 68dp 列」移到**输入框上方**：
+/// 单行 / 多行 / 标签组 / 自定义项全部同一个节奏，窄屏下右侧输入框
+/// 拿到完整宽度，不再被左列吃掉 68dp。标签与框之间固定 8dp 呼吸。
 ///
-/// 现在外壳只负责「左 label 列 + 右内容区」的对齐，背景装饰下沉到
-/// [_FieldBox] 且**只包右侧控件**；所有表单项的 label 就都站在框外，
-/// 与下拉 / 标签组 / 开关完全一致。
+/// [singleLine] 现在只传给 [_FieldBox] 决定最小高度与内边距；
+/// label 的排版两种控件完全一致，不再有「单行居中 / 多行顶部」两套。
 ///
-/// 统一了「原来 label 没固定宽、标签组却有独立列宽」的错位：
-/// 单行 / 多行 / 标签组 / 自定义项全部用 `AppSheetSize.formLabelWidth`。
-///
-/// [singleLine] 只决定对齐方式：
-/// - 单行：label 与右侧框各占一行高，文字各自居中；
-/// - 多行：顶部对齐，右侧框按内容自然增高，label 顶部微调对齐首行文字。
+/// ★ 键盘贴顶修复原样保留在 TextFormField 的 decoration 里：
+///   `isCollapsed: true` + `constraints: const BoxConstraints()` 显式覆盖
+///   全局 InputDecorationTheme 的 minHeight；`scrollPadding` 取
+///   `max(viewInsets, 兜底值)`。这两处一行未改。
 class _FormFieldShell extends StatelessWidget {
   const _FormFieldShell({
     required this.label,
@@ -66,32 +57,15 @@ class _FormFieldShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sheetText = SheetText.of(context);
-    return Row(
-      crossAxisAlignment: singleLine
-          ? CrossAxisAlignment.center
-          : CrossAxisAlignment.start,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        SizedBox(
-          width: AppSheetSize.formLabelWidth,
-          height: singleLine ? _kSingleLineFieldHeight : null,
-          child: singleLine
-              // Align 给 child loose 约束 → Text 保持一行高，被精确居中。
-              ? Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    label,
-                    style: sheetText.fieldLabelSingleLine,
-                  ),
-                )
-              : Padding(
-                  padding: const EdgeInsets.only(top: _kLabelTopInset),
-                  child: Text(label, style: sheetText.fieldLabel),
-                ),
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+          child: Text(label, style: sheetText.fieldLabel),
         ),
-        const SizedBox(width: _kLabelGap),
-        Expanded(
-          child: _FieldBox(singleLine: singleLine, child: child),
-        ),
+        _FieldBox(singleLine: singleLine, child: child),
       ],
     );
   }
@@ -432,11 +406,12 @@ class SheetFormAvatarPlaceholder extends StatelessWidget {
   }
 }
 
-/// 「左标签 + 右内容」的通用行，供标签组 / 自定义项复用。
+/// 「标签在上 + 内容在下」的通用行，供标签组 / 自定义项复用。
 ///
-/// 与 [_FormFieldShell] 共用同一条约定：**label 永远在框外**，右侧控件
-/// 自己带 `AppDecorations.field` 或 chip 底色。标签列宽来自全局令牌
-/// `AppSheetSize.formLabelWidth`，全软件表单对齐一致。
+/// 【本轮 A 标准】与 [_FormFieldShell] 完全同一条节奏：label 在框外、
+/// 占满整行宽度，右侧内容不再被固定 label 列挤压。
+/// [alignTop] 保留在签名里（调用方零改动），新布局下两列已统一，
+/// 该参数不再产生差异。
 class SheetFormLabeledRow extends StatelessWidget {
   const SheetFormLabeledRow({
     super.key,
@@ -451,21 +426,16 @@ class SheetFormLabeledRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final content = Expanded(child: child);
-    if (label == null) return Row(children: <Widget>[content]);
-
-    return Row(
-      crossAxisAlignment:
-          alignTop ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+    if (label == null) return child;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        SizedBox(
-          width: AppSheetSize.formLabelWidth,
-          child: Padding(
-            padding: EdgeInsets.only(top: alignTop ? AppSpacing.xs : 0),
-            child: Text(label!, style: SheetText.of(context).formLabel),
-          ),
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+          child: Text(label!, style: SheetText.of(context).formLabel),
         ),
-        content,
+        child,
       ],
     );
   }

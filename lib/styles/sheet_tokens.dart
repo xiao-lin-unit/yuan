@@ -2,7 +2,6 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:material_ui/material_ui.dart';
 
-import 'app_stroke.dart';
 import 'app_typography.dart';
 import 'color_math.dart';
 import 'theme_tokens.dart';
@@ -122,12 +121,14 @@ abstract final class AppSheetOpacity {
   static const double homeIndicator = 0.35;
 }
 
-/// Sheet 渐变与玻璃调色板：原型里所有「蓝紫渐变 / 光晕 / 浅紫底」的**唯一**来源。
+/// Sheet 调色板：形态参数的**唯一**来源。
 ///
-/// 关键取舍：渐变不是写死 `Color(0xFF3B5BFF) → Color(0xFF7B5CFF)`，
-/// 而是从当前 `ColorScheme.primary` 用 HSL 派生第二色。
-/// 于是在「主题」里循环 8 个预设、或切到暗色时，6 张 Sheet 里的
-/// 主按钮、高亮柱、选中分类格会一起跟着变，不需要回头改任何组件。
+/// 【本轮 A 标准】表面全部换成不透明 `ColorScheme` 角色色：
+///   · 壳底 = surface，描边 = outlineVariant 1dp 发丝线，玻璃模糊关掉；
+///   · 选中态 = primaryContainer / onPrimaryContainer，不再用固定 info 蓝；
+///   · 分类格 = surfaceContainerHighest 中性底，选中才上 primaryContainer；
+///   · 光晕一律返回空列表，渐变 getter 保留原实现**仅供回退**（按钮已不消费）。
+/// 换 8 套主题 / 切明暗自动重算，组件内零硬编码色。
 class SheetPalette {
   SheetPalette._(this.cs, this.tokens);
 
@@ -187,47 +188,18 @@ class SheetPalette {
   Color get onPrimaryGradient => ColorMath.onColorFor(cs.primary);
   Color get onDangerGradient => ColorMath.onColorFor(tokens.expense);
 
-  List<BoxShadow> get primaryGlow => <BoxShadow>[
-        BoxShadow(
-          color: cs.primary.withValues(
-            alpha: isDark ? AppSheetOpacity.glowDark : AppSheetOpacity.glowLight,
-          ),
-          blurRadius: 24,
-          offset: const Offset(0, 8),
-        ),
-      ];
+  /// A 标准：无外发光。保留 getter 名，让旧组件零改动即可去掉光晕。
+  List<BoxShadow> get primaryGlow => const <BoxShadow>[];
+  List<BoxShadow> get dangerGlow => const <BoxShadow>[];
 
-  List<BoxShadow> get dangerGlow => <BoxShadow>[
-        BoxShadow(
-          color: tokens.expense.withValues(
-            alpha: isDark
-                ? AppSheetOpacity.glowDangerDark
-                : AppSheetOpacity.glowDangerLight,
-          ),
-          blurRadius: 24,
-          offset: const Offset(0, 8),
-        ),
-      ];
+  /// A 标准：不透明中性底，不再半透磨砂。
+  Color get glassColor => cs.surface;
 
-  /// 磨砂玻璃本体：亮色近白半透，暗色深灰半透，都带一圈极细高光描边。
-  Color get glassColor => tokens.sheet.withValues(
-        alpha: isDark
-            ? AppSheetOpacity.glassDark
-            : AppSheetOpacity.glassLight,
-      );
+  /// 1dp 发丝线，取 ColorScheme 角色色。
+  Color get glassBorder => cs.outlineVariant;
 
-  Color get glassBorder => AppStroke.colorFor(cs).withValues(
-        alpha: AppSheetOpacity.glassOutline,
-      );
-
-  /// 选中行 / 选中 chip 的淡蓝底：surface 与**固定 info 蓝**之间插值。
-  /// 不再是随主题变的「浅紫底」——选中是状态标记，不是品牌配色。
-  Color get selectedTint => Color.lerp(
-            cs.surface,
-            tokens.info,
-            AppSheetOpacity.selectedRowTint,
-          ) ??
-      cs.surfaceContainerHigh;
+  /// A 标准：选中态统一走 primaryContainer，换主题自动跟随。
+  Color get selectedTint => cs.primaryContainer;
 
   Color get unselectedTint => cs.surfaceContainerHighest;
   Color get inactiveBar =>
@@ -238,31 +210,17 @@ class SheetPalette {
       cs.onSurface.withValues(alpha: AppSheetOpacity.homeIndicator);
   Color get scrimColor =>
       cs.scrim.withValues(alpha: AppSheetOpacity.scrim);
-  Color get dividerColor => tokens.divider;
+  Color get dividerColor => cs.outlineVariant;
   Color get mutedText => cs.onSurfaceVariant;
   Color get bodyText => cs.onSurface;
 
-  /// 分类网格的语义色：**以固定 info 蓝为基准的小幅邻近色**。
-  /// 旧版从 cs.primary 等距旋转 34°、饱和度 0.62，粉色主题下会炸成
-  /// 蓝/靛/紫/粉一屏彩虹，且随主题整体平移。现在色源解耦、色相步长
-  /// 收到 10°、饱和度 0.32，四个格子是蓝→青的近邻，只做轻微区分。
-  Color categoryTone(int index) {
-    final h = HSLColor.fromColor(tokens.info);
-    return h
-        .withHue((h.hue + index * 10.0) % 360)
-        .withSaturation(0.32)
-        .withLightness(isDark ? 0.66 : 0.44)
-        .toColor();
-  }
+  /// A 标准：图标格不再按序号铺彩虹色相，统一中性前景。
+  Color categoryTone(int index) => cs.onSurfaceVariant;
 
-  Color categoryTileTone(int index) => categoryTone(index)
-      .withValues(alpha: AppSheetOpacity.categoryTint);
+  Color categoryTileTone(int index) => cs.surfaceContainerHighest;
 
-  /// 玻璃模糊滤镜（供 BackdropFilter 复用，避免各组件各建一个对象）。
-  ImageFilter get glassFilter => ImageFilter.blur(
-        sigmaX: AppSheetSize.glassBlurSigma,
-        sigmaY: AppSheetSize.glassBlurSigma,
-      );
+  /// 壳已去掉 BackdropFilter；保留 getter 供回退，返回零模糊。
+  ImageFilter get glassFilter => ImageFilter.blur(sigmaX: 0, sigmaY: 0);
 }
 
 /// 排版便捷入口：Sheet 组件统一用 `SheetText.of(context)`，
@@ -304,7 +262,7 @@ class SheetText {
       AppTypography.optionLabel.copyWith(color: cs.onSurface);
   TextStyle get optionLabelSelected =>
       AppTypography.optionLabel.copyWith(
-        color: tokens.info,
+        color: cs.onPrimaryContainer,
         fontWeight: FontWeight.w600,
       );
   TextStyle get confirmTitle =>
@@ -319,13 +277,13 @@ class SheetText {
       AppTypography.categoryLabel.copyWith(color: cs.onSurface);
   TextStyle get categoryLabelSelected =>
       AppTypography.categoryLabel.copyWith(
-        color: tokens.info,
+        color: cs.onPrimaryContainer,
         fontWeight: FontWeight.w600,
       );
   TextStyle get chipLabel =>
       AppTypography.chipLabel.copyWith(color: cs.onSurface);
   TextStyle get chipLabelSelected =>
-      AppTypography.chipLabel.copyWith(color: tokens.info);
+      AppTypography.chipLabel.copyWith(color: cs.onPrimaryContainer);
   TextStyle get trendLabel =>
       AppTypography.trendLabel.copyWith(color: cs.onSurfaceVariant);
   /// 表单左标签：独立紧凑字阶，不再借用 16px 的 [optionLabel]。
@@ -362,7 +320,7 @@ class SheetText {
       );
   TextStyle get optionLabelCompactSelected =>
       AppTypography.optionLabel.copyWith(
-        color: tokens.info,
+        color: cs.onPrimaryContainer,
         fontWeight: FontWeight.w600,
         height: 1.2,
       );

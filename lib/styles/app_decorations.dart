@@ -6,127 +6,83 @@ import 'theme_tokens.dart';
 /// 全软件共用的**容器装饰**工厂。
 ///
 /// 判定标准：只有被 ≥2 个不同组件使用的装饰才允许放在这里。
-/// 只属于某个组件的形状（如头像的圆形占位、图片删除角标）必须留在
-/// 该组件文件顶部的 `_k*` 私有常量区，不许上提到全局。
+/// 只属于某个组件的形状留在组件文件顶部的 `_k*` 私有常量区。
 ///
-/// 所有颜色取自 ThemeExtension 与 ColorScheme，切换主题色 / 明暗时
-/// 一处重算、全软件同步；阴影透明度、描边宽度、圆角档位也全部走令牌。
+/// 【本轮 A 标准】统一到「克制中性卡片风」：
+///   · 底色 = `surfaceContainerLow`，描边 = `outlineVariant` 极细发丝线；
+///   · 去掉渐变实色块、彩色光晕、重阴影、装饰线；
+///   · 圆角统一 10dp（AppRadius.small），8 点网格留白由调用方负责；
+///   · 颜色只从 ColorScheme 角色色取，8 套主题 × 日夜自动跟随，零脏色。
+///
+/// 这是**全软件换肤的唯一总源**：改这里，22 个业务页面 + 45 个
+/// commons 展示件 + 全部 Sheet 内容的表面一起变，业务侧一行不用动。
 abstract final class AppDecorations {
-  /// 页面级卡片：surfaceContainer 底色 + 细描边 + 轻阴影（暗色靠色差分层）
+  /// 页面级卡片：中性底 + 极细发丝线，无阴影。
   static BoxDecoration card(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final t = context.tokens;
-    final dark = cs.brightness == Brightness.dark;
     return BoxDecoration(
-      color: t.card,
-      borderRadius: BorderRadius.circular(AppRadius.card),
-      border: Border.all(
-        color: t.divider.withValues(
-          alpha: dark ? AppOpacity.outlineDark : AppOpacity.outline,
-        ),
-        width: AppBorder.thin,
-      ),
-      boxShadow: dark
-          ? null
-          : <BoxShadow>[
-              BoxShadow(
-                color: t.shadow.withValues(alpha: AppElevation.cardAlpha),
-                offset: AppElevation.cardOffset,
-                blurRadius: AppElevation.cardBlur,
-              ),
-            ],
+      color: cs.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(AppRadius.small),
+      border: Border.all(color: cs.outlineVariant, width: AppBorder.thin),
     );
   }
 
-  /// 列表项 / 分区内容：靠底色与极轻阴影分层，**不画描边**。
-  /// 一屏十几张卡若每张都带一圈框，视觉上就成了「圆角表格」；
-  /// 去掉框之后层级改由留白、字号与阴影承担，整屏立刻松下来。
+  /// 列表项 / 分区内容：与卡片同一套中性底 + 发丝线。
+  /// A 标准下层级靠留白与字阶，不靠阴影堆叠。
   static BoxDecoration item(BuildContext context) {
-    final t = context.tokens;
-    final dark = Theme.of(context).colorScheme.brightness == Brightness.dark;
+    final cs = Theme.of(context).colorScheme;
     return BoxDecoration(
-      color: t.card,
-      borderRadius: BorderRadius.circular(AppRadius.item),
-      boxShadow: dark
-          ? null
-          : <BoxShadow>[
-              BoxShadow(
-                color: t.shadow.withValues(alpha: AppElevation.cardAlpha * 0.6),
-                offset: AppElevation.cardOffset,
-                blurRadius: AppElevation.cardBlur,
-              ),
-            ],
+      color: cs.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(AppRadius.small),
+      border: Border.all(color: cs.outlineVariant, width: AppBorder.thin),
     );
   }
 
-  /// 弹层 / BottomSheet 容器
+  /// 弹层 / BottomSheet 容器：不透明 surface + 发丝线 + 极轻阴影。
   static BoxDecoration sheet(BuildContext context) {
-    final t = context.tokens;
+    final cs = Theme.of(context).colorScheme;
     return BoxDecoration(
-      color: t.sheet,
+      color: cs.surface,
       borderRadius:
           const BorderRadius.vertical(top: Radius.circular(AppRadius.sheet)),
+      border: Border.all(color: cs.outlineVariant, width: AppBorder.thin),
       boxShadow: <BoxShadow>[
         BoxShadow(
-          color: t.shadow.withValues(alpha: AppElevation.sheetAlpha),
-          blurRadius: AppElevation.sheetBlur,
-          offset: AppElevation.sheetOffset,
+          color: cs.shadow.withValues(alpha: 0.08),
+          blurRadius: 24,
+          offset: const Offset(0, -4),
         ),
       ],
     );
   }
 
-  /// 表单输入框容器：**亮底 + 可见细框**。
+  /// 表单输入框容器：中性底 + 发丝线。
   ///
-  /// 这里和列表卡是两套逻辑，别混：列表的描边是视觉噪声，所以
-  /// `item()` 不画框；输入框的描边是「这里能填」的功能信号，必须看得见。
-  /// 旧版用 `t.field` 灰填充 + `divider × 0.16` 的边框，框几乎融进底色，
-  /// 整屏灰度过高、聚焦时也看不出哪个字段是活的。现在底色回到
-  /// `cs.surface`（明暗自适应），边框取划分线实色、不再二次衰减 alpha。
-  ///
-  /// 所有输入框类容器（文本行 / 下拉 / 搜索框 / 自定义字段）共用这一份，
-  /// 因此 label 挪到框外之后，左右两列的边界感仍然完全一致。
+  /// 与列表卡是同一套表面语言；输入框的「这里能填」靠边框 + 聚焦态
+  /// 区分，不再靠灰度差。label 已移到框上方（sheet_inputs.dart）。
   static BoxDecoration field(BuildContext context) {
-    final t = context.tokens;
     final cs = Theme.of(context).colorScheme;
     return BoxDecoration(
-      color: cs.surface,
-      borderRadius: BorderRadius.circular(AppRadius.item),
-      border: Border.all(
-        color: t.divider,
-        width: AppBorder.thin,
-      ),
+      color: cs.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(AppRadius.small),
+      border: Border.all(color: cs.outlineVariant, width: AppBorder.thin),
     );
   }
 
-  /// 图标徽章容器：色对由 [AppIconTone] 解析好再传进来。
+  /// 图标徽章容器：A 标准下**忽略**传入的彩色 container / gradient / glow，
+  /// 统一中性底 + 单色图标，去掉「每页一个色相锚点」。
   ///
-  /// 旧版固定 12% 淡底 + 同色图标，等于给单色图标蒙了层看不见的雾；
-  /// 后来改成实色容器又给每个徽章套了一圈描边，一屏下来全是小方框。
-  /// 现在容器实色（tonal 浅 / filled 深）、前景取反色、**不画描边**，
-  /// 圆角统一走 [AppRadius.item]；只有鲜明档才叠加光晕。
+  /// 参数保留（调用方零改动），旧版彩色逻辑想回退时只需恢复本方法。
   static BoxDecoration iconBadge(
     BuildContext context,
     Color container, {
     Gradient? gradient,
     bool glow = false,
   }) {
-    final transparent = container == Colors.transparent;
+    final cs = Theme.of(context).colorScheme;
     return BoxDecoration(
-      // BoxDecoration 不允许 color 与 gradient 同时非 null
-      color: gradient == null ? container : null,
-      gradient: gradient,
-      borderRadius: BorderRadius.circular(AppRadius.item),
-      // 徽章本身已是色块，再套一圈描边会碎成一堆小方框；去掉。
-      boxShadow: glow && !transparent
-          ? <BoxShadow>[
-              BoxShadow(
-                color: container.withValues(alpha: AppOpacity.outline),
-                blurRadius: AppElevation.cardBlur,
-                offset: AppElevation.cardOffset,
-              ),
-            ]
-          : null,
+      color: cs.surfaceContainerHighest,
+      borderRadius: BorderRadius.circular(AppRadius.small),
     );
   }
 
@@ -135,7 +91,7 @@ abstract final class AppDecorations {
     final cs = Theme.of(context).colorScheme;
     return BoxDecoration(
       color: cs.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(AppRadius.item),
+      borderRadius: BorderRadius.circular(AppRadius.small),
       border: AppStroke.all(context),
     );
   }

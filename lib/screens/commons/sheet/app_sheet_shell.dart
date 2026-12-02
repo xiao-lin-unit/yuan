@@ -5,6 +5,11 @@ import 'package:yuan/styles/theme_tokens.dart';
 
 /// 全软件**唯一**的 Sheet 外壳。
 ///
+/// 【本轮 A 标准】去掉磨砂玻璃 / 高光描边 / 重阴影，改成不透明
+/// `surface` + 极细 `outlineVariant` 发丝线 + 轻阴影。`SheetScope`、
+/// Column 顺序（grabber → 固定 header → 唯一滚动区 → home indicator）、
+/// 90% 限高、键盘避让交给外层 AppShell —— 这些结构约束一行未改。
+///
 /// ## 契约：壳 / 内容严格分离
 ///
 /// ```
@@ -156,9 +161,9 @@ class AppSheetShell extends StatelessWidget {
                 borderRadius: const BorderRadius.vertical(
                   top: Radius.circular(AppSheetRadius.modal),
                 ),
-                child: BackdropFilter(
-                  filter: p.glassFilter,
-                  child: Container(
+                // A 标准：不透明中性底，去掉 BackdropFilter 磨砂层。
+                // 壳的 Column 顺序 / 键盘避让 / 限高 / 固定头部全部不变。
+                child: Container(
                     decoration: BoxDecoration(
                       color: p.glassColor,
                       borderRadius: const BorderRadius.vertical(
@@ -170,11 +175,9 @@ class AppSheetShell extends StatelessWidget {
                       ),
                       boxShadow: <BoxShadow>[
                         BoxShadow(
-                          color: p.tokens.shadow.withValues(
-                            alpha: AppElevation.sheetAlpha,
-                          ),
-                          blurRadius: AppElevation.sheetBlur,
-                          offset: AppElevation.sheetOffset,
+                          color: p.tokens.shadow.withValues(alpha: 0.10),
+                          blurRadius: 24,
+                          offset: const Offset(0, -4),
                         ),
                       ],
                     ),
@@ -230,7 +233,6 @@ class AppSheetShell extends StatelessWidget {
                           ),
                       ],
                     ),
-                  ),
                 ),
               ),
             );
