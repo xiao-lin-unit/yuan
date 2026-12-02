@@ -42,7 +42,7 @@ const String _kSearchEmptyDescription = '换个关键词，或者点「全部」
 const String _kFilterEmptyTitle = '这一类还没有账户';
 const String _kFilterEmptyDescription = '点右上角 ＋ 新增，或切回「全部」查看其它账户。';
 const String _kFootNote =
-    '净资产 = 所有账户相加 − 欠银行的钱。房子、借进借出的钱记进来后会更完整。';
+    '在账户模块中，账户资产 = 所有账户相加 − 欠银行的钱。';
 const String _kDragTip = '拖左侧手柄可调整顺序。';
 
 // ── 3.6 看板的 2c 增量（A1 / A2 / A3）────────────────────────────
@@ -222,7 +222,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
         children: <Widget>[
           AppPageHeader(
             '账户',
-            subtitle: '一张表看清所有账户',
+            // subtitle: '一张表看清所有账户',
             actions: <Widget>[
               IconButton(
                 icon: const Icon(AppIcons.accountAdd),
@@ -278,19 +278,6 @@ class _AccountsScreenState extends State<AccountsScreen> {
               ),
             )
           else ...<Widget>[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                AppSpacing.xs,
-                AppSpacing.md,
-                0,
-              ),
-              child: Text(
-                _kDragTip,
-                style: theme.textTheme.bodySmall
-                    ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-              ),
-            ),
             ..._groups(
               context,
               controller,
@@ -301,7 +288,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
           ],
           const SizedBox(height: AppSpacing.md),
           AppNoteCard(
-            title: '再看看',
+            title: '提醒',
             items: _boardNotes(MoneyFormat.yuan0(controller.netWorthSoFar)),
           ),
         ],
@@ -610,7 +597,7 @@ List<AppNoteItem> _reminderItems(List<RepaymentReminder> reminders) {
 /// 原来三条都是「短标签 + ⓘ 点开弹框」，现在直接列说明文字，
 /// 去掉装饰性图标与二次点击，一屏读完。
 List<AppNoteItem> _boardNotes(String netWorthText) => <AppNoteItem>[
-      AppNoteItem('趋势口径', _kTrendNote),
-      AppNoteItem('名义金额', _kNominalNote),
+      // AppNoteItem('趋势口径', _kTrendNote),
+      // AppNoteItem('名义金额', _kNominalNote),
       AppNoteItem('总账说明', '$_kFootNote\n目前按账户算：$netWorthText'),
     ];
