@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:yuan/styles/app_fixed_colors.dart';
 import 'package:yuan/styles/app_icon_tone.dart';
 
 import '../../../styles/theme_tokens.dart';
@@ -8,13 +9,17 @@ const double _kBadgeSize = 36;
 
 /// 全软件统一的图标徽章。
 ///
-/// 【本轮 A 标准】去掉 12 色相环 / 双色渐变 / 光晕，改成
-/// `surfaceContainerHighest` 中性底 + `onSurfaceVariant` 单色图标。
-/// 换主题 / 切明暗自动跟随，不再出现「粉色主题下一屏彩虹」。
+/// 【本轮：固定彩色】按「图标语义 / IconData 码点」查 [AppFixedColors]
+/// 的写死色对：饱和前景 + 同色相浅底。**不读** `ColorScheme`、不读 seed、
+/// 不判断明暗，换 8 套主题 / 切深色，图标颜色都不变。
 ///
-/// [tone] / [toneKey] / [index] / [emphasis] 仍保留在签名里，
-/// 8 个调用方（含分类列表、分类图标网格）**零改动**；只是本组件
-/// 不再消费色对计算结果。想回退旧彩色徽章，恢复本文件即可。
+/// [tone] / [toneKey] / [index] / [emphasis] 仍保留在签名里，8 个调用方
+/// （含分类列表、分类图标网格）**零改动**；其中 `toneKey` / `index` 现在
+/// 用于取固定色，`tone` / `emphasis` 保持兼容但不再消费——避免把主题派生的
+/// Color 重新引入，破坏「不再跟随系统颜色」。
+///
+/// 想回退中性版：把本文件改回「中性表面色 + 中性前景图标」即可，
+/// 调用方仍不用动。
 class AppIconBadge extends StatelessWidget {
   const AppIconBadge({
     super.key,
@@ -37,19 +42,24 @@ class AppIconBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    // 固定色：同一个 IconData 永远拿到同一组色，列表重排 / 换主题都不跳。
+    final FixedIconPalette fixed = AppFixedColors.forIcon(
+      icon,
+      key: toneKey,
+      index: index,
+    );
     return SizedBox(
       width: size,
       height: size,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: cs.surfaceContainerHighest,
+          color: fixed.background,
           borderRadius: BorderRadius.circular(AppRadius.small),
         ),
         child: Icon(
           icon,
           size: iconSize ?? AppIconSize.badge,
-          color: cs.onSurfaceVariant,
+          color: fixed.foreground,
         ),
       ),
     );

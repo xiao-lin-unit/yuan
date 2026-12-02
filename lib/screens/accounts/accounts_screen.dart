@@ -5,8 +5,8 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:yuan/components/components.dart'
     show
-        AppContainer,
         AppEmpty,
+        AppSceneryFrame,
         AppFilterChip,
         AppGroupHeader,
         AppMetricCard,
@@ -232,7 +232,9 @@ class _AccountsScreenState extends State<AccountsScreen> {
             ],
           ),
           const SizedBox(height: AppSpacing.xs),
-          AppContainer(child: _heroFor(context, stats, scoped)),
+          // Hero 风景图：内部 AppMetricCard 一行未改，靠子树 ColorScheme
+          // 覆盖让卡面透明、文字固定白；图片缺失时自动回退深色底。
+          AppSceneryFrame(child: _heroFor(context, stats, scoped)),
           const SizedBox(height: AppSpacing.sm),
           AppNoteCard(
             title: '还款提醒',

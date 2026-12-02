@@ -76,6 +76,7 @@ export 'scaffold/app_refresh_list.dart';
 export 'scaffold/app_scaffold.dart';
 
 // data/ —— 业务展示族（P0 补齐）
+export 'data/app_scenery.dart';
 export 'data/app_surface.dart';
 export 'data/app_section_title.dart';
 export 'data/app_page_header.dart';

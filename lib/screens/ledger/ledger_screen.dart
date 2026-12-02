@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:yuan/components/components.dart'
-    show AppEmpty, AppFeedback, AppProgress;
+    show AppEmpty, AppFeedback, AppProgress, AppSceneryFrame;
 
 import '../../database/ledger/az_math.dart';
 import '../../database/ledger/az_record.dart';
@@ -241,7 +241,9 @@ class _LedgerScreenState extends State<LedgerScreen> {
       ),
       hero: Padding(
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-        child: _hero(context, view),
+        // Hero 风景图：内部 AppSummaryHero 一行未改，靠子树 ColorScheme
+        // 覆盖让卡面透明、文字固定白；图片缺失时自动回退深色底。
+        child: AppSceneryFrame(child: _hero(context, view)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

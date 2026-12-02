@@ -48,6 +48,9 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  # 图片资源（Hero 风景图等，由用户提供；目录声明一次即可自动收集）
+  assets:
+    - assets/images/
   # 字体
   fonts:
     - family: FASolid

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../database/account/account_record.dart';
 import 'package:yuan/components/components.dart' as kit;
 
+import '../../../styles/app_fixed_colors.dart';
 import '../../../utils/money_format.dart';
 import '../../commons/icons/app_icons.dart';
 
@@ -54,6 +55,9 @@ class AccountCard extends StatelessWidget {
     final ColorScheme cs = Theme.of(context).colorScheme;
     final bool credit = account.kind == AccountKind.credit;
     final bool locked = account.kind == AccountKind.restricted;
+    // 账户形态图标走固定彩色：同一形态永远同色，换主题 / 切深色不变。
+    final IconData typeIcon = accountTypeIcon(account.type);
+    final FixedIconPalette fixed = AppFixedColors.forIcon(typeIcon);
 
     return kit.AppRowTile(
       title: account.name,
@@ -62,13 +66,13 @@ class AccountCard extends StatelessWidget {
         width: kit.AppSpacing.s10,
         height: kit.AppSpacing.s10,
         decoration: BoxDecoration(
-          color: cs.surfaceContainerHighest,
+          color: fixed.background,
           borderRadius: BorderRadius.circular(kit.AppRadius.sm),
         ),
         child: kit.AppIcon(
-          accountTypeIcon(account.type),
+          typeIcon,
           size: kit.AppIconSize.md,
-          color: cs.onSurfaceVariant,
+          color: fixed.foreground,
         ),
       ),
       trailing: Text(

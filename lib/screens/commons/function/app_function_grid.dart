@@ -2,9 +2,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:yuan/components/components.dart' show AppDivider;
 
 import '../../../styles/app_decorations.dart';
+import '../../../styles/app_fixed_colors.dart';
 import '../../../styles/app_typography.dart';
 import '../../../styles/theme_tokens.dart';
 import 'app_floating_actions.dart';
+
+// 功能入口图标底板：与 AppIconBadge 的 36dp 对齐，只服务本文件。
+const double _kGridBadgeSize = 36;
 
 /// 详情页的**横排功能入口**（图标在上、文字在下，一行 5 个等分）。
 ///
@@ -72,7 +76,7 @@ class AppFunctionGrid extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   for (final AppFloatingAction action in rows[r])
-                    _cell(action, cs.onSurfaceVariant, cs.onSurface),
+                    _cell(action, cs.onSurface),
                   // 多行时给末行补空位，保持每格宽度与满行一致、左对齐
                   // 不拉伸；只有一行（如资产页 2 项）则按实际数量均分，
                   // 不让两个格子只占左侧、右边空一大片。
@@ -88,12 +92,10 @@ class AppFunctionGrid extends StatelessWidget {
     );
   }
 
-  Widget _cell(
-    AppFloatingAction action,
-    Color iconColor,
-    Color labelColor,
-  ) =>
-      Expanded(
+  Widget _cell(AppFloatingAction action, Color labelColor) {
+    // 固定彩色：饱和图标 + 同色相浅底，不读 ColorScheme，换主题不变。
+    final FixedIconPalette fixed = AppFixedColors.forIcon(action.icon);
+    return Expanded(
         child: InkWell(
           onTap: action.onPressed,
           child: Padding(
@@ -104,7 +106,22 @@ class AppFunctionGrid extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Icon(action.icon, size: AppIconSize.large, color: iconColor),
+                SizedBox(
+                  width: _kGridBadgeSize,
+                  height: _kGridBadgeSize,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: fixed.background,
+                      borderRadius:
+                          BorderRadius.circular(AppRadius.small),
+                    ),
+                    child: Icon(
+                      action.icon,
+                      size: AppIconSize.large,
+                      color: fixed.foreground,
+                    ),
+                  ),
+                ),
                 const SizedBox(height: AppSpacing.xs),
                 Text(
                   action.label,
@@ -121,4 +138,5 @@ class AppFunctionGrid extends StatelessWidget {
           ),
         ),
       );
+  }
 }

@@ -11,7 +11,6 @@ import '../screens/accounts/accounts_screen.dart';
 import '../screens/analysis/analysis_screen.dart';
 import '../screens/category/category_management_screen.dart';
 import '../screens/profile/profile_screen.dart';
-import '../styles/app_icon_tone.dart';
 import '../styles/theme_tokens.dart';
 
 class RouteNavigation {
@@ -102,32 +101,61 @@ class AppShell extends StatelessWidget {
         (t.path != '/' && location.startsWith('${t.path}/')));
     final index = found < 0 ? 0 : found;
 
-    final iconTone = AppIconTone.of(context);
-    // 鲜明档：当前 tab 的 indicator 用饱和渐变首色，选中图标用自动
-    // 反色前景；未选中图标各自取色环上的语义色（不再是统一灰）。
-    // 克制档自动退回单色图标 + 淡彩 indicator，同一份代码。
+    // 【本轮：选中用主题色对比最明显的组合】
+    // indicator 直接铺满饱和 `cs.primary`（不再是淡彩 tonal 容器），
+    // 选中图标 / 文字统一 `cs.onPrimary` —— ColorScheme 保证二者对比度，
+    // 8 套种子 × 日夜都成立；未选中仍走中性 onSurfaceVariant。
     // 底导与侧边 rail 共用这一份色对，两种形态长相一致。
-    final pair = iconTone.resolve(
-      iconTone.forTab(index),
-      AppIconEmphasis.tonal,
-    );
+    final ColorScheme cs = Theme.of(context).colorScheme;
+    final Color selectedIndicator = cs.primary;
+    final Color selectedForeground = cs.onPrimary;
+    final Color unselectedForeground = cs.onSurfaceVariant;
 
     /// 未选中图标统一走中性前景，不再让 5 个 tab 各占一种颜色。
-    /// 选中态交给 navigationBarTheme / navigationRailTheme 的 indicator
-    /// 与选中图标色，底导一眼看过去只有「一个」高亮。
-    Color tabColor(int i) =>
-        Theme.of(context).colorScheme.onSurfaceVariant;
+    /// 底导一眼看过去只有「一个」高亮：整块主色 indicator + 反色图标/文字。
+    Color tabColor(int i) => unselectedForeground;
 
     // ★ 唯一的动态点：view 宽度 → 档位 → 导航形态。
     // 与 AppPageScaffold 用同一个宽度来源，详见类注释第 1 步。
     final size = AppLayout.windowSizeOf(MediaQuery.sizeOf(context).width);
     final useRail = AppLayout.useNavigationRail(size);
 
+    final TextStyle? baseLabel = Theme.of(context).textTheme.labelMedium;
     final navTheme = Theme.of(context).navigationBarTheme.copyWith(
-          indicatorColor: pair.container,
+          indicatorColor: selectedIndicator,
+          iconTheme: WidgetStateProperty.resolveWith((states) {
+            final bool selected = states.contains(WidgetState.selected);
+            return IconThemeData(
+              size: AppIconSize.large,
+              color: selected ? selectedForeground : unselectedForeground,
+            );
+          }),
+          labelTextStyle: WidgetStateProperty.resolveWith((states) {
+            final bool selected = states.contains(WidgetState.selected);
+            return baseLabel?.copyWith(
+              color: selected ? selectedForeground : unselectedForeground,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            );
+          }),
         );
     final railTheme = Theme.of(context).navigationRailTheme.copyWith(
-          indicatorColor: pair.container,
+          indicatorColor: selectedIndicator,
+          selectedIconTheme: IconThemeData(
+            size: AppIconSize.large,
+            color: selectedForeground,
+          ),
+          unselectedIconTheme: IconThemeData(
+            size: AppIconSize.large,
+            color: unselectedForeground,
+          ),
+          selectedLabelTextStyle: baseLabel?.copyWith(
+            color: selectedForeground,
+            fontWeight: FontWeight.w700,
+          ),
+          unselectedLabelTextStyle: baseLabel?.copyWith(
+            color: unselectedForeground,
+            fontWeight: FontWeight.w500,
+          ),
         );
 
     return Scaffold(
@@ -145,7 +173,7 @@ class AppShell extends StatelessWidget {
                     index: index,
                     size: size,
                     tabColor: tabColor,
-                    selectedColor: pair.foreground,
+                    selectedColor: selectedForeground,
                   ),
                 ),
                 // 颜色走全局 DividerTheme（AppStroke 低对比中性色），
@@ -178,7 +206,7 @@ class AppShell extends StatelessWidget {
                             color: tabColor(i)),
                         selectedIcon: Icon(t.icon,
                             size: AppIconSize.large,
-                            color: pair.foreground),
+                            color: selectedForeground),
                         label: t.label,
                       );
                     })
