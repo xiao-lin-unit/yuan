@@ -9,11 +9,11 @@ import 'package:yuan/components/components.dart'
 import '../../database/ledger/az_math.dart';
 import '../../database/ledger/az_record.dart';
 import '../../database/ledger/az_schema.dart';
-import '../../screens/commons/function/app_detail_page.dart';
-import '../../screens/commons/function/app_floating_actions.dart';
-import '../../screens/commons/function/app_function_grid.dart';
-import '../../screens/commons/function/app_function_layout.dart';
-import '../../screens/commons/icons/app_icons.dart';
+import 'package:yuan/components/function/app_detail_page.dart';
+import 'package:yuan/components/function/app_floating_actions.dart';
+import 'package:yuan/components/function/app_function_grid.dart';
+import 'package:yuan/components/function/app_function_layout.dart';
+import 'package:yuan/components/icons/app_icons.dart';
 import '../../service/ledger/az_controller.dart';
 import '../../styles/app_typography.dart';
 import '../../styles/hero_backgrounds.dart';

@@ -1,14 +1,14 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:yuan/screens/commons/image/image_picker_widget.dart';
-import 'package:yuan/screens/commons/sheet/app_sheet_shell.dart';
-import 'package:yuan/screens/commons/sheet/contents/form_sheet_content.dart';
-import 'package:yuan/screens/commons/sheet/parts/sheet_inputs.dart';
-import 'package:yuan/screens/commons/sheet/parts/sheet_primitives.dart';
-import 'package:yuan/screens/commons/sheet/sheet_form_items.dart';
+import 'package:yuan/components/image/image_picker_widget.dart';
+import 'package:yuan/components/sheet/app_sheet_shell.dart';
+import 'package:yuan/components/sheet/contents/form_sheet_content.dart';
+import 'package:yuan/components/sheet/parts/sheet_inputs.dart';
+import 'package:yuan/components/sheet/parts/sheet_primitives.dart';
+import 'package:yuan/components/sheet/sheet_form_items.dart';
 import 'package:yuan/service/image/image_category.dart';
 import 'package:yuan/service/image/image_ref.dart';
 
-import '../../../commons/image/app_image.dart';
+import 'package:yuan/components/image/app_image.dart';
 
 // ── 组件私有内容（只服务本文件）────────────────────────────────
 const int _kNameMaxLength = 12;

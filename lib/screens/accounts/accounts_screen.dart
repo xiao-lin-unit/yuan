@@ -23,8 +23,8 @@ import '../../service/savings_account_controller.dart';
 import '../../styles/hero_backgrounds.dart';
 import '../../styles/theme_tokens.dart';
 import '../../utils/money_format.dart';
-import '../commons/icons/app_icons.dart';
-import '../commons/scaffold/app_page_scaffold.dart';
+import 'package:yuan/components/icons/app_icons.dart';
+import 'package:yuan/components/scaffold/app_page_scaffold.dart';
 import 'widgets/account_card.dart';
 import 'widgets/account_sheets.dart';
 

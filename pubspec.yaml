@@ -65,15 +65,15 @@ flutter:
 
 icon_fonts:
   - family: FaSolidIcons
-    outputFile: lib/screens/commons/icons/fa_solid_icons.g.dart
+    outputFile: lib/components/icons/fa_solid_icons.g.dart
     naming: snake
     className: FaSolidIcons
   - family: FABrands
-    outputFile: lib/screens/commons/icons/fa_brands_icons.g.dart
+    outputFile: lib/components/icons/fa_brands_icons.g.dart
     naming: snake
     className: FaBrandsIcons
   - family: FARegular
-    outputFile: lib/screens/commons/icons/fa_regular_icons.g.dart
+    outputFile: lib/components/icons/fa_regular_icons.g.dart
     naming: snake
     className: FaRegularIcons
 

@@ -4,9 +4,9 @@ import '../../../database/category/category_record.dart';
 import '../../../styles/app_decorations.dart';
 import '../../../styles/app_typography.dart';
 import '../../../styles/theme_tokens.dart';
-import '../../commons/icon/app_icon_badge.dart';
-import '../../commons/icons/app_icons.dart';
-import '../../commons/image/app_image.dart';
+import 'package:yuan/components/icon/app_icon_badge.dart';
+import 'package:yuan/components/icons/app_icons.dart';
+import 'package:yuan/components/image/app_image.dart';
 
 // ── 组件私有样式（只服务本文件）────────────────────────────────
 const double _kTileIconSize = 36;
@@ -190,7 +190,7 @@ class _Leading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Widget core = switch (record.icon.kind) {
-      CategoryIconKind.image when record.icon.imageRef != null => AppImage(
+      CategoryIconKind.image when record.icon.imageRef != null => AppImageRef(
           ref: record.icon.imageRef,
           size: _kTileIconSize,
           shape: ImageShape.circle,

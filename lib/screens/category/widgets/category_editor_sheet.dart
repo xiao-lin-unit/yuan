@@ -9,15 +9,15 @@ import '../../../service/image/image_validator.dart';
 import '../../../styles/app_decorations.dart';
 import '../../../styles/sheet_tokens.dart';
 import '../../../styles/theme_tokens.dart';
-import '../../commons/function/app_function_layout.dart';
-import '../../commons/icon/app_icon_badge.dart';
-import '../../commons/icons/app_icons.dart';
-import '../../commons/image/app_image.dart';
-import '../../commons/image/image_picker_widget.dart';
-import '../../commons/sheet/app_sheet_shell.dart';
-import '../../commons/sheet/contents/form_sheet_content.dart';
-import '../../commons/sheet/parts/sheet_primitives.dart';
-import '../../commons/sheet/sheet_form_items.dart';
+import 'package:yuan/components/function/app_function_layout.dart';
+import 'package:yuan/components/icon/app_icon_badge.dart';
+import 'package:yuan/components/icons/app_icons.dart';
+import 'package:yuan/components/image/app_image.dart';
+import 'package:yuan/components/image/image_picker_widget.dart';
+import 'package:yuan/components/sheet/app_sheet_shell.dart';
+import 'package:yuan/components/sheet/contents/form_sheet_content.dart';
+import 'package:yuan/components/sheet/parts/sheet_primitives.dart';
+import 'package:yuan/components/sheet/sheet_form_items.dart';
 
 // ── 组件私有内容（只服务本文件）────────────────────────────────
 const String _kNameHint = '比如：早餐、宠物用品、房租';

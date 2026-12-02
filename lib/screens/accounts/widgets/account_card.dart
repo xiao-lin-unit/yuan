@@ -5,7 +5,7 @@ import 'package:yuan/components/components.dart' as kit;
 
 import '../../../styles/app_fixed_colors.dart';
 import '../../../utils/money_format.dart';
-import '../../commons/icons/app_icons.dart';
+import 'package:yuan/components/icons/app_icons.dart';
 
 /// 账户形态 → 语义图标。放在业务模块内（不是全局图标表），
 /// 因为只有账户列表/明细用得到，且要认识 AccountType 这个业务枚举。

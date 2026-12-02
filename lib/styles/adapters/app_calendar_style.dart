@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:table_calendar/table_calendar.dart';
 
-import '../../screens/commons/icons/app_icons.dart';
+import 'package:yuan/components/icons/app_icons.dart';
 import '../app_typography.dart';
 import '../theme_tokens.dart';
 import '../spec/app_spec.dart';

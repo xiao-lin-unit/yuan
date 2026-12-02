@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:yuan/components/components.dart'
     show AppMenuEntry, AppMenuGroup;
 
-import '../../../commons/icons/app_icons.dart';
+import 'package:yuan/components/icons/app_icons.dart';
 
 /// ③ 管理分区：用组件库 [AppMenuGroup] 重做。
 /// 点击行为仍由上层 ProfileScreen 统一拼路由，本分区只回传 key。

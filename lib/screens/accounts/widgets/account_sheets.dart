@@ -14,14 +14,14 @@ import '../../../styles/app_decorations.dart';
 import '../../../styles/app_typography.dart';
 import '../../../styles/theme_tokens.dart';
 import '../../../utils/money_format.dart';
-import '../../commons/icons/app_icons.dart';
-import '../../commons/sheet/app_sheet_shell.dart';
-import '../../commons/sheet/contents/category_sheet_content.dart';
-import '../../commons/sheet/contents/confirm_sheet_content.dart';
-import '../../commons/sheet/contents/form_sheet_content.dart';
-import '../../commons/sheet/parts/sheet_primitives.dart';
-import '../../commons/sheet/sheet_form_items.dart';
-import '../../commons/sheet/sheet_models.dart';
+import 'package:yuan/components/icons/app_icons.dart';
+import 'package:yuan/components/sheet/app_sheet_shell.dart';
+import 'package:yuan/components/sheet/contents/category_sheet_content.dart';
+import 'package:yuan/components/sheet/contents/confirm_sheet_content.dart';
+import 'package:yuan/components/sheet/contents/form_sheet_content.dart';
+import 'package:yuan/components/sheet/parts/sheet_primitives.dart';
+import 'package:yuan/components/sheet/sheet_form_items.dart';
+import 'package:yuan/components/sheet/sheet_models.dart';
 
 // ── 模块私有文案 / 校验上限（样式一律走全局令牌）────────────────
 const String _kNameHint = '例如：工资卡、微信零钱、公积金';

@@ -4,8 +4,8 @@ import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:material_ui/material_ui.dart';
 
 import 'app_locale.dart';
-import 'screens/commons/icons/app_icons.dart';
-import 'screens/commons/state/app_error_state.dart';
+import 'package:yuan/components/icons/app_icons.dart';
+import 'package:yuan/components/state/app_error_state.dart';
 import 'settings.dart';
 import 'styles/theme_tokens.dart';
 import 'theme.dart';

@@ -1,6 +1,6 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:yuan/screens/commons/icons/app_icons.dart';
+import 'package:yuan/components/icons/app_icons.dart';
 import 'package:yuan/styles/app_stroke.dart';
 import 'package:yuan/styles/app_typography.dart';
 import 'package:yuan/styles/theme_tokens.dart';

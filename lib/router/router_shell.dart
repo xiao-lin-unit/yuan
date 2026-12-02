@@ -1,7 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../screens/commons/icons/app_icons.dart';
+import 'package:yuan/components/icons/app_icons.dart';
 import '../screens/entry/entry_screen.dart';
 import '../screens/ledger/asset_detail_screen.dart';
 import '../screens/ledger/ledger_screen.dart';

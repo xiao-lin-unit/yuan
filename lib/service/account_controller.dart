@@ -158,7 +158,7 @@ class AccountController extends ChangeNotifier {
   /// initState 在**第一帧 build 之前**执行；async 方法会一路同步执行到
   /// 第一个 await，所以 loading 标记与 accountId 在 build 开始前就已设好：
   /// 第一次 build 用 `context.watch` 读到的就是 loading=true，直接显示
-  /// AppLoadingState —— 开头那次通知本来就是冗余的。
+  /// 加载态通知 —— 开头那次通知本来就是冗余的。
   /// 更关键的是：在 initState 的调用栈里 notifyListeners() 会让 Provider 的
   /// _InheritedProviderScope 在 build 阶段 markNeedsBuild，Flutter 直接抛
   /// 「setState() or markNeedsBuild() called during build」（点任意账户必现）。

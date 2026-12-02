@@ -6,7 +6,7 @@ import 'package:yuan/components/components.dart'
     show AppFeedback, AppPageHeader, AppSectionTitle;
 
 import '../../styles/theme_tokens.dart';
-import '../commons/scaffold/app_page_scaffold.dart';
+import 'package:yuan/components/scaffold/app_page_scaffold.dart';
 import 'widgets/user/profile_user_section.dart';
 import 'widgets/function/profile_function_section.dart';
 import 'widgets/manage/profile_manage_section.dart';

@@ -2,8 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:yuan/components/components.dart' show AppEmpty, AppPageHeader;
 
 import '../../styles/theme_tokens.dart';
-import '../commons/icons/app_icons.dart';
-import '../commons/scaffold/app_page_scaffold.dart';
+import 'package:yuan/components/icons/app_icons.dart';
+import 'package:yuan/components/scaffold/app_page_scaffold.dart';
 
 // ── 页面私有内容 ───────────────────────────────────────────────
 const String _kPageTitle = '分析';

@@ -6,9 +6,9 @@ import 'package:provider/provider.dart';
 import 'package:yuan/components/components.dart'
     show AppDialog, AppEmpty, AppFeedback, AppTokens;
 
-import '../commons/function/app_function_layout.dart';
-import '../commons/icons/app_icons.dart';
-import '../commons/scaffold/app_page_scaffold.dart';
+import 'package:yuan/components/function/app_function_layout.dart';
+import 'package:yuan/components/icons/app_icons.dart';
+import 'package:yuan/components/scaffold/app_page_scaffold.dart';
 import '../../database/category/category_record.dart';
 import '../../service/category_controller.dart';
 import '../../styles/app_typography.dart';

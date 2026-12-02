@@ -33,7 +33,7 @@ import 'styles/app_typography.dart';
 ///   ✅ ① 断点 + 收敛嵌套 Scaffold：AppShell 是全局唯一 Scaffold，
 ///       AppPageScaffold 已降级为纯内容骨架（都在远端）。
 ///   ✅ ② 三态骨架 + 国际化 + 文本缩放夹取 + 主题过渡：本轮落地。
-///       三态零件在 screens/commons/state/，本地化与错误兜底在
+///       三态零件在 components/state/，本地化与错误兜底在
 ///       app_locale.dart / app_error_handling.dart / main.dart。
 ///   ⬜ ③ 横屏 / 转场 / 键盘底导 / 全局 ScrollConfiguration：
 ///       横屏 MediaQuery 覆盖与 ScrollBehavior 挂这里；tab 转场与

@@ -14,12 +14,12 @@ import '../../styles/app_typography.dart';
 import '../../styles/hero_backgrounds.dart';
 import '../../styles/theme_tokens.dart';
 import '../../utils/money_format.dart';
-import '../commons/function/app_detail_page.dart';
-import '../commons/function/app_floating_actions.dart';
-import '../commons/function/app_function_grid.dart';
-import '../commons/function/app_function_layout.dart';
-import '../commons/function/app_paginator.dart';
-import '../commons/icons/app_icons.dart';
+import 'package:yuan/components/function/app_detail_page.dart';
+import 'package:yuan/components/function/app_floating_actions.dart';
+import 'package:yuan/components/function/app_function_grid.dart';
+import 'package:yuan/components/function/app_function_layout.dart';
+import 'package:yuan/components/function/app_paginator.dart';
+import 'package:yuan/components/icons/app_icons.dart';
 import 'widgets/account_sheets.dart';
 import 'package:yuan/styles/spec/app_spec.dart';
 
