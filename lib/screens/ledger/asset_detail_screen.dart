@@ -3,7 +3,8 @@ import 'dart:async';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:yuan/components/components.dart' show AppEmpty, AppFeedback;
+import 'package:yuan/components/components.dart'
+    show AppEmpty, AppFeedback, AppSceneryFrame;
 
 import '../../database/ledger/az_math.dart';
 import '../../database/ledger/az_record.dart';
@@ -15,6 +16,7 @@ import '../../screens/commons/function/app_function_layout.dart';
 import '../../screens/commons/icons/app_icons.dart';
 import '../../service/ledger/az_controller.dart';
 import '../../styles/app_typography.dart';
+import '../../styles/hero_backgrounds.dart';
 import '../../styles/theme_tokens.dart';
 import '../../utils/money_format.dart';
 import 'az_sheets.dart';
@@ -102,25 +104,28 @@ class AssetDetailScreen extends StatelessWidget {
         children: <Widget>[
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-            child: AppSummaryHero(
-              emphasized: true,
-              label: '当前估值 / 成本',
-              value: MoneyFormat.yuan0(amount),
-              caption: '按次表当前估值或成本展示，不讨论增值贬值。',
-              accent: null,
-              // 资产页单独定主角：次要指标放与主角同源的「总收益」，
-              // 而不是把已经在信息网格里出现过的「类型」再摆一遍。
-              secondary: <AppInfoItem>[
-                AppInfoItem(
-                  label: '总收益',
-                  value: MoneyFormat.yuan(row.money('total_gain')),
-                  tip: '主表登记的累计收益，按当前记录原值展示。',
-                ),
-                AppInfoItem(
-                  label: '状态',
-                  value: status.isEmpty ? '正常' : status,
-                ),
-              ],
+            child: AppSceneryFrame(
+              asset: HeroBackgrounds.of('assetDetail'),
+              child: AppSummaryHero(
+                emphasized: true,
+                label: '当前估值 / 成本',
+                value: MoneyFormat.yuan0(amount),
+                caption: '按次表当前估值或成本展示，不讨论增值贬值。',
+                accent: null,
+                // 资产页单独定主角：次要指标放与主角同源的「总收益」，
+                // 而不是把已经在信息网格里出现过的「类型」再摆一遍。
+                secondary: <AppInfoItem>[
+                  AppInfoItem(
+                    label: '总收益',
+                    value: MoneyFormat.yuan(row.money('total_gain')),
+                    tip: '主表登记的累计收益，按当前记录原值展示。',
+                  ),
+                  AppInfoItem(
+                    label: '状态',
+                    value: status.isEmpty ? '正常' : status,
+                  ),
+                ],
+              ),
             ),
           ),
           // ★ 留白按层级查表，不再一路 sm 等权排队：

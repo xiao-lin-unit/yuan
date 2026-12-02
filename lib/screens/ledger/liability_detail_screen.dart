@@ -3,7 +3,8 @@ import 'dart:async';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:yuan/components/components.dart' show AppEmpty, AppFeedback;
+import 'package:yuan/components/components.dart'
+    show AppEmpty, AppFeedback, AppSceneryFrame;
 
 import '../../database/ledger/az_math.dart';
 import '../../database/ledger/az_record.dart';
@@ -17,6 +18,7 @@ import '../../service/ledger/az_controller.dart';
 import '../../service/ledger/az_liability_service.dart';
 import '../../service/ledger/az_repayment_service.dart';
 import '../../styles/app_typography.dart';
+import '../../styles/hero_backgrounds.dart';
 import '../../styles/theme_tokens.dart';
 import '../../utils/money_format.dart';
 import 'az_sheets.dart';
@@ -133,25 +135,28 @@ class LiabilityDetailScreen extends StatelessWidget {
         children: <Widget>[
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-            child: AppSummaryHero(
-              emphasized: false,
-              label: '剩余待还本金',
-              value: MoneyFormat.yuan0(amount),
-              caption: '挂卡分期已含在信用卡欠款里，不重复相加。',
-              accent: tokens.expense,
-              // 负债页单独定主角：次要指标放主表的「总亏损」与「状态」，
-              // 与待还本金同属金额语义；类型留在信息网格里，不重复。
-              secondary: <AppInfoItem>[
-                AppInfoItem(
-                  label: '总亏损',
-                  value: MoneyFormat.yuan(row.money('total_loss')),
-                  tip: '主表登记的累计亏损，按当前记录原值展示。',
-                ),
-                AppInfoItem(
-                  label: '状态',
-                  value: status.isEmpty ? '正常' : status,
-                ),
-              ],
+            child: AppSceneryFrame(
+              asset: HeroBackgrounds.of('liabilityDetail'),
+              child: AppSummaryHero(
+                emphasized: false,
+                label: '剩余待还本金',
+                value: MoneyFormat.yuan0(amount),
+                caption: '挂卡分期已含在信用卡欠款里，不重复相加。',
+                accent: tokens.expense,
+                // 负债页单独定主角：次要指标放主表的「总亏损」与「状态」，
+                // 与待还本金同属金额语义；类型留在信息网格里，不重复。
+                secondary: <AppInfoItem>[
+                  AppInfoItem(
+                    label: '总亏损',
+                    value: MoneyFormat.yuan(row.money('total_loss')),
+                    tip: '主表登记的累计亏损，按当前记录原值展示。',
+                  ),
+                  AppInfoItem(
+                    label: '状态',
+                    value: status.isEmpty ? '正常' : status,
+                  ),
+                ],
+              ),
             ),
           ),
           // ★ 留白按层级查表：主角 → 操作 md → 主信息 lg

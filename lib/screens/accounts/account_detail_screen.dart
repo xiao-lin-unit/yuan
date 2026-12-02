@@ -4,13 +4,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:yuan/components/components.dart'
-    show AppEmpty, AppProgress;
+    show AppEmpty, AppProgress, AppSceneryFrame;
 
 import '../../database/account/account_record.dart';
 import '../../service/account_controller.dart';
 import '../../service/credit_card_account_controller.dart';
 import '../../service/savings_account_controller.dart';
 import '../../styles/app_typography.dart';
+import '../../styles/hero_backgrounds.dart';
 import '../../styles/theme_tokens.dart';
 import '../../utils/money_format.dart';
 import '../commons/function/app_detail_page.dart';
@@ -218,7 +219,12 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
         //   流水区块内部：md（组内收紧）
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-          child: _hero(context, catalog, account),
+          // 默认 'accountDetail' 为 null → 直接返回子组件，观感零变化；
+          // 想给摘要卡也加图，改 hero_backgrounds.dart 那一项即可。
+          child: AppSceneryFrame(
+            asset: HeroBackgrounds.of('accountDetail'),
+            child: _hero(context, catalog, account),
+          ),
         ),
         const SizedBox(height: AppSpacing.md),
         // 功能入口：图标在上、文字在下，一行 5 个等分（参考基金详情页

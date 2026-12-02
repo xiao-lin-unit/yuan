@@ -20,6 +20,7 @@ import '../../database/account/account_record.dart';
 import '../../service/account_controller.dart';
 import '../../service/credit_card_account_controller.dart';
 import '../../service/savings_account_controller.dart';
+import '../../styles/hero_backgrounds.dart';
 import '../../styles/theme_tokens.dart';
 import '../../utils/money_format.dart';
 import '../commons/icons/app_icons.dart';
@@ -234,7 +235,11 @@ class _AccountsScreenState extends State<AccountsScreen> {
           const SizedBox(height: AppSpacing.xs),
           // Hero 风景图：内部 AppMetricCard 一行未改，靠子树 ColorScheme
           // 覆盖让卡面透明、文字固定白；图片缺失时自动回退深色底。
-          AppSceneryFrame(child: _heroFor(context, stats, scoped)),
+          // 换图只改 lib/styles/hero_backgrounds.dart 的 'accounts' 一项。
+          AppSceneryFrame(
+            asset: HeroBackgrounds.of('accounts'),
+            child: _heroFor(context, stats, scoped),
+          ),
           const SizedBox(height: AppSpacing.sm),
           AppNoteCard(
             title: '还款提醒',

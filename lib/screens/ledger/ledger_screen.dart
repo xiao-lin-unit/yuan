@@ -15,6 +15,7 @@ import '../../screens/commons/icons/app_icons.dart';
 import '../../service/ledger/az_controller.dart';
 import '../../styles/app_decorations.dart';
 import '../../styles/app_typography.dart';
+import '../../styles/hero_backgrounds.dart';
 import '../../styles/theme_tokens.dart';
 import '../../utils/money_format.dart';
 import 'az_sheets.dart';
@@ -243,7 +244,11 @@ class _LedgerScreenState extends State<LedgerScreen> {
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
         // Hero 风景图：内部 AppSummaryHero 一行未改，靠子树 ColorScheme
         // 覆盖让卡面透明、文字固定白；图片缺失时自动回退深色底。
-        child: AppSceneryFrame(child: _hero(context, view)),
+        // 换图只改 lib/styles/hero_backgrounds.dart 的 'ledger' 一项。
+        child: AppSceneryFrame(
+          asset: HeroBackgrounds.of('ledger'),
+          child: _hero(context, view),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
