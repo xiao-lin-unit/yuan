@@ -55,7 +55,7 @@ class AccountDb implements DbModule {
       balance               TEXT    NOT NULL DEFAULT '0',  -- 累计值；可为负
       initial_balance       TEXT    NOT NULL DEFAULT '0'
                             CHECK (CAST(initial_balance AS REAL) >= 0),
-      is_liquid             INTEGER NOT NULL DEFAULT 1 CHECK (is_liquid IN (0,1)),
+      is_liquid             INTEGER NOT NULL DEFAULT 0 CHECK (is_liquid IN (0,1)),
       include_in_net_worth  INTEGER NOT NULL DEFAULT 1
                             CHECK (include_in_net_worth IN (0,1)),
       sort_order            INTEGER NOT NULL DEFAULT 0,
@@ -68,6 +68,8 @@ class AccountDb implements DbModule {
       -- C7① 跨列业务一致性：信用卡不计入「能花的钱」/「真正属于你的钱」
       CHECK (kind <> 'credit' OR (is_liquid = 0 AND include_in_net_worth = 0)),
       CHECK (kind <> 'liquid' OR is_liquid = 1),
+      -- 策略口径：其他资金账户 / 投资账户 is_liquid 默认否且不可修改
+      CHECK (kind NOT IN ('restricted','investment') OR is_liquid = 0),
       CHECK (type NOT IN ('social_security','housing_fund') OR is_liquid = 0)
     )
   ''';

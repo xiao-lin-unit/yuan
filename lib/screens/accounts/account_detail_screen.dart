@@ -9,6 +9,7 @@ import 'package:yuan/components/components.dart'
 import '../../database/account/account_record.dart';
 import '../../service/account_controller.dart';
 import '../../service/credit_card_account_controller.dart';
+import '../../service/core/account_kind_policy.dart';
 import '../../service/savings_account_controller.dart';
 import '../../styles/hero_backgrounds.dart';
 import '../../styles/theme_tokens.dart';
@@ -596,12 +597,56 @@ IconData _entryIcon(AccountEntryType type) => switch (type) {
 /// 异步动作由调用方自己 `unawaited`（工程开了 unawaited_futures）。
 ///
 /// 【分派表】
-///   · 流动资金账户：账户转账 / 余额调整（Savings）；
+///   · 信用卡以外的三类：**转入 / 转出**两个入口，共用同一个转账接口；
+///     标签与候选由 `AccountKindPolicy` 分派（K3 / K4 的转出叫「提现」）；
+///   · 流动资金账户：余额调整（Savings）；
 ///   · 其他资金账户：绑定用途 / 余额调整（Savings）；
+///   · 投资账户　　：可用调整（Savings）；
 ///   · 信用卡账户　：还款 / 消费出账 / 额度调整 / 已用额度校准 /
-///     卡片章程（Credit，章程只存不算）；
+///     卡片章程（Credit，章程只存不算），**不参与转账**；
 ///   · 全部　　　　：归档 / 恢复（共享账本，只改标记、不写流水）。
-/// 信用卡**没有**「账户转账」与「余额调整」，这两项与储蓄类不复用。
+/// 按账户类别策略生成「转入 / 转出」两个入口。
+///
+/// 同一个 [showAccountTransferSheet] 接口 + 固定方向；标签与允许对手类别
+/// 全部来自 [AccountKindPolicy]，页面不写 `kind` 分叉。
+List<AppFloatingAction> _transferActions(
+  BuildContext context,
+  AccountController catalog,
+  SavingsAccountController savings,
+  AccountRecord account,
+) {
+  final AccountKindPolicy policy = AccountKindPolicies.of(account.kind);
+  if (!policy.supportsTransfer) return const <AppFloatingAction>[];
+  return <AppFloatingAction>[
+    AppFloatingAction(
+      label: policy.transferInLabel,
+      icon: AppIcons.transfer,
+      onPressed: () => unawaited(
+        showAccountTransferSheet(
+          context,
+          catalog: catalog,
+          savings: savings,
+          account: account,
+          direction: AccountTransferDirection.inwards,
+        ),
+      ),
+    ),
+    AppFloatingAction(
+      label: policy.transferOutLabel,
+      icon: AppIcons.transfer,
+      onPressed: () => unawaited(
+        showAccountTransferSheet(
+          context,
+          catalog: catalog,
+          savings: savings,
+          account: account,
+          direction: AccountTransferDirection.outwards,
+        ),
+      ),
+    ),
+  ];
+}
+
 List<AppFloatingAction> _floatingActions(
   BuildContext context,
   AccountController catalog,
@@ -610,19 +655,10 @@ List<AppFloatingAction> _floatingActions(
   AccountRecord account,
 ) =>
     <AppFloatingAction>[
-      if (account.kind == AccountKind.liquid) ...<AppFloatingAction>[
-        AppFloatingAction(
-          label: '账户转账',
-          icon: AppIcons.transfer,
-          onPressed: () => unawaited(
-            showAccountTransferSheet(
-              context,
-              catalog: catalog,
-              savings: savings,
-              fromId: account.id,
-            ),
-          ),
-        ),
+      // 转入 / 转出：K1 可到 K1/K3/K4；K3、K4 只能「提现」到 K1。
+      // 信用卡策略 supportsTransfer=false，自动不生成这两个入口。
+      ..._transferActions(context, catalog, savings, account),
+      if (account.kind == AccountKind.liquid)
         AppFloatingAction(
           label: '余额调整',
           icon: AppIcons.balanceAdjust,
@@ -634,22 +670,8 @@ List<AppFloatingAction> _floatingActions(
             ),
           ),
         ),
-      ],
-      // 【本轮 / 契-15】K4：转账与「可用金额调整」都会同步增减净转入额
-      // （append 同事务维护），两个入口都复用通用弹层。
-      if (account.kind == AccountKind.investment) ...<AppFloatingAction>[
-        AppFloatingAction(
-          label: '账户转账',
-          icon: AppIcons.transfer,
-          onPressed: () => unawaited(
-            showAccountTransferSheet(
-              context,
-              catalog: catalog,
-              savings: savings,
-              fromId: account.id,
-            ),
-          ),
-        ),
+      // 【契-15】K4「可用金额调整」会同步增减净转入额（append 同事务维护）。
+      if (account.kind == AccountKind.investment)
         AppFloatingAction(
           label: '可用调整',
           icon: AppIcons.balanceAdjust,
@@ -661,7 +683,6 @@ List<AppFloatingAction> _floatingActions(
             ),
           ),
         ),
-      ],
       if (account.kind == AccountKind.credit) ...<AppFloatingAction>[
         AppFloatingAction(
           label: '还款',

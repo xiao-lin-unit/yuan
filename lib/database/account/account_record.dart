@@ -58,12 +58,14 @@ enum AccountKind {
 /// 设计文档 3.4 那句「信用卡流动资金默认为是」讲的是口径 A（额度可以
 /// 自由支配地去刷），与本表 is_liquid 取口径 B 不矛盾——不是同一件事。
 ///
-/// 代码上的落点（DDL CHECK + 两个业务 Controller 的 save 双保险）：
+/// 代码上的落点（DDL CHECK + AccountKindPolicy 策略 + Controller.save 三保险）：
 ///   · liquid      → is_liquid 恒 1；
 ///   · credit      → is_liquid 恒 0、include_in_net_worth 恒 0；
-///   · restricted  → 由用户决定；社保 / 公积金 [liquidLocked] 强制为 0。
-/// 冻结存款归 restricted，默认不计入可用余额，但允许手动改（3.5「其他
-/// 类型用户可手动改」）；社保 / 公积金连开关都锁死。
+///   · restricted  → is_liquid 恒 0，**默认否且不可修改**；
+///   · investment  → is_liquid 恒 0，**默认否且不可修改**。
+/// 取值统一由 `AccountKindPolicies.of(kind).isLiquidDefault` 决定，表单不再
+/// 渲染「计入可用余额」开关；社保 / 公积金的 [liquidLocked] 仍只用于绑定用途
+/// 三道锁，不再承担 is_liquid 的锁定职责。
 ///
 /// 【借呗单独说明】花呗是场景化信用赊销（类似虚拟信用卡，在支付时动用
 /// 额度）；借呗是现金贷，放款直接进银行卡，本质是「流动资金账户入账 +
@@ -286,7 +288,8 @@ class AccountRecord {
     this.minPaymentRate = 0.1,
     this.netTransferIn,
     this.note = '',
-    this.isLiquid = true,
+    // 默认否；K1 由 AccountKindPolicy 强制写 1，其余三类恒 0。
+    this.isLiquid = false,
     this.includeInNetWorth = true,
     this.sortOrder = 0,
     this.archived = false,

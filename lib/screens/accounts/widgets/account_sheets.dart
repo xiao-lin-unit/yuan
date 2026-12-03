@@ -7,6 +7,7 @@ import '../../../database/account/account_record.dart';
 import '../../../database/account/credit_card_rule.dart';
 import '../../../service/account_controller.dart';
 import '../../../service/credit_card_account_controller.dart';
+import '../../../service/core/account_kind_policy.dart';
 import '../../../service/savings_account_controller.dart';
 import '../../../styles/app_decorations.dart';
 import '../../../utils/money_format.dart';
@@ -28,8 +29,22 @@ import '../../../styles/sheet_tokens.dart';
 const String _kNameHint = '例如：工资卡、微信零钱、公积金';
 const int _kNameMaxLength = 12;
 const String _kNumberError = '请输入大于 0 的数值';
-const String _kTransferTip =
-    '资金在储蓄类账户之间划转，不计入收支，不影响本期结余。信用卡还款请使用还款功能。';
+const String _kIsLiquidHint =
+    '其他资金账户 / 投资账户不计入可用余额（否），此值不可修改。';
+
+/// 转账说明按「当前账户类别 + 方向」生成，候选范围与策略同源。
+String _transferTipFor(AccountKindPolicy policy, bool isOutwards) {
+  final String scope = (isOutwards
+          ? policy.outgoingTargets
+          : policy.incomingSources)
+      .map(accountKindLabel)
+      .join('、');
+  return isOutwards
+      ? '${policy.transferOutLabel}：当前账户固定为转出方，只可转入$scope账户。'
+          '资金划转不计入收支，不影响本期结余。'
+      : '转入：当前账户固定为转入方，只可从$scope账户转出。'
+          '资金划转不计入收支，不影响本期结余。';
+}
 const String _kAdjustTip =
     '差额将记录为一条「调整」流水，不计入收支，可随时追溯核对。';
 const String _kBindTip =
@@ -68,7 +83,8 @@ const String _kCreditAdjustTip =
 ///   · 信用卡                 → CreditCardAccountController；
 ///   · 查询 / 归档 / 删除     → AccountController（共享账本）。
 /// 储蓄类与信用卡的表单**不共用提交逻辑**：还款有独立表单，绝不把
-/// `showAccountRepaySheet` 转发成 `showAccountTransferSheet`。
+/// 转账按方向拆成「转入 / 转出」两个入口，共用同一个 Controller 接口与
+/// `AccountKindPolicy` 校验策略；信用卡还款仍是独立表单。
 /// ══════════════════════════════════════════════════════════════════
 
 /// ⑤ 新增账户第一步：选类型（三个彩色图标格，点击即选）。
@@ -216,11 +232,6 @@ Future<void> showAccountEditorSheet(
               ),
           ],
           if (kind == AccountKind.restricted) ...<SheetFormItem>[
-            SheetFormToggleItem(
-              key: 'isLiquid',
-              label: '计入可用余额',
-              initialValue: editing?.isLiquid ?? false,
-            ),
             SheetFormCustomItem(
               key: 'bindings',
               label: '绑定支出类型',
@@ -242,6 +253,14 @@ Future<void> showAccountEditorSheet(
               align: TextAlign.start,
             ),
           ],
+          // is_liquid 由策略决定：K3/K4 默认否、不可修改，表单不再渲染开关。
+          if (kind == AccountKind.restricted ||
+              kind == AccountKind.investment)
+            const SheetFormNoteItem(
+              key: 'isLiquidHint',
+              text: _kIsLiquidHint,
+              align: TextAlign.start,
+            ),
         ],
 
         // ── 信用卡专属：额度、账单周期、关联还款卡 ──────────────────
@@ -304,35 +323,56 @@ Future<void> showAccountEditorSheet(
   );
 }
 
-/// ① 储蓄类账户间转账（3.7）。**只走 SavingsAccountController**，
-/// 候选里不含信用卡；给信用卡还钱请用 [showAccountRepaySheet]。
+/// ① 账户间资金转移记录（3.7）——按方向拆成「转入 / 转出」两个入口。
 ///
-/// 【契约 2 的一处明确取舍】「从哪个账户 / 转到哪个账户」也是内容选择，
-/// 按契约 2 本该用 SelectSheetContent。但它是**表单里的一个字段**，再弹
-/// 一层 Sheet 就成了「弹窗里套弹窗」；契约 1 又规定修改/新增一律
-/// FormSheetContent。这里取「整个动作是一个表单」为主线，把两个选择器
-/// 做成内联下拉（SheetFormCustomItem），不新建任何 Sheet 组件。
+/// 【策略模式】固定端、候选项、入口文案全部由 `AccountKindPolicy` 决定：
+///   · 转入：默认**转入账户**是当前账户，不可修改，只选转出账户；
+///   · 转出：默认**转出账户**是当前账户，不可修改，只选转入账户
+///     （K3 / K4 的转出在界面上叫「提现」）。
+/// 候选只列策略允许的类别；两端最终统一交给
+/// [SavingsAccountController.transfer]（**同一个接口**），由
+/// `AccountKindPolicies.of(kind).validateTransfer` 做转账前的类别校验。
+/// 这样页面、Controller、DDL 三处不会各写一份「哪类能转到哪类」。
+///
+/// 【同一功能一个入口】K1 可转出到 K1/K3/K4；K3、K4 只能「提现」到 K1；
+/// 信用卡不参与（策略 `supportsTransfer=false`）。新增类别只改策略文件。
 Future<void> showAccountTransferSheet(
   BuildContext context, {
   required AccountController catalog,
   required SavingsAccountController savings,
-  int? fromId,
+  required AccountRecord account,
+  required AccountTransferDirection direction,
 }) async {
-  final formController = FormSheetController();
-  // 信用卡不参与转账：它的「进钱」是还款，规则相反。
-  final List<AccountRecord> savingsAccounts = catalog.all
-      .where((AccountRecord r) =>
-          !r.isDeleted && !r.archived && r.kind != AccountKind.credit)
+  final AccountKindPolicy policy = AccountKindPolicies.of(account.kind);
+  if (!policy.supportsTransfer) {
+    throw StateError('信用卡账户不参与账户转账，还款请使用还款功能');
+  }
+  final bool isOutwards =
+      direction == AccountTransferDirection.outwards;
+  final String actionLabel =
+      isOutwards ? policy.transferOutLabel : policy.transferInLabel;
+  final Set<AccountKind> allowed =
+      isOutwards ? policy.outgoingTargets : policy.incomingSources;
+  // 对手账户只列策略允许的类别；自己、已软删 / 已归档一律排除。
+  final List<AccountRecord> candidates = catalog.all
+      .where(
+        (AccountRecord r) =>
+            !r.isDeleted &&
+            !r.archived &&
+            r.id != account.id &&
+            allowed.contains(r.kind),
+      )
       .toList(growable: false);
+  final formController = FormSheetController();
 
   await AppSheetShell.show<SheetFormValues>(
     context,
     header: SheetHeader(
-      title: '账户转账',
+      title: actionLabel,
       centered: true,
       leading: const SheetCancelAction(),
       trailing: SheetTextAction(
-        label: '确认转账',
+        label: '确认$actionLabel',
         emphasized: true,
         onTap: formController.submit,
       ),
@@ -342,45 +382,46 @@ Future<void> showAccountTransferSheet(
       onSubmit: (SheetFormValues values) => _transfer(
         savings: savings,
         values: values,
-        fallbackFrom: fromId,
+        account: account,
+        direction: direction,
       ),
       items: <SheetFormItem>[
+        // 固定端：只读展示 + initialValue 写入表单值，不提供下拉，不可修改。
         SheetFormCustomItem(
-          key: 'from',
-          label: '转出账户',
+          key: isOutwards ? 'from' : 'to',
+          label: isOutwards ? '转出账户' : '转入账户',
+          initialValue: account.id,
           builder: (BuildContext ctx, ValueChanged<Object?> onChanged) =>
-              _AccountPickerField(
-            accounts: savingsAccounts,
-            initialId: fromId,
-            hint: '请选择转出账户',
-            onChanged: onChanged,
-          ),
+              _FixedAccountField(account: account),
         ),
+        // 活动端：只列策略允许的类别。
         SheetFormCustomItem(
-          key: 'to',
-          label: '转入账户',
+          key: isOutwards ? 'to' : 'from',
+          label: isOutwards ? '转入账户' : '转出账户',
           builder: (BuildContext ctx, ValueChanged<Object?> onChanged) =>
               _AccountPickerField(
-            accounts: savingsAccounts,
-            hint: '请选择转入账户',
+            accounts: candidates,
+            hint: '请选择${isOutwards ? '转入' : '转出'}账户',
             onChanged: onChanged,
           ),
         ),
         SheetFormSingleLineTextItem(
           key: 'amount',
-          label: '转账金额',
+          label: isOutwards ? '$actionLabel金额' : '转入金额',
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           validator: (String v) =>
               (double.tryParse(v.trim()) ?? 0) <= 0 ? _kNumberError : null,
         ),
-        const SheetFormSingleLineTextItem(
+        SheetFormSingleLineTextItem(
           key: 'note',
           label: '备注',
-          hint: '（可选）例如：转入微信零钱',
+          hint: isOutwards
+              ? '（可选）例如：转到工资卡'
+              : '（可选）例如：从工资卡转入',
         ),
-        const SheetFormNoteItem(
+        SheetFormNoteItem(
           key: 'transferTip',
-          text: _kTransferTip,
+          text: _transferTipFor(policy, isOutwards),
           align: TextAlign.start,
         ),
       ],
@@ -997,12 +1038,8 @@ Future<void> _saveSavings({
       kind == AccountKind.investment && editing == null
           ? (transferInText.isEmpty ? null : double.tryParse(transferInText))
           : null;
-  final bool isLiquid = type.liquidLocked
-      ? false
-      : (values.contains('isLiquid')
-          ? values.flag('isLiquid')
-          : kind == AccountKind.liquid);
-
+  // is_liquid 不再从表单读取：由 AccountKindPolicies.of(kind) 在 Controller
+  // 里统一决定（K1 恒 true、K3/K4 恒 false，四类都不可修改）。
   await savings.save(
     id: editing?.id,
     kind: kind,
@@ -1011,7 +1048,6 @@ Future<void> _saveSavings({
     initialBalance: initial,
     openingTransferIn: openingTransferIn,
     note: values.text('note'),
-    isLiquid: isLiquid,
     includeInNetWorth: editing?.includeInNetWorth ?? true,
     // 社保账户不可编辑绑定（3.5）：表单里标签仍可见（因为「具体类型」
     // 是运行时下拉），所以提交时按最终选中的形态清空，避免写出一条
@@ -1058,13 +1094,22 @@ Future<void> _saveCreditCard({
 Future<void> _transfer({
   required SavingsAccountController savings,
   required SheetFormValues values,
-  required int? fallbackFrom,
+  required AccountRecord account,
+  required AccountTransferDirection direction,
 }) async {
-  final int? from = values.raw('from') as int? ?? fallbackFrom;
+  final int? from = values.raw('from') as int?;
   final int? to = values.raw('to') as int?;
+  final bool isOutwards =
+      direction == AccountTransferDirection.outwards;
   if (from == null || to == null) {
-    throw StateError('请选择转出账户与转入账户');
+    throw StateError('请选择${isOutwards ? '转入' : '转出'}账户');
   }
+  // 固定端不可修改：即使有人手改了表单值，也在这里挡回去。
+  final int? fixed = isOutwards ? from : to;
+  if (fixed != account.id) {
+    throw StateError('当前账户固定为${isOutwards ? '转出' : '转入'}方，不可修改');
+  }
+  // 同一个接口：类别校验由 SavingsAccountController 内的策略完成。
   await savings.transfer(
     fromId: from,
     toId: to,
@@ -1330,6 +1375,37 @@ class _TypeFieldState extends State<_TypeField> {
             setState(() => _value = v);
             widget.onChanged(v);
           },
+        ),
+      );
+}
+
+/// 转账表单里的「固定端」账户：只读展示当前账户，不提供下拉。
+/// 初值由 [SheetFormCustomItem.initialValue] 写进表单值，提交时由
+/// [_transfer] 再校验一次，保证「默认端 = 当前账户且不可修改」。
+class _FixedAccountField extends StatelessWidget {
+  const _FixedAccountField({required this.account});
+
+  final AccountRecord account;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        decoration: AppDecorations.field(context),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacingSpec.gapSm,
+          vertical: AppSpacingSpec.gapXs,
+        ),
+        child: Row(
+          children: <Widget>[
+            Expanded(
+              child: Text(
+                '${account.name} · ${MoneyFormat.yuan0(account.balance)}',
+                style: context.appText.body,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(width: AppSpacingSpec.gapXs),
+            Text('当前账户 · 不可修改', style: context.appText.caption),
+          ],
         ),
       );
 }

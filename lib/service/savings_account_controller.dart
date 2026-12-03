@@ -4,6 +4,7 @@ import '../database/account/account_dao.dart';
 import '../database/account/account_entry_dao.dart';
 import '../database/account/account_record.dart';
 import 'account_controller.dart';
+import 'core/account_kind_policy.dart';
 import 'core/account_ledger.dart';
 import 'core/entity_registry.dart';
 import 'core/uniqueness_service.dart';
@@ -11,11 +12,10 @@ import 'core/unit_of_work.dart';
 
 /// 储蓄类账户的业务处理器：**流动资金账户 + 其他资金账户**。
 ///
-/// 【为什么这两类共用一个 Controller】它们都是「卡里有多少钱」的账户：
-/// 入账钱变多、出账钱变少，累计值规则同为 [AccountBalanceRule.savings]
-/// （余额 = 期初 + Σ入账 − Σ出账）。差别只是「其他资金账户」多一组
-/// 绑定用途、且 `is_liquid` 默认否，属于同一套逻辑里的字段差异，不是
-/// 两套逻辑。
+/// 【为什么三类共用一个 Controller】K1 / K3 / K4 都是「卡里有多少钱」的
+/// 账户：入账钱变多、出账钱变少，累计值规则同为 [AccountBalanceRule.savings]
+/// （余额 = 期初 + Σ入账 − Σ出账）。差别（绑定用途、净转入额、is_liquid
+/// 取值、转账方向）一律由 `AccountKindPolicy` 分派，不是三套逻辑。
 ///
 /// 【与 CreditCardAccountController 的关系】两者的**校验与文案**各自
 /// 留在各自文件里，读一个文件就能看全一种账户的全部行为；但**写库动作
@@ -66,8 +66,9 @@ class SavingsAccountController {
   /// 【本类别专属校验】
   ///   · 拒绝 `kind == credit`（信用卡交给 CreditCardAccountController）；
   ///   · [type] 必须出现在 [AccountType.allowedTypesFor] 的储蓄类清单里；
-  ///   · 流动资金账户 `is_liquid` 恒 true（DDL 也有 CHECK）；
-  ///   · 社保 / 公积金强制不计入可用余额；
+  ///   · `is_liquid` 由 `AccountKindPolicies.of(kind).isLiquidDefault` 决定，
+  ///     K1 恒 true、K3/K4 恒 false，**四类都不可由用户修改**（DDL 也有 CHECK）；
+  ///   · 社保 / 公积金的绑定用途三道锁不变；
   ///   · 绑定用途只对「其他资金账户」写。
   Future<int> save({
     int? id,
@@ -77,7 +78,6 @@ class SavingsAccountController {
     double initialBalance = 0,
     double? openingTransferIn,
     String note = '',
-    bool? isLiquid,
     bool? includeInNetWorth,
     Set<int> bindingIds = const <int>{},
     String bookId = AccountDao.defaultBookId,
@@ -104,10 +104,9 @@ class SavingsAccountController {
       throw StateError('不能把信用卡账户改成储蓄类账户');
     }
     final DateTime now = DateTime.now();
-    final bool liquid = type.liquidLocked
-        ? false
-        : (isLiquid ??
-            (kind == AccountKind.liquid ? true : old?.isLiquid ?? false));
+    // 【策略模式】四类 is_liquid 一律取策略默认值，不读表单、不读旧值：
+    // K1 恒 1，K2/K3/K4 恒 0。编辑旧脏数据时也会被纠正回定稿口径。
+    final bool liquid = AccountKindPolicies.of(kind).isLiquidDefault;
     final bool inNetWorth =
         includeInNetWorth ?? old?.includeInNetWorth ?? true;
 
@@ -184,13 +183,17 @@ class SavingsAccountController {
     return savedId;
   }
 
-  /// 账户间转账（3.7）。**只在储蓄类账户之间**，信用卡不参与：
+  /// 账户间转账（3.7）——**全库同一个接口**，不同类别的账户校验走不同策略。
   /// 给信用卡还钱是 [CreditCardAccountController.repay]，不是转账。
   ///
   /// 【工作逻辑】转出 / 转入两条流水由 [AccountLedger.transfer] 组合
   /// 同一个出账接口与入账接口生成，共用 group id、同处一个事务；
   /// 两端余额要么全变、要么全回滚（附录 A）。
-  /// 边界：两端相同、金额 ≤ 0、任一端不存在或属于信用卡都拦。
+  /// 【策略分派】通用拦截（两端相同 / 金额 ≤ 0 / 账户不存在）留在本接口，
+  /// 「哪类账户能转到哪类」交给 `AccountKindPolicies.of(kind).validateTransfer`：
+  /// K1 可转出到 K1/K3/K4；K3、K4 只能「提现」到 K1；K2 不参与。
+  /// 详情页与弹层用同一策略的 `outgoingTargets` / `incomingSources` 生成候选，
+  /// 这里是最后一道兜底，绕过页面直调本接口也拦得住。
   Future<void> transfer({
     required int fromId,
     required int toId,
@@ -203,9 +206,8 @@ class SavingsAccountController {
     final AccountRecord? from = await dao.byId(db, fromId);
     final AccountRecord? to = await dao.byId(db, toId);
     if (from == null || to == null) throw StateError('账户不存在或已删除');
-    if (from.kind == AccountKind.credit || to.kind == AccountKind.credit) {
-      throw StateError('信用卡账户不参与账户转账，还款请使用还款功能');
-    }
+    // 【策略模式】转账前的类别校验：同一接口、不同策略。
+    AccountKindPolicies.of(from.kind).validateTransfer(from: from, to: to);
 
     final DateTime at = occurredAt ?? DateTime.now();
     await uow.run(
