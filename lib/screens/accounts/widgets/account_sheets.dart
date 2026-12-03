@@ -316,7 +316,7 @@ Future<void> showAccountEditorSheet(
         const SheetFormSingleLineTextItem(
           key: 'note',
           label: '备注',
-          hint: '例如：工资入账账户 / 房租储蓄',
+          hint: '',
         ),
       ],
     ),
@@ -416,8 +416,8 @@ Future<void> showAccountTransferSheet(
           key: 'note',
           label: '备注',
           hint: isOutwards
-              ? '（可选）例如：转到工资卡'
-              : '（可选）例如：从工资卡转入',
+              ? ''
+              : '',
         ),
         SheetFormNoteItem(
           key: 'transferTip',
@@ -512,7 +512,7 @@ Future<void> showAccountRepaySheet(
         const SheetFormSingleLineTextItem(
           key: 'note',
           label: '备注',
-          hint: '（可选）例如：本月账单全额还款',
+          hint: '',
         ),
         const SheetFormNoteItem(
           key: 'repayTip',
@@ -567,7 +567,7 @@ Future<void> showAccountCreditSpendSheet(
         const SheetFormSingleLineTextItem(
           key: 'note',
           label: '备注',
-          hint: '（可选）例如：超市购物',
+          hint: '',
         ),
         const SheetFormNoteItem(
           key: 'creditRuleTip',
@@ -627,7 +627,7 @@ Future<void> showAccountAdjustSheet(
         SheetFormMultiLineTextItem(
           key: 'reason',
           label: '调整原因',
-          hint: '例如：银行扣收年费，未同步记录',
+          hint: '',
           minLines: 2,
           maxLines: 2,
           showCounter: false,
@@ -689,7 +689,7 @@ Future<void> showAccountCreditAdjustSheet(
         SheetFormMultiLineTextItem(
           key: 'reason',
           label: '校准原因',
-          hint: '例如：账单金额与本地记录不一致',
+          hint: '',
           minLines: 2,
           maxLines: 2,
           showCounter: false,
@@ -1404,7 +1404,7 @@ class _FixedAccountField extends StatelessWidget {
               ),
             ),
             const SizedBox(width: AppSpacingSpec.gapXs),
-            Text('当前账户 · 不可修改', style: context.appText.caption),
+            Text('', style: context.appText.caption),
           ],
         ),
       );
