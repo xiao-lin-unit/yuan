@@ -543,6 +543,10 @@ String? Function(String)? _validatorOf(AzFieldSpec f) {
       if (f.required && f.kind == AzFieldKind.money && d <= 0) {
         return '${f.label}必须大于 0';
       }
+      // 留空写 NULL 的列，填了值就必须 > 0，否则照样触发 CHECK 约束。
+      if (f.emptyAsNull && f.kind == AzFieldKind.money && d <= 0) {
+        return '${f.label}须大于 0，或留空';
+      }
       return null;
     }
     if (f.kind == AzFieldKind.integer) {
@@ -555,7 +559,7 @@ String? Function(String)? _validatorOf(AzFieldSpec f) {
 
 /// 表单值 → 写库 Map：按字段所属表分成主表 / 次表两份。
 /// 【所属模块】screens/ledger · 新增表单
-/// 【实现功能】金额写 String、整数写 int、百分数 /100 写 REAL、日期写毫秒、外键写 id 或 null、开关写 0/1。
+/// 【实现功能】金额写 String、整数写 int、百分数 /100 写 REAL、日期写毫秒、外键写 id 或 null、开关写 0/1；emptyAsNull 列留空写 NULL。
 /// 【使用限制】不在这里做业务计算；判别列与系统列由 AzWriteController 补，不得出现在本方法返回值里。
 /// 【入参与结果】收策略与表单值；返回 AzEntryDraft。
 /// 【异常与调用方处理】不抛异常；非法数字按 0 / '0' 兜底，由业务层拒绝保存。
@@ -585,7 +589,10 @@ AzEntryDraft _collectPolicy(AzTypePolicy policy, SheetFormValues values) {
         target[f.column] = int.tryParse(text) ?? 0;
         break;
       case AzFieldKind.money:
-        target[f.column] = text.isEmpty ? '0' : text;
+        // DDL「可空但必须 > 0」的列：留空写 NULL 才合法，写 '0' 会被 CHECK 拒绝。
+        target[f.column] = text.isEmpty
+            ? (f.emptyAsNull ? null : '0')
+            : text;
         break;
       case AzFieldKind.choice:
         target[f.column] = text.isEmpty

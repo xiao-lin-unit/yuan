@@ -5,6 +5,7 @@ import '../../database/ledger/az_dao.dart';
 import '../../database/ledger/az_math.dart';
 import '../../database/ledger/az_record.dart';
 import '../../database/ledger/az_schema.dart';
+import '../../service/core/az_type_policy.dart';
 import '../../service/core/entity_registry.dart';
 import '../../service/core/lifecycle_service.dart';
 import '../../service/core/uniqueness_service.dart';
@@ -94,6 +95,43 @@ class AzWriteController {
   /// 负债侧功能接口（IF-Z13~Z23），只由本 Controller 与跨模块编排服务调用。
   final AzLiabilityService liability;
 
+  /// 按策略声明算出次表汇总列（如股票 / 基金的持仓成本）。
+  /// 【所属模块】service/ledger · 资债写入口
+  /// 【实现功能】以数据库现有行 + 本次提交值为基准，按 subComputed 的「两列相乘 + 若干列相加」算出目标列，编辑时同步重算。
+  /// 【使用限制】只在写库前调用；multiply 与 add 的列必须来自同一次表；金额按两位小数 TEXT 写。
+  /// 【入参与结果】收 spec / subValues / 可选 existing；返回补齐计算列的新 Map，不修改入参。
+  /// 【异常与调用方处理】非数字按 0 计；不抛异常；缺列由 DDL DEFAULT 兜底。
+  Map<String, Object?> _applyComputed(
+    AzTypeSpec spec,
+    Map<String, Object?> sub, {
+    AzRecord? existing,
+  }) {
+    final AzTypePolicy? policy = AzTypePolicies.maybeOf(spec.code);
+    if (policy == null || policy.subComputed.isEmpty) return sub;
+    final Map<String, Object?> base = <String, Object?>{
+      if (existing != null) ...existing.fields,
+      ...sub,
+    };
+    final Map<String, Object?> out = <String, Object?>{...sub};
+    for (final AzComputedSpec c in policy.subComputed) {
+      double v = 1;
+      for (final String k in c.multiply) {
+        v *= _asNum(base[k]);
+      }
+      for (final String k in c.add) {
+        v += _asNum(base[k]);
+      }
+      out[c.column] = v.toStringAsFixed(2);
+    }
+    return out;
+  }
+
+  static double _asNum(Object? v) {
+    if (v == null) return 0;
+    if (v is num) return v.toDouble();
+    return double.tryParse(v.toString().trim()) ?? 0;
+  }
+
   /// 【所属模块】service/ledger · 资债写入口
   /// 【实现功能】补系统列：主表补 book_id / 排序 / 归档，主表与次表都补留痕三件套；判别列与外键由调用方填入。
   /// 【使用限制】只在写库前调用；次表没有 book_id / sort_order / archived，必须传 isMain=false；金额列传 String，不在这里做类型转换。
@@ -144,6 +182,8 @@ class AzWriteController {
           effMain = normalized['main']! as Map<String, Object?>;
           effSub = normalized['sub']! as Map<String, Object?>;
         }
+        // 汇总列（持仓成本等）在落库前由策略声明算出，表单不重复问用户。
+        effSub = _applyComputed(spec, effSub);
         final Map<String, Object?> mainInput = <String, Object?>{
           ...effMain,
           spec.discriminatorColumn: spec.code,
@@ -205,8 +245,15 @@ class AzWriteController {
         if (subValues.isNotEmpty) {
           final AzRecord? sub = catalog.data.subFor(id, spec.subTable);
           if (sub != null) {
-            await dao.update(txn, spec.subTable, sub.id,
-                <String, Object?>{...subValues, 'updated_at': DateTime.now().millisecondsSinceEpoch});
+            await dao.update(
+              txn,
+              spec.subTable,
+              sub.id,
+              <String, Object?>{
+                ..._applyComputed(spec, subValues, existing: sub),
+                'updated_at': DateTime.now().millisecondsSinceEpoch,
+              },
+            );
           }
         }
       },

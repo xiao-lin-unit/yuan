@@ -2,7 +2,7 @@
 /// 资债类型策略：把「这一类在界面上问什么、写哪张表、怎么转成 DDL 值」
 /// 收成一份编译期常量；页面只读策略，不再按 DDL 列平铺输入框。
 /// 【所属模块】service/core · 资债类型策略
-/// 【实现功能】为 A3~A11 / 贷款 / 分期 各登记一份录入字段清单、金额展示口径与可用动作；外键一律登记为选择器，不登记成手填 id。
+/// 【实现功能】为 A3~A11 / 贷款 / 分期 各登记一份录入字段清单、金额展示口径与可用动作；外键一律登记为选择器，不登记成手填 id；「可空但>0」列标记 emptyAsNull，汇总列由 subComputed 声明式计算。
 /// 【使用限制】纯数据、不读库、不依赖 Flutter 与 screens；字段名必须来自 AzSchema.tableColumns；新增类型必须补一条 const 策略并在 of() 的 switch 里登记，漏补即编译期报错。
 /// 【入参与结果】AzTypePolicies.of(code) 收类型编码返回不可变 AzTypePolicy；maybeOf 未登记返回 null；all 按 AzSchema.types 顺序返回全部策略。
 /// 【异常与调用方处理】of() 对未登记编码抛 ArgumentError；调用方必须先判 maybeOf / 用已登记编码，不得把 null 当有效策略渲染表单。
@@ -58,6 +58,7 @@ class AzFieldSpec {
     this.options = const <AzChoiceOption>[],
     this.accountKinds = const <String>{},
     this.assetKinds = const <String>{},
+    this.emptyAsNull = false,
   });
 
   final String column;
@@ -70,6 +71,28 @@ class AzFieldSpec {
   final Set<String> accountKinds;
   final Set<String> assetKinds;
 
+  /// 金额留空时写 NULL 而不是 '0'。仅用于 DDL「可空但必须 > 0」的列；
+  /// 这类列写 '0' 会被 CHECK 约束拒绝，是新增报错的隐蔽来源。
+  final bool emptyAsNull;
+
+}
+
+/// 一条由软件算出的次表列（用户不填，编辑时也不重置）。
+/// 【所属模块】service/core · 资债类型策略
+/// 【实现功能】声明「目标列 = multiply 两列相乘 + add 各列之和」，由 AzWriteController 在写库前一次性算出。
+/// 【使用限制】纯数据；multiply 必须恰好两列且都在同一次表里；add 列缺失按 0 计。
+/// 【入参与结果】构造收 column / multiply / add；消费方只读。
+/// 【异常与调用方处理】不抛异常；调用方需保证列名已登记在对应次表。
+class AzComputedSpec {
+  const AzComputedSpec(
+    this.column,
+    this.multiply, {
+    this.add = const <String>[],
+  });
+
+  final String column;
+  final List<String> multiply;
+  final List<String> add;
 }
 
 /// 一个具体类型的界面与写入策略。
@@ -88,6 +111,7 @@ class AzTypePolicy {
     this.infoColumns = const <String>[],
     this.actions = const <String>[],
     this.subDefaults = const <String, Object?>{},
+    this.subComputed = const <AzComputedSpec>[],
   });
 
   final String code;
@@ -99,7 +123,11 @@ class AzTypePolicy {
   final List<String> actions;
 
   /// 新建时由软件写入次表的初始值（汇总列的 0），用户不填、编辑时不重置。
+  /// 【注意】CHECK>0 的列绝不能放 '0' 到这里，SQLite 会直接拒绝插入。
   final Map<String, Object?> subDefaults;
+
+  /// 写库前由软件按已填字段算出的次表列（如股票持仓成本）。
+  final List<AzComputedSpec> subComputed;
 
   List<AzFieldSpec> get mainFields => fields
       .where((AzFieldSpec f) => f.onMain)
@@ -193,11 +221,19 @@ class AzTypePolicies {
     label: '股票',
     iconKey: 'finance',
     amountLabel: '持仓成本',
-    subDefaults: <String, Object?>{
-      'cost_price': '0',
-      'total_quantity': '0',
-    },
-    infoColumns: <String>['code', 'current_price', 'total_cost', 'total_quantity'],
+    // 持仓成本 = 成本单价 × 持股数量 + 佣金 + 印花税，用户不重复填。
+    // 之前 subDefaults 给 cost_price / total_quantity 塞 '0'，
+    // 与 DDL 的 CHECK (> 0) 直接冲突，是「新增股票报错」的根因。
+    subComputed: <AzComputedSpec>[
+      AzComputedSpec(
+        'total_cost',
+        <String>['cost_price', 'total_quantity'],
+        add: <String>['total_commission', 'total_stamp_tax'],
+      ),
+    ],
+    infoColumns: <String>[
+      'code', 'cost_price', 'total_quantity', 'current_price', 'total_cost',
+    ],
     actions: <String>['edit', 'archive', 'delete'],
     fields: <AzFieldSpec>[
       AzFieldSpec(
@@ -220,7 +256,6 @@ class AzTypePolicies {
         label: '绑定的投资账户',
         kind: AzFieldKind.account,
         onMain: true,
-        required: true,
         accountKinds: <String>{'investment'},
       ),
       AzFieldSpec(
@@ -231,8 +266,41 @@ class AzTypePolicies {
       ),
       AzFieldSpec(column: 'code', label: '证券代码', kind: AzFieldKind.text),
       AzFieldSpec(
+        column: 'cost_price',
+        label: '成本单价',
+        kind: AzFieldKind.money,
+        required: true,
+      ),
+      AzFieldSpec(
+        column: 'total_quantity',
+        label: '持股数量',
+        kind: AzFieldKind.money,
+        required: true,
+      ),
+      AzFieldSpec(
+        column: 'total_commission',
+        label: '累计佣金',
+        kind: AzFieldKind.money,
+      ),
+      AzFieldSpec(
         column: 'current_price',
         label: '当前单价',
+        kind: AzFieldKind.money,
+        emptyAsNull: true,
+      ),
+      AzFieldSpec(
+        column: 'total_stamp_tax',
+        label: '累计印花税',
+        kind: AzFieldKind.money,
+      ),
+      AzFieldSpec(
+        column: 'total_dividend_tax',
+        label: '累计红利税',
+        kind: AzFieldKind.money,
+      ),
+      AzFieldSpec(
+        column: 'confirmed_income',
+        label: '确认收入',
         kind: AzFieldKind.money,
       ),
     ],
@@ -243,11 +311,16 @@ class AzTypePolicies {
     label: '基金',
     iconKey: 'finance',
     amountLabel: '持仓成本',
-    subDefaults: <String, Object?>{
-      'quantity': '0',
-      'cost_nav': '0',
-    },
-    infoColumns: <String>['code', 'current_nav', 'quantity', 'has_lock_period'],
+    // 与股票同源的问题：quantity / cost_nav 原先被 subDefaults 写成 '0'，
+    // 违反 CHECK (> 0)；current_nav / quantity / cost_nav 三列都是
+    // NOT NULL 且 > 0，必须让用户填，不能靠 0 兜底。
+    subComputed: <AzComputedSpec>[
+      AzComputedSpec('total_cost', <String>['cost_nav', 'quantity']),
+    ],
+    infoColumns: <String>[
+      'code', 'current_nav', 'quantity', 'cost_nav', 'total_cost',
+      'has_lock_period',
+    ],
     actions: <String>['edit', 'archive', 'delete'],
     fields: <AzFieldSpec>[
       AzFieldSpec(
@@ -289,6 +362,29 @@ class AzTypePolicies {
         column: 'current_nav',
         label: '当前净值',
         kind: AzFieldKind.money,
+        required: true,
+      ),
+      AzFieldSpec(
+        column: 'quantity',
+        label: '持有份额',
+        kind: AzFieldKind.money,
+        required: true,
+      ),
+      AzFieldSpec(
+        column: 'cost_nav',
+        label: '成本净值',
+        kind: AzFieldKind.money,
+        required: true,
+      ),
+      AzFieldSpec(
+        column: 'total_redemption_fee',
+        label: '累计赎回费',
+        kind: AzFieldKind.money,
+      ),
+      AzFieldSpec(
+        column: 'confirmed_income',
+        label: '确认收入',
+        kind: AzFieldKind.money,
       ),
       AzFieldSpec(
         column: 'has_lock_period',
@@ -300,6 +396,7 @@ class AzTypePolicies {
         column: 'lock_value',
         label: '封闭期数值',
         kind: AzFieldKind.money,
+        emptyAsNull: true,
       ),
       AzFieldSpec(
         column: 'lock_unit',
@@ -358,6 +455,7 @@ class AzTypePolicies {
         column: 'cycle_value',
         label: '周期数值',
         kind: AzFieldKind.money,
+        emptyAsNull: true,
       ),
       AzFieldSpec(
         column: 'cycle_unit',
@@ -374,6 +472,7 @@ class AzTypePolicies {
         column: 'income_amount',
         label: '到期收入金额',
         kind: AzFieldKind.money,
+        emptyAsNull: true,
       ),
     ],
   );
@@ -422,6 +521,7 @@ class AzTypePolicies {
         column: 'current_value',
         label: '当前估值',
         kind: AzFieldKind.money,
+        required: true,
       ),
       AzFieldSpec(column: 'bought_at', label: '购入日期', kind: AzFieldKind.date),
       AzFieldSpec(
@@ -482,6 +582,7 @@ class AzTypePolicies {
         column: 'current_value',
         label: '当前估值',
         kind: AzFieldKind.money,
+        required: true,
       ),
       AzFieldSpec(column: 'bought_at', label: '购入日期', kind: AzFieldKind.date),
     ],
@@ -526,11 +627,13 @@ class AzTypePolicies {
         column: 'current_quantity',
         label: '当前数量',
         kind: AzFieldKind.money,
+        required: true,
       ),
       AzFieldSpec(
         column: 'current_unit_price',
         label: '当前单价',
         kind: AzFieldKind.money,
+        required: true,
       ),
     ],
   );
@@ -578,6 +681,7 @@ class AzTypePolicies {
         column: 'current_value',
         label: '当前估值',
         kind: AzFieldKind.money,
+        emptyAsNull: true,
       ),
     ],
   );
@@ -621,6 +725,7 @@ class AzTypePolicies {
         column: 'current_value',
         label: '当前估值',
         kind: AzFieldKind.money,
+        emptyAsNull: true,
       ),
     ],
   );

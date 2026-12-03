@@ -49,23 +49,34 @@ class AzMath {
   const AzMath._();
 
   /// 【所属模块】database/ledger · 资债统计
-  /// 【实现功能】从一条主表行 + 其次表行里挑一个用于展示的金额：优先当前估值 / 剩余待还本金 / 总成本 / 金额类列；home 页条目也调它。
+  /// 【实现功能】判断候选金额列是否有可展示的值（NULL / 空串视为无值）。
+  /// 【使用限制】只读；只供 valueOf 内部使用。
+  /// 【入参与结果】收任意单元格值；返回 bool。
+  /// 【异常与调用方处理】不抛异常。
+  static bool _hasValue(Object? v) =>
+      v != null && v.toString().trim().isNotEmpty;
+
+  /// 【所属模块】database/ledger · 资债统计
+  /// 【实现功能】从一条主表行 + 其次表行里挑一个用于展示的金额：优先当前估值 / 剩余待还本金 / 总成本 / 金额类列；跳过 NULL / 空串候选；home 页条目也调它。
   /// 【使用限制】只读；返回值只用于展示与小计，不写回数据库。
   /// 【入参与结果】收 data / main / spec；返回 double。
   /// 【异常与调用方处理】不抛异常；无可用列返回 0。
   static double valueOf(AzData data, AzRecord main, AzTypeSpec spec) {
     final AzRecord? sub = data.subFor(main.id, spec.subTable);
+    // 候选列里有些是「可空但 > 0」（当前估值、到期收入等），留空时库里是
+    // NULL。旧写法只要 key 存在就返回 money()=0，会把有投入金额的记录显示成 ¥0。
     const List<String> keys = <String>[
       'current_value', 'remaining_principal', 'total_cost', 'installment_amount',
-      'loan_amount', 'amount', 'income_amount', 'confirmed_repaid',
+      'loan_amount', 'amount', 'invest_amount', 'income_amount',
+      'confirmed_repaid', 'cost',
     ];
     if (sub != null) {
       for (final String k in keys) {
-        if (sub.fields.containsKey(k)) return sub.money(k);
+        if (_hasValue(sub.fields[k])) return sub.money(k);
       }
     }
     for (final String k in keys) {
-      if (main.fields.containsKey(k)) return main.money(k);
+      if (_hasValue(main.fields[k])) return main.money(k);
     }
     return 0;
   }
