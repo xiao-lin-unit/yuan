@@ -111,7 +111,7 @@ class AssetDetailScreen extends StatelessWidget {
                 emphasized: true,
                 label: '当前估值 / 成本',
                 value: MoneyFormat.yuan0(amount),
-                caption: '按次表当前估值或成本展示，不讨论增值贬值。',
+                caption: '',
                 accent: null,
                 // 资产页单独定主角：次要指标放与主角同源的「总收益」，
                 // 而不是把已经在信息网格里出现过的「类型」再摆一遍。
@@ -119,7 +119,6 @@ class AssetDetailScreen extends StatelessWidget {
                   AppInfoItem(
                     label: '总收益',
                     value: MoneyFormat.yuan(row.money('total_gain')),
-                    tip: '主表登记的累计收益，按当前记录原值展示。',
                   ),
                   AppInfoItem(
                     label: '状态',

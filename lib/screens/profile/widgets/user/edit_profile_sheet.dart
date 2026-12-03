@@ -17,7 +17,6 @@ const int _kSubMaxLines = 3;
 const int _kSubMinLines = 2;
 const String _kNameHint = '怎么称呼你？';
 const String _kSubHint = '一句话介绍自己，例如：月薪族，正在攒钱买车';
-const String _kPrivacyNote = '头像仅保存在本设备，不会上传云端。';
 const String _kEmptyNameError = '昵称不能为空';
 const String _kSheetTitle = '编辑资料';
 const String _kSaveLabel = '保存';
@@ -110,10 +109,6 @@ Future<void> showEditProfileSheet(
         ),
 
         // ④ 说明小字
-        const SheetFormNoteItem(
-          key: 'privacyNote',
-          text: _kPrivacyNote,
-        ),
       ],
     ),
   );

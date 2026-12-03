@@ -16,8 +16,6 @@ import '../../service/account_controller.dart';
 import 'widgets/az_cards.dart';
 
 // ── 页面私有文案（样式一律走全局层）─────────────────────────────
-const String _kTypeHint = '按类型组排列，选一次类型后只填这一类专属字段。';
-const String _kFormNote = '金额按元填写，可带两位小数；日期填 YYYY-MM-DD；不填的金额按 0 记。';
 const String _kDeleteDesc = '删除后进入回收站，主表与次表记录都会保留，只是不再显示。';
 
 /// 一次新增 / 编辑提交上来的字段值。
@@ -145,7 +143,6 @@ Future<AzTypeSpec?> showAzTypeSheet(BuildContext context, {required String side}
     child: CategorySheetContent<AzTypeSpec>(
       categories: categories,
       allLabel: '全部类型',
-      hint: _kTypeHint,
     ),
   );
 }
@@ -191,14 +188,7 @@ Future<AzEntryDraft?> showAzEntrySheet(
       controller: controller,
       items: <SheetFormItem>[
         ..._itemsFor(mainCols, main),
-        if (subCols.isNotEmpty)
-          const SheetFormNoteItem(
-            key: '_sub_divider',
-            text: '以下为该类型专属信息。',
-            centered: false,
-          ),
         ..._itemsFor(subCols, sub),
-        const SheetFormNoteItem(key: '_note', text: _kFormNote),
       ],
     ),
   );
@@ -271,12 +261,6 @@ Future<AzRepaySheetResult?> showAzRepaySheet(
             return null;
           },
         ),
-        SheetFormNoteItem(
-          key: '_repay_hint',
-          text: '当期应还约 ${suggestedAmount.toStringAsFixed(2)} 元；'
-              '多还的部分按提前还款冲本金。',
-          centered: false,
-        ),
         const SheetFormToggleItem(
           key: 'prepay',
           label: '这是主动提前还款 / 提前结清',
@@ -319,14 +303,12 @@ Future<AzRepaySheetResult?> showAzRepaySheet(
             key: 'ruleRatio',
             label: '比例（5% 填 0.05）',
             initialValue: '',
-            hint: '选「按剩余本金比例收」时填',
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
           ),
           const SheetFormSingleLineTextItem(
             key: 'serviceFee',
             label: '另收服务费金额',
             initialValue: '',
-            hint: '选「另收一笔服务费」时填',
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
           ),
         ],

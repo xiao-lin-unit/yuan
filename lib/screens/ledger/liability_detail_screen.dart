@@ -142,7 +142,7 @@ class LiabilityDetailScreen extends StatelessWidget {
                 emphasized: false,
                 label: '剩余待还本金',
                 value: MoneyFormat.yuan0(amount),
-                caption: '挂卡分期已含在信用卡欠款里，不重复相加。',
+                caption: '',
                 accent: tokens.expense,
                 // 负债页单独定主角：次要指标放主表的「总亏损」与「状态」，
                 // 与待还本金同属金额语义；类型留在信息网格里，不重复。
@@ -150,7 +150,6 @@ class LiabilityDetailScreen extends StatelessWidget {
                   AppInfoItem(
                     label: '总亏损',
                     value: MoneyFormat.yuan(row.money('total_loss')),
-                    tip: '主表登记的累计亏损，按当前记录原值展示。',
                   ),
                   AppInfoItem(
                     label: '状态',
@@ -177,7 +176,6 @@ class LiabilityDetailScreen extends StatelessWidget {
                 AppInfoItem(
                   label: '合计应还',
                   value: MoneyFormat.yuan(dueTotal),
-                  tip: '本金 + 利息 + 费用 + 罚费；软件按次表参数算好这一条。',
                 ),
                 AppInfoItem(
                   label: '期号',

@@ -63,10 +63,10 @@ class ProfileScreen extends StatelessWidget {
           const SizedBox(height: AppSpacingSpec.gapSm),
           const ProfileUserSection(),
           const SizedBox(height: AppSpacingSpec.gapLg),
-          const AppSectionTitle('功能', hint: '常用设置与数据'),
+          const AppSectionTitle('功能'),
           const ProfileFunctionSection(),
           const SizedBox(height: AppSpacingSpec.gapLg),
-          const AppSectionTitle('管理', hint: '分类与回收站'),
+          const AppSectionTitle('管理'),
           ProfileManageSection(
             onItemTap: (String? key) => _onItemTap(context, key),
           ),

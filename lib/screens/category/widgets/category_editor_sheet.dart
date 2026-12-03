@@ -23,16 +23,7 @@ import 'package:yuan/styles/spec/app_spec.dart';
 // ── 组件私有内容（只服务本文件）────────────────────────────────
 const String _kNameHint = '比如：早餐、宠物用品、房租';
 const int _kNameMaxLength = 8;
-const String _kPresetLock =
-    '这是预定义分类，名字和图标可以改，但不能删除；不想看到它就直接隐藏。';
 const String _kIconLabel = '图标 · 点选一个，或上传自己的图片';
-const String _kUploadTip =
-    '不传就用内置图标；上传的图片会按统一图片层压缩、落盘，数据库只存引用。';
-const String _kOrderTip = '数字越小越靠前，记账时排在上面的更好点。';
-const String _kNecessityTip =
-    '算「失业能撑几个月」时，只统计标了「必须花的」分类。不打标记就不参与判断。';
-const String _kStabilityTip =
-    '标了「每月都有」的会计入每月固定收入，用来判断现金流是否健康。';
 const int _kIconColumns = 8;
 const double _kIconPreviewSize = 44;
 const double _kIconCellSize = 34;
@@ -97,13 +88,6 @@ Future<void> showCategoryEditorSheet(
         values: values,
       ),
       items: <SheetFormItem>[
-        if (editing?.preset == true)
-          const SheetFormNoteItem(
-            key: 'presetLock',
-            text: _kPresetLock,
-            align: TextAlign.start,
-          ),
-
         // ① 名称：单行 + 8 字上限 + 清除按钮 + 非空/重名校验
         SheetFormSingleLineTextItem(
           key: 'name',
@@ -176,7 +160,6 @@ Future<void> showCategoryEditorSheet(
             initial: kind == CategoryKind.expense
                 ? (editing?.necessity.dbValue ?? 'unset')
                 : (editing?.stability.dbValue ?? 'unset'),
-            tip: kind == CategoryKind.expense ? _kNecessityTip : _kStabilityTip,
             onChanged: onChanged,
           ),
         ),
@@ -368,8 +351,6 @@ class _IconFieldState extends State<_IconField> {
                       _emit();
                     },
                   ),
-                  const SizedBox(height: AppSpacingSpec.gapXs),
-                  Text(_kUploadTip, style: text.caption),
                 ],
               ),
             ),
@@ -501,8 +482,6 @@ class _OrderFieldState extends State<_OrderField> {
               ),
             ),
           ),
-          const SizedBox(height: AppSpacingSpec.gapXxs),
-          Text(_kOrderTip, style: SheetText.of(context).caption),
         ],
       );
 }
@@ -512,13 +491,11 @@ class _ChoiceField extends StatefulWidget {
   const _ChoiceField({
     required this.options,
     required this.initial,
-    required this.tip,
     required this.onChanged,
   });
 
   final List<AppSegmentOption<String>> options;
   final String initial;
-  final String tip;
   final ValueChanged<Object?> onChanged;
 
   @override
@@ -552,8 +529,6 @@ class _ChoiceFieldState extends State<_ChoiceField> {
               widget.onChanged(_value);
             },
           ),
-          const SizedBox(height: AppSpacingSpec.gapXs),
-          Text(widget.tip, style: SheetText.of(context).caption),
         ],
       );
 }

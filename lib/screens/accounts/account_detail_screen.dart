@@ -280,19 +280,16 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
         AppStatItem(
           label: '消费出账',
           value: MoneyFormat.yuan0(outbound),
-          tip: '全部消费类出账流水合计，不随下方分页或方向筛选变化。',
         ),
         AppStatItem(
           label: '还款入账',
           value: MoneyFormat.yuan0(inbound),
-          tip: '全部还款类入账流水合计，不随下方分页或方向筛选变化。',
         ),
         // 数值是「已用额度净增」，同一数字也就是「可用额度净减」；
         // 按本轮口径用后者作标签，与逐笔行「可用金额 +/−」保持一致。
         AppStatItem(
           label: '可用额度净减',
           value: MoneyFormat.yuan0(outbound - inbound),
-          tip: '即已用额度净增；与逐笔流水里的「可用金额 +/−」口径一致。',
         ),
       ];
     }
@@ -300,17 +297,14 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
       AppStatItem(
         label: '总入账',
         value: MoneyFormat.yuan0(inbound),
-        tip: '全部入账流水合计，不随下方分页或方向筛选变化。',
       ),
       AppStatItem(
         label: '总出账',
         value: MoneyFormat.yuan0(outbound),
-        tip: '全部出账流水合计，不随下方分页或方向筛选变化。',
       ),
       AppStatItem(
         label: '净变动',
         value: MoneyFormat.yuan0(inbound - outbound),
-        tip: '总入账减去总出账，即这段时间账户余额的净变化。',
       ),
     ];
   }
@@ -330,7 +324,7 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
             '${MoneyFormat.orDash(account.creditLimit)}',
         // 口径解释点小 ⓘ 看；账单日 / 还款日 / 可用额度是数据，
         // 必须常驻，走 detail 而不是混进提示里。
-        caption: '已用额度为当前累计欠款，可用额度随还款与消费实时变化。',
+        caption: '',
         detail: '可用 ${MoneyFormat.orDash(account.availableCredit)} · '
             '账单日每月 ${account.statementDay ?? "—"} 日 · '
             '还款日每月 ${account.dueDay ?? "—"} 日',
@@ -340,12 +334,10 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
           AppInfoItem(
             label: '可用额度',
             value: MoneyFormat.orDash(account.availableCredit),
-            tip: '总额度减去已用额度，随消费出账与还款实时变化。',
           ),
           AppInfoItem(
             label: '最低还款（约）',
             value: MoneyFormat.yuan0(account.balance * account.minPaymentRate),
-            tip: '按当前已用额度乘卡片的最低还款比例估算，以账单为准。',
           ),
         ],
       );
@@ -357,15 +349,12 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
       label: restricted ? '受限资金余额' : '当前余额',
       trailing: _kindBadge(context, account),
       value: MoneyFormat.yuan(account.balance),
-      caption: restricted
-          ? '该账户资金有特定用途，记账时将按绑定用途过滤可选账户。'
-          : '这是账户当前可用余额，每一笔变动均在下方留痕。',
+      caption: '',
       secondary: <AppInfoItem>[
         if (restricted)
           AppInfoItem(
             label: '绑定用途',
             value: '${catalog.bindingsOf(account.id!).length} 类',
-            tip: '受限资金只允许记到这些用途上；社保账户不参与绑定。',
           ),
         AppInfoItem(
           label: '初始余额',
@@ -419,7 +408,6 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
       AppInfoItem(
         label: '算进总账',
         value: account.includeInNetWorth ? '是' : '否',
-        tip: '开启时该账户余额计入总账合计；关闭后只在本页单独查看。',
       ),
       AppInfoItem(
         label: account.kind == AccountKind.credit ? '还款账户' : '备注',
@@ -430,7 +418,6 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
       AppInfoItem(
         label: '算进能花的钱',
         value: account.isLiquid ? '是' : '否',
-        tip: '开启时这笔余额计入「能花的钱」；关闭后不计入日常可用资金。',
       ),
     ];
   }

@@ -20,12 +20,6 @@ import '../../styles/app_typography.dart';
 // ── 页面私有内容（只服务本页，样式一律走全局层）───────────────
 const String _kPageTitle = '分类管理';
 const String _kListTitle = '分类列表';
-const String _kTip =
-    '拖住左侧手柄可调整顺序。预设分类不能删除，但可以隐藏，隐藏后记账时不会出现。';
-const String _kFootExpense =
-    '「必须花的 / 可省的」由你自己定，不打标记就不参与判断。算「失业能撑几个月」时，只用标了「必须花的」分类。';
-const String _kFootIncome =
-    '「每月都有 / 偶尔才有」由你自己定，不打标记就不参与判断。标了「每月都有」的会计入每月固定收入。';
 const String _kDeleteTitle = '删除分类';
 const String _kDeleteBody = '已记过的账不受影响，这条分类会进回收站，30 天内可恢复。';
 
@@ -80,7 +74,6 @@ class _CategoryManagementScreenState
     extends State<CategoryManagementScreen> {
   CategoryKind _kind = CategoryKind.expense;
   _CategoryFilter _filter = _CategoryFilter.active;
-  bool _tipVisible = true;
 
   /// 列表过滤：统计条三格 ↔ 三条规则，一一对应。
   ///
@@ -157,11 +150,6 @@ class _CategoryManagementScreenState
             onChanged: (CategoryKind value) =>
                 setState(() => _kind = value),
           ),
-          if (_tipVisible)
-            AppHintBanner(
-              message: _kTip,
-              onDismiss: () => setState(() => _tipVisible = false),
-            ),
           // 统计条同时是筛选 tab：数字照旧显示，点哪格就只列哪一类。
           // 原型里那个「显示/隐藏」文字开关已由这里的「已隐藏」格取代。
           AppStatBar(
@@ -187,18 +175,6 @@ class _CategoryManagementScreenState
                     ),
                   )
                 : _buildList(context, controller, allRows, rows),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacingSpec.gapMd,
-              AppSpacingSpec.gapLg,
-              AppSpacingSpec.gapMd,
-              AppSpacingSpec.gapXs,
-            ),
-            child: Text(
-              _kind == CategoryKind.expense ? _kFootExpense : _kFootIncome,
-              style: context.appText.caption,
-            ),
           ),
         ],
       ),

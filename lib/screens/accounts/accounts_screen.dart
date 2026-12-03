@@ -42,18 +42,13 @@ const String _kSearchEmptyTitle = '没找到匹配的账户';
 const String _kSearchEmptyDescription = '换个关键词，或者点「全部」查看所有账户。';
 const String _kFilterEmptyTitle = '这一类还没有账户';
 const String _kFilterEmptyDescription = '点右上角 ＋ 新增，或切回「全部」查看其它账户。';
-const String _kFootNote =
-    '在账户模块中，账户资产 = 所有账户相加 − 欠银行的钱。';
-const String _kDragTip = '拖左侧手柄可调整顺序。';
 
 // ── 3.6 看板的 2c 增量（A1 / A2 / A3）────────────────────────────
 // A2（P0）：月末存一次数，之后改价 / 改口径都不改写历史。
 // 清单原话是「改一行文案 + 一个跳转」，但跳转目标 8.1.4 归因还没做；
 // 按 10.9「一个功能只在一个地方出现」，这里只写静态文案，不造第二个
 // 入口、也不画一条还没数据的趋势图。
-const String _kTrendNote = '每月末存一次数，历史不会被改价或改口径影响。';
 // A3（3.8 / 13.1 / 13.12）：账本永远是名义金额。
-const String _kNominalNote = '账本记的是当时填下的金额，不会自动换算。';
 // A1（3.6 两行）属情境设计：月收入、必须花的钱是 8.2 / 13.2 的推算
 // 参数，结果只在情境设计里出，不在账户 / 资债页摆「—」占位槽位。
 
@@ -286,11 +281,6 @@ class _AccountsScreenState extends State<AccountsScreen> {
               searching,
             ),
           ],
-          const SizedBox(height: AppSpacingSpec.gapMd),
-          AppNoteCard(
-            title: '提醒',
-            items: _boardNotes(MoneyFormat.yuan0(controller.netWorthSoFar)),
-          ),
         ],
       ),
     );
@@ -315,7 +305,6 @@ class _AccountsScreenState extends State<AccountsScreen> {
       _AccountFilter.all => AppMetricCard(
           label: '能花的钱',
           value: MoneyFormat.yuan0(stats.spendable),
-          caption: '你当前可支配金额。',
           detail: '共 ${stats.accountCount} 个账户。',
           metrics: <AppMetricItem>[
             AppMetricItem('欠银行的钱', MoneyFormat.yuan0(stats.owedToBank)),
@@ -325,7 +314,6 @@ class _AccountsScreenState extends State<AccountsScreen> {
       _AccountFilter.liquid => AppMetricCard(
           label: '流动资金账户',
           value: MoneyFormat.yuan0(stats.spendable),
-          caption: '可自由支配的资金。',
           metrics: <AppMetricItem>[
             AppMetricItem('账户数', '${stats.accountCount} 个'),
             const AppMetricItem('计入', '可用余额'),
@@ -334,7 +322,6 @@ class _AccountsScreenState extends State<AccountsScreen> {
       _AccountFilter.credit => AppMetricCard(
           label: '信用卡账户',
           value: MoneyFormat.yuan0(stats.owedToBank),
-          caption: '先消费后还款，这部分属于欠款。',
           accent: cs.error,
           metrics: <AppMetricItem>[
             AppMetricItem('可用额度', MoneyFormat.yuan0(availableCredit)),
@@ -344,7 +331,6 @@ class _AccountsScreenState extends State<AccountsScreen> {
       _AccountFilter.restricted => AppMetricCard(
           label: '其他资金账户',
           value: MoneyFormat.yuan0(stats.restrictedTotal),
-          caption: '有特定用途，不计入可用余额。',
           accent: cs.tertiary,
           metrics: <AppMetricItem>[
             AppMetricItem('账户数', '${stats.accountCount} 个'),
@@ -357,7 +343,6 @@ class _AccountsScreenState extends State<AccountsScreen> {
           value: MoneyFormat.yuan0(scoped
               .where((AccountRecord r) => r.kind == AccountKind.investment)
               .fold<double>(0, (double v, AccountRecord r) => v + r.balance)),
-          caption: '券商资金账户里的钱，可转出到储蓄卡。',
           metrics: <AppMetricItem>[
             AppMetricItem(
               '账户数',
@@ -581,9 +566,7 @@ List<AppNoteItem> _reminderItems(List<RepaymentReminder> reminders) {
             ? '${r.cardName} · 今天'
             : '${r.cardName} · 还有 ${r.daysLeft} 天',
         '要还 ${MoneyFormat.yuan0(r.amount)}，'
-            '将从「${r.sourceName}」扣款，'
-            '最低还款约 ${MoneyFormat.yuan0(r.minimumPayment)}。'
-            '实际息费以银行账单为准。',
+            '将从「${r.sourceName}」扣款。',
       ),
   ];
 }
@@ -591,8 +574,3 @@ List<AppNoteItem> _reminderItems(List<RepaymentReminder> reminders) {
 /// 底部口径说明 → [AppNoteItem] 列表。
 /// 原来三条都是「短标签 + ⓘ 点开弹框」，现在直接列说明文字，
 /// 去掉装饰性图标与二次点击，一屏读完。
-List<AppNoteItem> _boardNotes(String netWorthText) => <AppNoteItem>[
-      // AppNoteItem('趋势口径', _kTrendNote),
-      // AppNoteItem('名义金额', _kNominalNote),
-      AppNoteItem('总账说明', '$_kFootNote\n目前按账户算：$netWorthText'),
-    ];

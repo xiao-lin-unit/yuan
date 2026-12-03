@@ -26,39 +26,8 @@ import '../../../styles/app_typography.dart';
 import '../../../styles/sheet_tokens.dart';
 
 // ── 模块私有文案 / 校验上限（样式一律走全局令牌）────────────────
-const String _kNameHint = '';
 const int _kNameMaxLength = 12;
 const String _kNumberError = '请输入大于 0 的数值';
-const String _kIsLiquidHint =
-    '其他资金账户 / 投资账户不计入可用余额（否），此值不可修改。';
-
-/// 转账说明按「当前账户类别 + 方向」生成，候选范围与策略同源。
-String _transferTipFor(AccountKindPolicy policy, bool isOutwards) {
-  final String scope = (isOutwards
-          ? policy.outgoingTargets
-          : policy.incomingSources)
-      .map(accountKindLabel)
-      .join('、');
-  return isOutwards
-      ? '${policy.transferOutLabel}：当前账户固定为转出方，只可转入$scope账户。'
-          '资金划转不计入收支，不影响本期结余。'
-      : '转入：当前账户固定为转入方，只可从$scope账户转出。'
-          '资金划转不计入收支，不影响本期结余。';
-}
-const String _kAdjustTip =
-    '差额将记录为一条「调整」流水，不计入收支，可随时追溯核对。';
-const String _kBindTip =
-    '未选择表示不限制用途。绑定仅影响记账时的账户列表，为提示性约束，不作强制拦截。'
-    '社保账户基本无法支取，不能绑定用途。';
-const String _kCreditRuleTip =
-    '信用卡记的是已用额度：消费记为出账（欠款增加），还款记为入账（欠款减少）。';
-const String _kRepayTip =
-    '本金 = 还款金额 − 利息，只按本金减少欠款；利息单独记为「借钱的成本」，'
-    '是真花掉的钱。全额还清时利息填 0 即可。';
-const String _kRepayInterestHint = '没有利息就填 0';
-const String _kCreditAdjustTip =
-    '差额记为一条「调整」流水；额度不足或账单未同步时使用。';
-
 /// ══════════════════════════════════════════════════════════════════
 /// Sheet 组件使用契约（项目约定）在本模块的落点
 /// ══════════════════════════════════════════════════════════════════
@@ -117,7 +86,6 @@ Future<AccountKind?> showAccountKindPicker(BuildContext context) =>
           ),
         ],
         allLabel: '全部类型',
-        hint: '选择后仍可修改名称与图标。',
       ),
     );
 
@@ -163,7 +131,6 @@ Future<void> showAccountEditorSheet(
           key: 'name',
           label: '账户名称',
           initialValue: editing?.name ?? '',
-          hint: _kNameHint,
           maxLength: _kNameMaxLength,
           showClearButton: true,
           validator: (String value) {
@@ -200,9 +167,6 @@ Future<void> showAccountEditorSheet(
             SheetFormSingleLineTextItem(
               key: 'initial',
               label: kind == AccountKind.investment ? '可用金额' : '余额',
-              hint: kind == AccountKind.investment
-                  ? '账户里现有的钱，作为可用金额'
-                  : '开户时的余额',
               initialValue: '0',
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               validator: (String value) =>
@@ -215,7 +179,6 @@ Future<void> showAccountEditorSheet(
               SheetFormSingleLineTextItem(
                 key: 'transferIn',
                 label: '转入金额',
-                hint: '选填；不填则与可用金额相同',
                 initialValue: '',
                 keyboardType:
                     const TextInputType.numberWithOptions(decimal: true),
@@ -243,20 +206,15 @@ Future<void> showAccountEditorSheet(
                 onChanged: onChanged,
               ),
             ),
-            const SheetFormNoteItem(
-              key: 'bindTip',
-              text: _kBindTip,
-              align: TextAlign.start,
-            ),
           ],
           // is_liquid 由策略决定：K3/K4 默认否、不可修改，表单不再渲染开关。
-          if (kind == AccountKind.restricted ||
-              kind == AccountKind.investment)
-            const SheetFormNoteItem(
-              key: 'isLiquidHint',
-              text: _kIsLiquidHint,
-              align: TextAlign.start,
-            ),
+          // if (kind == AccountKind.restricted ||
+          //     kind == AccountKind.investment)
+          //   const SheetFormNoteItem(
+          //     key: 'isLiquidHint',
+          //     text: _kIsLiquidHint,
+          //     align: TextAlign.start,
+          //   ),
         ],
 
         // ── 信用卡专属：额度、账单周期、关联还款卡 ──────────────────
@@ -296,14 +254,8 @@ Future<void> showAccountEditorSheet(
                       !r.archived)
                   .toList(growable: false),
               initialId: editing?.repayAccountId,
-              hint: '可稍后补充',
-              onChanged: onChanged,
+              onChanged: onChanged, hint: '',
             ),
-          ),
-          const SheetFormNoteItem(
-            key: 'creditRuleTip',
-            text: _kCreditRuleTip,
-            align: TextAlign.start,
           ),
         ],
 
@@ -312,7 +264,6 @@ Future<void> showAccountEditorSheet(
         const SheetFormSingleLineTextItem(
           key: 'note',
           label: '备注',
-          hint: '',
         ),
       ],
     ),
@@ -411,14 +362,6 @@ Future<void> showAccountTransferSheet(
         SheetFormSingleLineTextItem(
           key: 'note',
           label: '备注',
-          hint: isOutwards
-              ? ''
-              : '',
-        ),
-        SheetFormNoteItem(
-          key: 'transferTip',
-          text: _transferTipFor(policy, isOutwards),
-          align: TextAlign.start,
         ),
       ],
     ),
@@ -487,8 +430,9 @@ Future<void> showAccountRepaySheet(
           key: 'cardInfo',
           text: '当前已用 ${MoneyFormat.yuan(used)} · '
               '账单日每月 ${creditCard.statementDay ?? "—"} 日 · '
-              '还款日每月 ${creditCard.dueDay ?? "—"} 日 · '
-              '最低还款约 ${MoneyFormat.yuan0(used * creditCard.minPaymentRate)}',
+              '还款日每月 ${creditCard.dueDay ?? "—"} 日'
+              // '最低还款约 ${MoneyFormat.yuan0(used * creditCard.minPaymentRate)}'
+          ,
           align: TextAlign.start,
         ),
         SheetFormCustomItem(
@@ -511,7 +455,6 @@ Future<void> showAccountRepaySheet(
           initialValue: suggestedAmount > 0
               ? suggestedAmount.toStringAsFixed(2)
               : '',
-          hint: '从储蓄卡一共出去的钱（本息合计），已带出本期剩余待还',
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           validator: (String v) =>
               (double.tryParse(v.trim()) ?? 0) <= 0 ? _kNumberError : null,
@@ -520,7 +463,6 @@ Future<void> showAccountRepaySheet(
           key: 'interest',
           label: '其中利息',
           initialValue: '0',
-          hint: _kRepayInterestHint,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           validator: (String v) {
             final double? n = double.tryParse(v.trim());
@@ -532,12 +474,6 @@ Future<void> showAccountRepaySheet(
         const SheetFormSingleLineTextItem(
           key: 'note',
           label: '备注',
-          hint: '',
-        ),
-        const SheetFormNoteItem(
-          key: 'repayTip',
-          text: _kRepayTip,
-          align: TextAlign.start,
         ),
       ],
     ),
@@ -587,12 +523,6 @@ Future<void> showAccountCreditSpendSheet(
         const SheetFormSingleLineTextItem(
           key: 'note',
           label: '备注',
-          hint: '',
-        ),
-        const SheetFormNoteItem(
-          key: 'creditRuleTip',
-          text: _kCreditRuleTip,
-          align: TextAlign.start,
         ),
       ],
     ),
@@ -647,17 +577,11 @@ Future<void> showAccountAdjustSheet(
         SheetFormMultiLineTextItem(
           key: 'reason',
           label: '调整原因',
-          hint: '',
           minLines: 2,
           maxLines: 2,
           showCounter: false,
           validator: (String v) =>
               v.trim().isEmpty ? '请填写调整原因，便于后续核对' : null,
-        ),
-        const SheetFormNoteItem(
-          key: 'adjustTip',
-          text: _kAdjustTip,
-          align: TextAlign.start,
         ),
       ],
     ),
@@ -709,17 +633,11 @@ Future<void> showAccountCreditAdjustSheet(
         SheetFormMultiLineTextItem(
           key: 'reason',
           label: '校准原因',
-          hint: '',
           minLines: 2,
           maxLines: 2,
           showCounter: false,
           validator: (String v) =>
               v.trim().isEmpty ? '请填写校准原因，便于后续核对' : null,
-        ),
-        const SheetFormNoteItem(
-          key: 'creditAdjustTip',
-          text: _kCreditAdjustTip,
-          align: TextAlign.start,
         ),
       ],
     ),
@@ -762,8 +680,7 @@ Future<void> showAccountCreditLimitSheet(
         ),
         SheetFormNoteItem(
           key: 'used',
-          text: '当前已用 ${MoneyFormat.yuan0(account.balance)}，'
-              '可用额度将自动重新计算。',
+          text: '当前已用 ${MoneyFormat.yuan0(account.balance)}',
           align: TextAlign.start,
         ),
       ],
@@ -799,7 +716,6 @@ Future<void> showAccountBindingsSheet(
     initialSelected: initial,
     mode: CategoryPickMode.multiple,
     title: '可支付支出类型',
-    hint: _kBindTip,
   );
   if (result == null) return;
   await savings.setBindings(account.id!, result.whereType<int>().toSet());
@@ -1085,7 +1001,6 @@ class _BindingPickerFieldState extends State<_BindingPickerField> {
       initialSelected: _selected,
       mode: CategoryPickMode.multiple,
       title: '选择支出分类',
-      hint: '可多选；未选择表示不限制用途。',
     );
     if (result == null || !mounted) return;
     setState(() => _selected = Set<Object>.of(result));

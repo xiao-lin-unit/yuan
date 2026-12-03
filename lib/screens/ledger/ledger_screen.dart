@@ -42,8 +42,6 @@ const String _kSearchEmptyTitle = '没找到匹配的记录';
 const String _kSearchEmptyDescription = '换个关键词，或者点「全部」查看其它类型组。';
 const String _kFilterEmptyTitle = '这一组还没有记录';
 const String _kFilterEmptyDescription = '点右上角 ＋ 新增，或切回「全部」查看其它类型组。';
-const String _kFootNote =
-    '这里只算自己登记的资产与负债，账户余额在「账户」页单独看。';
 
 /// 资产 / 负债两段 tab，与账户页的类型快筛是两套不同控件（各管一件事）。
 enum _AzTab { asset, liability }
@@ -310,14 +308,6 @@ class _LedgerScreenState extends State<LedgerScreen> {
                 onToggle: () => actions.toggleGroup(g.groupKey),
                 onTap: (AzRecord r) => actions.open(r.id),
               ),
-            const SizedBox(height: AppSpacingSpec.gapSm),
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacingSpec.gapMd,
-                vertical: AppSpacingSpec.gapXs,
-              ),
-              child: Text(_kFootNote, style: context.appText.caption),
-            ),
           ],
         ],
       ),
@@ -332,7 +322,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
       return AppSummaryHero(
         label: '待还合计',
         value: MoneyFormat.yuan0(view.liabilitiesTotal),
-        caption: '只算贷款与不挂卡分期；信用卡欠款在账户页看。',
+        caption: '',
         accent: tokens.expense,
         secondary: <AppInfoItem>[
           AppInfoItem(
@@ -350,7 +340,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
       emphasized: true,
       label: '自登记资产合计',
       value: MoneyFormat.yuan0(view.assetsTotal),
-      caption: '按当前估值 / 成本合计，不含账户余额。',
+      caption: '',
       secondary: <AppInfoItem>[
         AppInfoItem(
           label: '待还合计',
