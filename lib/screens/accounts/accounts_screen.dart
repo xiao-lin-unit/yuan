@@ -56,7 +56,6 @@ const String _kTrendNote = '每月末存一次数，历史不会被改价或改�
 const String _kNominalNote = '账本记的是当时填下的金额，不会自动换算。';
 // A1（3.6 两行）属情境设计：月收入、必须花的钱是 8.2 / 13.2 的推算
 // 参数，结果只在情境设计里出，不在账户 / 资债页摆「—」占位槽位。
-const String _kReminderDisclaimer = '估算，按你填的日利率粗算，以账单为准。';
 
 /// 类型快筛标签。**只按账户类型分**，不含原型的「常用」：
 /// 本轮需求只覆盖类型快筛，「常用」的排序规则（手动置顶 or 按使用频率）
@@ -573,7 +572,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
 }
 
 /// 还款提醒 → [AppNoteItem] 列表（纯数据装配，不画 UI）。
-/// 文案口径与原版一致：估算利息只在用户填了日利率时出现，并附免责说明。
+/// **软件不估算利息**：只说「要还多少、从哪张卡扣、最低还多少」。
 List<AppNoteItem> _reminderItems(List<RepaymentReminder> reminders) {
   return <AppNoteItem>[
     for (final RepaymentReminder r in reminders)
@@ -581,16 +580,10 @@ List<AppNoteItem> _reminderItems(List<RepaymentReminder> reminders) {
         r.daysLeft == 0
             ? '${r.cardName} · 今天'
             : '${r.cardName} · 还有 ${r.daysLeft} 天',
-        () {
-          final double? estimate = r.estimatedMonthlyInterest;
-          final String tail = estimate == null
-              ? '全额还清没有利息。'
-              : '只还最低约 ${MoneyFormat.yuan0(r.minimumPayment)}，'
-                  '下个月大约会多出 ${MoneyFormat.yuan0(estimate)} 利息。'
-                  '$_kReminderDisclaimer';
-          return '要还 ${MoneyFormat.yuan0(r.amount)}，'
-              '将从「${r.sourceName}」扣款。$tail';
-        }(),
+        '要还 ${MoneyFormat.yuan0(r.amount)}，'
+            '将从「${r.sourceName}」扣款，'
+            '最低还款约 ${MoneyFormat.yuan0(r.minimumPayment)}。'
+            '实际息费以银行账单为准。',
       ),
   ];
 }

@@ -12,7 +12,7 @@ import '../../database/account/account_record.dart';
 /// ```
 /// debit (唯一出账接口) ─┐
 /// credit(唯一入账接口) ─┴─ append（全库只在这里调用 1 次）
-///   ↑ 组合：opening / spend / transfer / repay / adjust / accrueInterest
+///   ↑ 组合：opening / spend / transfer / repay / adjust
 /// ```
 /// **所有**涉及账户余额的功能都调这两个根接口；规则由门面按账户
 /// `kind` 统一推导，上层不再判断「信用卡方向取反」。
@@ -281,7 +281,7 @@ class AccountLedger {
   /// 信用卡还款 2 条等值（C9-c）：来源腿走 [debit]、卡腿走 [credit]。
   /// 【所属模块】service/core · 账户资金（组合动作）
   /// 【实现功能】信用卡还款 C9-c：来源账户 debit + 信用卡 credit 两条等值 creditRepay 流水，用同一 group 配对。
-  /// 【使用限制】绝不调用 transfer；本息费在账单出账时已记为 debt_cost，还款不重复记支出；interest=0 不退化成 1 条；必须在事务内调用。
+  /// 【使用限制】绝不调用 transfer；软件不算息费，用户填的「其中利息」只是还款金额的一部分、不另记流水；必须在事务内调用。
   /// 【入参与结果】txn / creditCardId / fromAccountId / amount / note 必填；occurredAt 可选。返回 Future<void>，调用方必须 await；刷新放 afterCommit。
   /// 【异常与调用方处理】任一腿失败整体回滚；amount<=0 / 账户不存在 / DAO 异常上抛。调用方需自行 try/catch 提示用户。
   Future<void> repay(
@@ -354,27 +354,4 @@ class AccountLedger {
       refType: 'adjustment',
     );
   }
-
-  /// 账单出账息费：一条 `interest` 出账、`recordSource='auto'`（契-13）。
-  /// 【所属模块】service/core · 账户资金（组合动作）
-  /// 【实现功能】账单出账息费（契-13）：组合 debit 写一条 interest 出账、refType=debt_cost、recordSource=auto，只增 K2 欠款。
-  /// 【使用限制】只在跨账单日且 I+F>0 时由账单出账动作调用；该流水不进三个统计视图（硬-16），不得在还款时重复记；必须在事务内调用。
-  /// 【入参与结果】txn / accountId / amount 必填；occurredAt 可选。返回 Future<double>，调用方必须 await。
-  /// 【异常与调用方处理】amount<=0 抛 ArgumentError；账户不存在 / DAO 异常上抛并回滚。调用方需自行 try/catch；I+F=0 时应不调用本接口而不是传 0。
-  Future<double> accrueInterest(
-    DatabaseExecutor txn, {
-    required int accountId,
-    required double amount,
-    DateTime? occurredAt,
-  }) =>
-      debit(
-        txn,
-        accountId: accountId,
-        amount: amount,
-        entryType: AccountEntryType.interest,
-        occurredAt: occurredAt,
-        note: '账单息费',
-        refType: 'debt_cost',
-        recordSource: 'auto',
-      );
 }

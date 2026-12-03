@@ -4,7 +4,6 @@ import 'package:sqflite/sqflite.dart';
 import '../database/account/account_dao.dart';
 import '../database/account/account_entry_dao.dart';
 import '../database/account/account_record.dart';
-import '../database/account/credit_card_rule.dart';
 import 'core/entity_registry.dart';
 import 'core/lifecycle_service.dart';
 import 'core/query_facade.dart';
@@ -80,14 +79,6 @@ class AccountController extends ChangeNotifier {
   List<AccountRecord> _all = <AccountRecord>[];
   final Map<int, Set<int>> _bindings = <int, Set<int>>{};
 
-  /// 信用卡章程的内存快照（v8，key = account_id）。
-  /// 【为什么也放进共享账本】它是**只读查询数据**，与账户快照同源、同
-  /// 生命周期：写章程后由 CreditCardAccountController.saveRules 调
-  /// [refresh] → [load] 一起重读，页面 build 里可同步取用，不需要
-  /// FutureBuilder，也不引入第二份状态。没填过章程的卡不在表里，
-  /// [cardRulesOf] 返回 [CreditCardRule.empty]。
-  final Map<int, CreditCardRule> _cardRules = <int, CreditCardRule>{};
-
   // 明细页的**当前页**快照（真分页：内存里永远只有 pageSize 条）。
   List<AccountEntryRecord> _detailEntries = <AccountEntryRecord>[];
   AccountEntrySummary? _detailSummary;
@@ -141,12 +132,6 @@ class AccountController extends ChangeNotifier {
           .map((AccountCategoryBinding b) => b.categoryId)
           .toSet();
     }
-    // 章程只有「有卡才有」的几行，一次读全比逐卡查更简单；
-    // CreditCardRuleDao 无状态，直接 new（与 AccountEntryDao.summaryFor
-    // 里 AccountDao().byId(...) 同一套用法），不用改装配参数。
-    _cardRules
-      ..clear()
-      ..addAll(await CreditCardRuleDao().all(db));
     notifyListeners();
   }
 
@@ -293,10 +278,6 @@ class AccountController extends ChangeNotifier {
   Set<int> bindingsOf(int accountId) =>
       Set<int>.unmodifiable(_bindings[accountId] ?? const <int>{});
 
-  /// 某张卡的章程；没填过返回全默认值的空章程（不返回 null）。
-  CreditCardRule cardRulesOf(int accountId) =>
-      _cardRules[accountId] ?? CreditCardRule.empty(accountId);
-
   // ══════════════════════════════════════════════════════════════════
   // 3.5 记账时的账户候补（数据能力，当前**不接 UI**）
   // ══════════════════════════════════════════════════════════════════
@@ -351,13 +332,10 @@ class AccountController extends ChangeNotifier {
   ///      已过就顺延到下月；月份没有 31 号时钳到当月最后一天）；
   ///   ③ 相差 0..[withinDays] 天就生成一条 [RepaymentReminder]，
   ///      金额取当前已用额度，来源账户名从 repay_account_id 查；
-  ///   ④ 只有用户**填过日利率**才粗估「只还最低，下月约多 X 利息」，
-  ///      公式 `（已用 − 最低还款）× 日利率 × 30`，界面必须标
-  ///      「估算，按你填的日利率粗算，以账单为准」。
+  ///   ④ 提醒只给「要还多少、从哪张卡扣、最低还款约多少」。
   ///
-  /// 【边界】日利率没填 → 估算字段为 null，界面不显示那半句；不按章程
-  /// 的计息方式 / 复利 / 容时容差精算（7.7 六种算法属负债模块）。
-  /// 没有符合条件的卡返回空列表，页面直接不渲染提示条。
+  /// 【边界】**软件不估算利息、不计算任何息费**：息费金额由用户按银行
+  /// 账单在还款时自行填写。没有符合条件的卡返回空列表，页面不渲染提示条。
   List<RepaymentReminder> upcomingRepayments(
     DateTime now, {
     int withinDays = 3,
@@ -378,15 +356,6 @@ class AccountController extends ChangeNotifier {
       final AccountRecord? source = r.repayAccountId == null
           ? null
           : byId(r.repayAccountId!);
-      final CreditCardRule rule = cardRulesOf(r.id ?? -1);
-      final double? rate = rule.dailyRate;
-      final double? estimated;
-      if (rate == null || rate <= 0) {
-        estimated = null;
-      } else {
-        final double minimum = r.balance * r.minPaymentRate;
-        estimated = (r.balance - minimum) * rate * 30;
-      }
       out.add(
         RepaymentReminder(
           cardName: r.name,
@@ -394,7 +363,6 @@ class AccountController extends ChangeNotifier {
           amount: r.balance,
           sourceName: source?.name ?? '未设置还款账户',
           minimumPayment: r.balance * r.minPaymentRate,
-          estimatedMonthlyInterest: estimated,
         ),
       );
     }
@@ -600,9 +568,7 @@ class AccountController extends ChangeNotifier {
 }
 
 /// 3.4 还款提醒的一条（纯数据，界面只显示、不计算）。
-///
-/// [estimatedMonthlyInterest] 为 null 表示「用户没填日利率，不算估算」，
-/// 界面就只说「全额还清没有利息」，不编一个数字出来。
+/// **不估算利息**：软件不算息费，提醒只说「要还多少、从哪张卡扣」。
 @immutable
 class RepaymentReminder {
   const RepaymentReminder({
@@ -611,7 +577,6 @@ class RepaymentReminder {
     required this.amount,
     required this.sourceName,
     required this.minimumPayment,
-    this.estimatedMonthlyInterest,
   });
 
   final String cardName;
@@ -619,5 +584,4 @@ class RepaymentReminder {
   final double amount;
   final String sourceName;
   final double minimumPayment;
-  final double? estimatedMonthlyInterest;
 }

@@ -1,18 +1,19 @@
 import 'package:sqflite/sqflite.dart';
 
 import '../db_module.dart';
-import 'credit_card_rule.dart';
 
-/// 账户模块 6 张表（《账户表结构草案.md》定稿）。
+/// 账户模块 5 张表（《账户表结构草案.md》定稿）。
 ///
 /// 主表 `accounts` 17 列四类共用；K2 / K4 各一张有真实专属列的次表
-/// （K1 / K3 不造空表）；附属表 3 张：流水 / 绑定用途 / 信用卡章程。
+/// （K1 / K3 不造空表）；附属表 2 张：流水 / 绑定用途。
+/// **信用卡不再有规则附属表**：软件不算利息、不生成账单，
+/// 信用卡只记录消费与还款（息费由用户还款时自行填写）。
 ///
 /// 【金额一律 TEXT】见 `lib/utils/money.dart`：落库十进制字符串、计算
 /// 走 int 分，避免 REAL 的浮点误差。CHECK 统一用 CAST(... AS REAL) 兜底。
 ///
-/// 【CHECK 分两类，只去枚举取值 CHECK】kind / direction / entry_type /
-/// interest_method 不写 CHECK，取值合法性交给 Dart 枚举（加形态不必重建
+/// 【CHECK 分两类，只去枚举取值 CHECK】kind / direction / entry_type
+/// 不写 CHECK，取值合法性交给 Dart 枚举（加形态不必重建
 /// 整表）；跨列业务一致性 CHECK 与数值范围 CHECK 全部保留。
 ///
 /// 【单写点】accounts.balance 只能由 AccountEntryDao.append 写；专属列
@@ -221,7 +222,5 @@ class AccountDb implements DbModule {
         ON $entriesTable (ref_type, ref_id)
     ''');
 
-    // ⑥ 信用卡章程（一对一附属表，DDL 真源在 CreditCardRuleDb）
-    await CreditCardRuleDb.create(db);
   }
 }

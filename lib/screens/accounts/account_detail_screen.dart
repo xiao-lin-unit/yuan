@@ -603,7 +603,7 @@ IconData _entryIcon(AccountEntryType type) => switch (type) {
 ///   · 其他资金账户：绑定用途 / 余额调整（Savings）；
 ///   · 投资账户　　：可用调整（Savings）；
 ///   · 信用卡账户　：还款 / 消费出账 / 额度调整 / 已用额度校准 /
-///     卡片章程（Credit，章程只存不算），**不参与转账**；
+///     信用卡只记消费与还款，**不参与转账、不算息费**；
 ///   · 全部　　　　：归档 / 恢复（共享账本，只改标记、不写流水）。
 /// 按账户类别策略生成「转入 / 转出」两个入口。
 ///
@@ -725,20 +725,6 @@ List<AppFloatingAction> _floatingActions(
           onPressed: () => unawaited(
             showAccountCreditAdjustSheet(
               context,
-              credit: credit,
-              account: account,
-            ),
-          ),
-        ),
-        // 3.4 章程十项（v8 附属表）的唯一入口：开户时不用填，
-        // 看到账单后再补。表单仍是 FormSheetContent，不新建组件。
-        AppFloatingAction(
-          label: '卡片章程',
-          icon: AppIcons.accountNote,
-          onPressed: () => unawaited(
-            showAccountCardRulesSheet(
-              context,
-              catalog: catalog,
               credit: credit,
               account: account,
             ),
