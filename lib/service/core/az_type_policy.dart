@@ -1,0 +1,871 @@
+
+/// 资债类型策略：把「这一类在界面上问什么、写哪张表、怎么转成 DDL 值」
+/// 收成一份编译期常量；页面只读策略，不再按 DDL 列平铺输入框。
+/// 【所属模块】service/core · 资债类型策略
+/// 【实现功能】为 A3~A11 / 贷款 / 分期 各登记一份录入字段清单、金额展示口径与可用动作；外键一律登记为选择器，不登记成手填 id。
+/// 【使用限制】纯数据、不读库、不依赖 Flutter 与 screens；字段名必须来自 AzSchema.tableColumns；新增类型必须补一条 const 策略并在 of() 的 switch 里登记，漏补即编译期报错。
+/// 【入参与结果】AzTypePolicies.of(code) 收类型编码返回不可变 AzTypePolicy；maybeOf 未登记返回 null；all 按 AzSchema.types 顺序返回全部策略。
+/// 【异常与调用方处理】of() 对未登记编码抛 ArgumentError；调用方必须先判 maybeOf / 用已登记编码，不得把 null 当有效策略渲染表单。
+library;
+
+/// 一个枚举选项：写库存英文 code，界面显示中文。
+/// 【所属模块】service/core · 资债类型策略
+/// 【实现功能】登记 choice 字段的「值 → 界面文案」映射。
+/// 【使用限制】不可变；value 必须在目标列允许的取值范围内。
+/// 【入参与结果】构造收 value / label；消费方只读。
+/// 【异常与调用方处理】不抛异常；调用方需保证 value 合法。
+class AzChoiceOption {
+  const AzChoiceOption(this.value, this.label);
+
+  final String value;
+  final String label;
+}
+
+/// 录入控件种类。与 DDL 列类型无关，只决定「这一项在界面上怎么问」。
+/// 【所属模块】service/core · 资债类型策略
+/// 【实现功能】区分文本 / 多行 / 金额 / 整数 / 百分数 / 日期 / 开关 / 枚举 / 账户选择 / 资产选择 / 图标选择。
+/// 【使用限制】account / asset 不得降级成 integer 文本输入；icon 不得降级成 text。
+/// 【入参与结果】无入参；枚举常量供 AzFieldSpec.kind 使用。
+/// 【异常与调用方处理】不抛异常；表单按穷尽 switch 渲染，未知种类由调用方报错而非静默放行。
+enum AzFieldKind {
+  text,
+  multiline,
+  money,
+  integer,
+  percent,
+  date,
+  toggle,
+  choice,
+  account,
+  asset,
+  icon,
+}
+
+/// 一条录入项。
+/// 【所属模块】service/core · 资债类型策略
+/// 【实现功能】登记列名、界面文案、控件种类、写入主表还是次表、默认值与选择范围。
+/// 【使用限制】不可变；column 必须在目标表 DDL 中存在；accountKinds / assetKinds 为空表示不限定。
+/// 【入参与结果】构造收字段元数据；消费方只读。
+/// 【异常与调用方处理】不抛异常；调用方需保证 required 与业务校验一致。
+class AzFieldSpec {
+  const AzFieldSpec({
+    required this.column,
+    required this.label,
+    required this.kind,
+    this.onMain = false,
+    this.required = false,
+    this.defaultValue,
+    this.options = const <AzChoiceOption>[],
+    this.accountKinds = const <String>{},
+    this.assetKinds = const <String>{},
+  });
+
+  final String column;
+  final String label;
+  final AzFieldKind kind;
+  final bool onMain;
+  final bool required;
+  final String? defaultValue;
+  final List<AzChoiceOption> options;
+  final Set<String> accountKinds;
+  final Set<String> assetKinds;
+
+}
+
+/// 一个具体类型的界面与写入策略。
+/// 【所属模块】service/core · 资债类型策略
+/// 【实现功能】集中定义某类型的录入字段、卡片金额标签、详情展示字段与可用动作。
+/// 【使用限制】不可变；actions 只允许登记已有实现入口的动作，未实现的动作不登记，避免摆不能用的按钮。
+/// 【入参与结果】构造收 code / label / iconKey / fields / amountLabel / infoColumns / actions；派生 mainFields / subFields。
+/// 【异常与调用方处理】不抛异常；调用方按 mainFields / subFields 分别收集写库 Map。
+class AzTypePolicy {
+  const AzTypePolicy({
+    required this.code,
+    required this.label,
+    required this.iconKey,
+    required this.fields,
+    required this.amountLabel,
+    this.infoColumns = const <String>[],
+    this.actions = const <String>[],
+    this.subDefaults = const <String, Object?>{},
+  });
+
+  final String code;
+  final String label;
+  final String iconKey;
+  final List<AzFieldSpec> fields;
+  final String amountLabel;
+  final List<String> infoColumns;
+  final List<String> actions;
+
+  /// 新建时由软件写入次表的初始值（汇总列的 0），用户不填、编辑时不重置。
+  final Map<String, Object?> subDefaults;
+
+  List<AzFieldSpec> get mainFields => fields
+      .where((AzFieldSpec f) => f.onMain)
+      .toList(growable: false);
+
+  List<AzFieldSpec> get subFields => fields
+      .where((AzFieldSpec f) => !f.onMain)
+      .toList(growable: false);
+}
+
+/// 11 份策略的唯一注册表（与账户侧 AccountKindPolicies 同一模式）。
+/// 【所属模块】service/core · 资债类型策略
+/// 【实现功能】按类型编码取策略；页面、表单、详情、卡片都从这里读，不在各自文件里写 if/else。
+/// 【使用限制】全部为编译期常量；of() 用穷尽 switch，新增 AzSchema.types 成员必须同步补 case。
+/// 【入参与结果】of(code) 返回 AzTypePolicy；maybeOf(code) 返回可空；all 返回全部策略。
+/// 【异常与调用方处理】of() 未登记抛 ArgumentError，调用方需自行 try/catch 或先用 maybeOf 判空。
+class AzTypePolicies {
+  const AzTypePolicies._();
+
+  static const AzChoiceOption _month = AzChoiceOption('month', '月');
+  static const AzChoiceOption _quarter = AzChoiceOption('quarter', '季');
+  static const AzChoiceOption _year = AzChoiceOption('year', '年');
+  static const AzChoiceOption _week = AzChoiceOption('week', '周');
+  static const AzChoiceOption _day = AzChoiceOption('day', '天');
+
+  static const AzTypePolicy _a3 = AzTypePolicy(
+    code: 'A3',
+    label: '借出的钱',
+    iconKey: 'finance',
+    amountLabel: '借出金额',
+    infoColumns: <String>['amount', 'lent_at', 'due_at', 'has_interest', 'annual_rate'],
+    actions: <String>['edit', 'archive', 'delete'],
+    fields: <AzFieldSpec>[
+      AzFieldSpec(
+        column: 'name',
+        label: '名称',
+        kind: AzFieldKind.text,
+        onMain: true,
+        required: true,
+      ),
+      AzFieldSpec(
+        column: 'icon_key',
+        label: '图标',
+        kind: AzFieldKind.icon,
+        onMain: true,
+        required: true,
+        defaultValue: 'finance',
+      ),
+      AzFieldSpec(
+        column: 'link_account_id',
+        label: '从哪张卡借出',
+        kind: AzFieldKind.account,
+        onMain: true,
+        accountKinds: <String>{'liquid'},
+      ),
+      AzFieldSpec(
+        column: 'note',
+        label: '备注',
+        kind: AzFieldKind.multiline,
+        onMain: true,
+      ),
+      AzFieldSpec(
+        column: 'amount',
+        label: '借出金额',
+        kind: AzFieldKind.money,
+        required: true,
+      ),
+      AzFieldSpec(column: 'lent_at', label: '借出日期', kind: AzFieldKind.date),
+      AzFieldSpec(column: 'due_at', label: '约定归还日', kind: AzFieldKind.date),
+      AzFieldSpec(
+        column: 'has_interest',
+        label: '是否计息',
+        kind: AzFieldKind.toggle,
+        defaultValue: '0',
+      ),
+      AzFieldSpec(
+        column: 'annual_rate',
+        label: '年利率（%）',
+        kind: AzFieldKind.percent,
+      ),
+      AzFieldSpec(
+        column: 'voucher_note',
+        label: '凭证备注',
+        kind: AzFieldKind.text,
+      ),
+    ],
+  );
+
+  static const AzTypePolicy _a4 = AzTypePolicy(
+    code: 'A4',
+    label: '股票',
+    iconKey: 'finance',
+    amountLabel: '持仓成本',
+    subDefaults: <String, Object?>{
+      'cost_price': '0',
+      'total_quantity': '0',
+    },
+    infoColumns: <String>['code', 'current_price', 'total_cost', 'total_quantity'],
+    actions: <String>['edit', 'archive', 'delete'],
+    fields: <AzFieldSpec>[
+      AzFieldSpec(
+        column: 'name',
+        label: '名称',
+        kind: AzFieldKind.text,
+        onMain: true,
+        required: true,
+      ),
+      AzFieldSpec(
+        column: 'icon_key',
+        label: '图标',
+        kind: AzFieldKind.icon,
+        onMain: true,
+        required: true,
+        defaultValue: 'finance',
+      ),
+      AzFieldSpec(
+        column: 'link_account_id',
+        label: '绑定的投资账户',
+        kind: AzFieldKind.account,
+        onMain: true,
+        required: true,
+        accountKinds: <String>{'investment'},
+      ),
+      AzFieldSpec(
+        column: 'note',
+        label: '备注',
+        kind: AzFieldKind.multiline,
+        onMain: true,
+      ),
+      AzFieldSpec(column: 'code', label: '证券代码', kind: AzFieldKind.text),
+      AzFieldSpec(
+        column: 'current_price',
+        label: '当前单价',
+        kind: AzFieldKind.money,
+      ),
+    ],
+  );
+
+  static const AzTypePolicy _a5 = AzTypePolicy(
+    code: 'A5',
+    label: '基金',
+    iconKey: 'finance',
+    amountLabel: '持仓成本',
+    subDefaults: <String, Object?>{
+      'quantity': '0',
+      'cost_nav': '0',
+    },
+    infoColumns: <String>['code', 'current_nav', 'quantity', 'has_lock_period'],
+    actions: <String>['edit', 'archive', 'delete'],
+    fields: <AzFieldSpec>[
+      AzFieldSpec(
+        column: 'name',
+        label: '名称',
+        kind: AzFieldKind.text,
+        onMain: true,
+        required: true,
+      ),
+      AzFieldSpec(
+        column: 'icon_key',
+        label: '图标',
+        kind: AzFieldKind.icon,
+        onMain: true,
+        required: true,
+        defaultValue: 'finance',
+      ),
+      AzFieldSpec(
+        column: 'link_account_id',
+        label: '关联账户',
+        kind: AzFieldKind.account,
+        onMain: true,
+        accountKinds: <String>{'liquid'},
+      ),
+      AzFieldSpec(
+        column: 'note',
+        label: '备注',
+        kind: AzFieldKind.multiline,
+        onMain: true,
+      ),
+      AzFieldSpec(column: 'code', label: '基金代码', kind: AzFieldKind.text),
+      AzFieldSpec(
+        column: 'default_account_id',
+        label: '默认扣款账户',
+        kind: AzFieldKind.account,
+        accountKinds: <String>{'liquid'},
+      ),
+      AzFieldSpec(
+        column: 'current_nav',
+        label: '当前净值',
+        kind: AzFieldKind.money,
+      ),
+      AzFieldSpec(
+        column: 'has_lock_period',
+        label: '是否有封闭期',
+        kind: AzFieldKind.toggle,
+        defaultValue: '0',
+      ),
+      AzFieldSpec(
+        column: 'lock_value',
+        label: '封闭期数值',
+        kind: AzFieldKind.money,
+      ),
+      AzFieldSpec(
+        column: 'lock_unit',
+        label: '封闭期单位',
+        kind: AzFieldKind.choice,
+        options: <AzChoiceOption>[_month, _day, _year],
+      ),
+    ],
+  );
+
+  static const AzTypePolicy _a6 = AzTypePolicy(
+    code: 'A6',
+    label: '别的投资',
+    iconKey: 'finance',
+    amountLabel: '投入金额',
+    infoColumns: <String>['code', 'invest_amount', 'due_at', 'annual_rate', 'income_amount'],
+    actions: <String>['edit', 'archive', 'delete'],
+    fields: <AzFieldSpec>[
+      AzFieldSpec(
+        column: 'name',
+        label: '名称',
+        kind: AzFieldKind.text,
+        onMain: true,
+        required: true,
+      ),
+      AzFieldSpec(
+        column: 'icon_key',
+        label: '图标',
+        kind: AzFieldKind.icon,
+        onMain: true,
+        required: true,
+        defaultValue: 'finance',
+      ),
+      AzFieldSpec(
+        column: 'link_account_id',
+        label: '关联账户',
+        kind: AzFieldKind.account,
+        onMain: true,
+        accountKinds: <String>{'liquid'},
+      ),
+      AzFieldSpec(
+        column: 'note',
+        label: '备注',
+        kind: AzFieldKind.multiline,
+        onMain: true,
+      ),
+      AzFieldSpec(column: 'code', label: '产品代码', kind: AzFieldKind.text),
+      AzFieldSpec(
+        column: 'invest_amount',
+        label: '投入金额',
+        kind: AzFieldKind.money,
+        required: true,
+      ),
+      AzFieldSpec(column: 'due_at', label: '到期日', kind: AzFieldKind.date),
+      AzFieldSpec(
+        column: 'cycle_value',
+        label: '周期数值',
+        kind: AzFieldKind.money,
+      ),
+      AzFieldSpec(
+        column: 'cycle_unit',
+        label: '周期单位',
+        kind: AzFieldKind.choice,
+        options: <AzChoiceOption>[_month, _quarter, _year, _day],
+      ),
+      AzFieldSpec(
+        column: 'annual_rate',
+        label: '年化收益率（%）',
+        kind: AzFieldKind.percent,
+      ),
+      AzFieldSpec(
+        column: 'income_amount',
+        label: '到期收入金额',
+        kind: AzFieldKind.money,
+      ),
+    ],
+  );
+
+  static const AzTypePolicy _a7 = AzTypePolicy(
+    code: 'A7',
+    label: '房产',
+    iconKey: 'property',
+    amountLabel: '当前估值',
+    infoColumns: <String>['purchase_amount', 'current_value', 'bought_at', 'use_mode', 'monthly_rent'],
+    actions: <String>['edit', 'archive', 'delete'],
+    fields: <AzFieldSpec>[
+      AzFieldSpec(
+        column: 'name',
+        label: '名称',
+        kind: AzFieldKind.text,
+        onMain: true,
+        required: true,
+      ),
+      AzFieldSpec(
+        column: 'icon_key',
+        label: '图标',
+        kind: AzFieldKind.icon,
+        onMain: true,
+        required: true,
+        defaultValue: 'property',
+      ),
+      AzFieldSpec(
+        column: 'note',
+        label: '备注',
+        kind: AzFieldKind.multiline,
+        onMain: true,
+      ),
+      AzFieldSpec(
+        column: 'purchase_amount',
+        label: '购入金额',
+        kind: AzFieldKind.money,
+        required: true,
+      ),
+      AzFieldSpec(
+        column: 'renovation_amount',
+        label: '装修花费',
+        kind: AzFieldKind.money,
+      ),
+      AzFieldSpec(
+        column: 'current_value',
+        label: '当前估值',
+        kind: AzFieldKind.money,
+      ),
+      AzFieldSpec(column: 'bought_at', label: '购入日期', kind: AzFieldKind.date),
+      AzFieldSpec(
+        column: 'use_mode',
+        label: '使用方式',
+        kind: AzFieldKind.choice,
+        options: <AzChoiceOption>[
+          AzChoiceOption('self', '自用'),
+          AzChoiceOption('rent', '出租'),
+          AzChoiceOption('idle', '空置'),
+        ],
+        defaultValue: 'self',
+      ),
+      AzFieldSpec(
+        column: 'monthly_rent',
+        label: '月租金',
+        kind: AzFieldKind.money,
+      ),
+    ],
+  );
+
+  static const AzTypePolicy _a8 = AzTypePolicy(
+    code: 'A8',
+    label: '车辆',
+    iconKey: 'car',
+    amountLabel: '当前估值',
+    infoColumns: <String>['purchase_amount', 'current_value', 'bought_at'],
+    actions: <String>['edit', 'archive', 'delete'],
+    fields: <AzFieldSpec>[
+      AzFieldSpec(
+        column: 'name',
+        label: '名称',
+        kind: AzFieldKind.text,
+        onMain: true,
+        required: true,
+      ),
+      AzFieldSpec(
+        column: 'icon_key',
+        label: '图标',
+        kind: AzFieldKind.icon,
+        onMain: true,
+        required: true,
+        defaultValue: 'car',
+      ),
+      AzFieldSpec(
+        column: 'note',
+        label: '备注',
+        kind: AzFieldKind.multiline,
+        onMain: true,
+      ),
+      AzFieldSpec(
+        column: 'purchase_amount',
+        label: '购入金额',
+        kind: AzFieldKind.money,
+        required: true,
+      ),
+      AzFieldSpec(
+        column: 'current_value',
+        label: '当前估值',
+        kind: AzFieldKind.money,
+      ),
+      AzFieldSpec(column: 'bought_at', label: '购入日期', kind: AzFieldKind.date),
+    ],
+  );
+
+  static const AzTypePolicy _a9 = AzTypePolicy(
+    code: 'A9',
+    label: '贵重物',
+    iconKey: 'gift',
+    amountLabel: '持仓成本',
+    infoColumns: <String>['total_cost', 'current_quantity', 'current_unit_price'],
+    actions: <String>['edit', 'archive', 'delete'],
+    fields: <AzFieldSpec>[
+      AzFieldSpec(
+        column: 'name',
+        label: '名称',
+        kind: AzFieldKind.text,
+        onMain: true,
+        required: true,
+      ),
+      AzFieldSpec(
+        column: 'icon_key',
+        label: '图标',
+        kind: AzFieldKind.icon,
+        onMain: true,
+        required: true,
+        defaultValue: 'gift',
+      ),
+      AzFieldSpec(
+        column: 'note',
+        label: '备注',
+        kind: AzFieldKind.multiline,
+        onMain: true,
+      ),
+      AzFieldSpec(
+        column: 'total_cost',
+        label: '总成本',
+        kind: AzFieldKind.money,
+        required: true,
+      ),
+      AzFieldSpec(
+        column: 'current_quantity',
+        label: '当前数量',
+        kind: AzFieldKind.money,
+      ),
+      AzFieldSpec(
+        column: 'current_unit_price',
+        label: '当前单价',
+        kind: AzFieldKind.money,
+      ),
+    ],
+  );
+
+  static const AzTypePolicy _a10 = AzTypePolicy(
+    code: 'A10',
+    label: '生意和股份',
+    iconKey: 'finance',
+    amountLabel: '当前估值',
+    infoColumns: <String>['invest_amount', 'share_ratio', 'current_value'],
+    actions: <String>['edit', 'archive', 'delete'],
+    fields: <AzFieldSpec>[
+      AzFieldSpec(
+        column: 'name',
+        label: '名称',
+        kind: AzFieldKind.text,
+        onMain: true,
+        required: true,
+      ),
+      AzFieldSpec(
+        column: 'icon_key',
+        label: '图标',
+        kind: AzFieldKind.icon,
+        onMain: true,
+        required: true,
+        defaultValue: 'finance',
+      ),
+      AzFieldSpec(
+        column: 'note',
+        label: '备注',
+        kind: AzFieldKind.multiline,
+        onMain: true,
+      ),
+      AzFieldSpec(
+        column: 'invest_amount',
+        label: '投入金额',
+        kind: AzFieldKind.money,
+      ),
+      AzFieldSpec(
+        column: 'share_ratio',
+        label: '份额比例（%）',
+        kind: AzFieldKind.percent,
+      ),
+      AzFieldSpec(
+        column: 'current_value',
+        label: '当前估值',
+        kind: AzFieldKind.money,
+      ),
+    ],
+  );
+
+  static const AzTypePolicy _a11 = AzTypePolicy(
+    code: 'A11',
+    label: '其他',
+    iconKey: 'other',
+    amountLabel: '当前估值',
+    infoColumns: <String>['cost', 'current_value'],
+    actions: <String>['edit', 'archive', 'delete'],
+    fields: <AzFieldSpec>[
+      AzFieldSpec(
+        column: 'name',
+        label: '名称',
+        kind: AzFieldKind.text,
+        onMain: true,
+        required: true,
+      ),
+      AzFieldSpec(
+        column: 'icon_key',
+        label: '图标',
+        kind: AzFieldKind.icon,
+        onMain: true,
+        required: true,
+        defaultValue: 'other',
+      ),
+      AzFieldSpec(
+        column: 'note',
+        label: '备注',
+        kind: AzFieldKind.multiline,
+        onMain: true,
+      ),
+      AzFieldSpec(
+        column: 'cost',
+        label: '成本',
+        kind: AzFieldKind.money,
+        required: true,
+      ),
+      AzFieldSpec(
+        column: 'current_value',
+        label: '当前估值',
+        kind: AzFieldKind.money,
+      ),
+    ],
+  );
+
+  static const AzTypePolicy _loan = AzTypePolicy(
+    code: '贷款',
+    label: '贷款',
+    iconKey: 'accounts',
+    amountLabel: '剩余待还本金',
+    infoColumns: <String>[
+      'loan_amount',
+      'service_fee',
+      'repay_method',
+      'annual_rate',
+      'total_terms',
+      'term_unit',
+      'repay_day',
+    ],
+    actions: <String>['repay', 'prepay', 'overdue', 'edit', 'delete'],
+    fields: <AzFieldSpec>[
+      AzFieldSpec(
+        column: 'name',
+        label: '名称',
+        kind: AzFieldKind.text,
+        onMain: true,
+        required: true,
+      ),
+      AzFieldSpec(
+        column: 'icon_key',
+        label: '图标',
+        kind: AzFieldKind.icon,
+        onMain: true,
+        required: true,
+        defaultValue: 'accounts',
+      ),
+      AzFieldSpec(
+        column: 'link_account_id',
+        label: '放款到账账户',
+        kind: AzFieldKind.account,
+        onMain: true,
+        accountKinds: <String>{'liquid'},
+      ),
+      AzFieldSpec(
+        column: 'start_date',
+        label: '放款日',
+        kind: AzFieldKind.date,
+        onMain: true,
+      ),
+      AzFieldSpec(
+        column: 'end_date',
+        label: '到期日',
+        kind: AzFieldKind.date,
+        onMain: true,
+      ),
+      AzFieldSpec(
+        column: 'note',
+        label: '备注',
+        kind: AzFieldKind.multiline,
+        onMain: true,
+      ),
+      AzFieldSpec(
+        column: 'loan_amount',
+        label: '合同本金',
+        kind: AzFieldKind.money,
+        required: true,
+      ),
+      AzFieldSpec(
+        column: 'service_fee',
+        label: '服务费',
+        kind: AzFieldKind.money,
+        defaultValue: '0',
+      ),
+      AzFieldSpec(
+        column: 'repay_method',
+        label: '还款方式',
+        kind: AzFieldKind.choice,
+        options: <AzChoiceOption>[
+          AzChoiceOption('equal_principal', '等额本金'),
+          AzChoiceOption('equal_installment', '等额本息'),
+          AzChoiceOption('interest_first', '先息后本'),
+          AzChoiceOption('lump_sum', '一次性还本付息'),
+          AzChoiceOption('revolving', '随借随还'),
+        ],
+        defaultValue: 'equal_installment',
+      ),
+      AzFieldSpec(
+        column: 'annual_rate',
+        label: '年利率（%）',
+        kind: AzFieldKind.percent,
+      ),
+      AzFieldSpec(
+        column: 'total_terms',
+        label: '总期数',
+        kind: AzFieldKind.integer,
+      ),
+      AzFieldSpec(
+        column: 'term_unit',
+        label: '期数单位',
+        kind: AzFieldKind.choice,
+        options: <AzChoiceOption>[_month, _quarter, _year, _week, _day],
+        defaultValue: 'month',
+      ),
+      AzFieldSpec(
+        column: 'repay_day',
+        label: '每期还款日',
+        kind: AzFieldKind.integer,
+      ),
+      AzFieldSpec(
+        column: 'overdue_penalty_rate',
+        label: '逾期罚息率（%）',
+        kind: AzFieldKind.percent,
+      ),
+      AzFieldSpec(
+        column: 'prepay_penalty_rate',
+        label: '提前还款违约金率（%）',
+        kind: AzFieldKind.percent,
+      ),
+      AzFieldSpec(
+        column: 'has_collateral',
+        label: '是否有抵押',
+        kind: AzFieldKind.toggle,
+        defaultValue: '0',
+      ),
+      AzFieldSpec(
+        column: 'link_asset_id',
+        label: '抵押资产',
+        kind: AzFieldKind.asset,
+        assetKinds: <String>{'A7', 'A8'},
+      ),
+    ],
+  );
+
+  static const AzTypePolicy _installment = AzTypePolicy(
+    code: '分期',
+    label: '分期',
+    iconKey: 'accounts',
+    amountLabel: '剩余待还本金',
+    infoColumns: <String>[
+      'installment_amount',
+      'total_terms',
+      'repay_day',
+      'annual_rate',
+      'per_term_fee_rate',
+    ],
+    actions: <String>['repay', 'prepay', 'overdue', 'edit', 'delete'],
+    fields: <AzFieldSpec>[
+      AzFieldSpec(
+        column: 'name',
+        label: '名称',
+        kind: AzFieldKind.text,
+        onMain: true,
+        required: true,
+      ),
+      AzFieldSpec(
+        column: 'icon_key',
+        label: '图标',
+        kind: AzFieldKind.icon,
+        onMain: true,
+        required: true,
+        defaultValue: 'accounts',
+      ),
+      AzFieldSpec(
+        column: 'link_account_id',
+        label: '每期扣款账户',
+        kind: AzFieldKind.account,
+        onMain: true,
+        accountKinds: <String>{'liquid'},
+      ),
+      AzFieldSpec(
+        column: 'start_date',
+        label: '分期起始日',
+        kind: AzFieldKind.date,
+        onMain: true,
+      ),
+      AzFieldSpec(
+        column: 'note',
+        label: '备注',
+        kind: AzFieldKind.multiline,
+        onMain: true,
+      ),
+      AzFieldSpec(
+        column: 'installment_amount',
+        label: '分期总额',
+        kind: AzFieldKind.money,
+        required: true,
+      ),
+      AzFieldSpec(
+        column: 'total_terms',
+        label: '总期数',
+        kind: AzFieldKind.integer,
+        required: true,
+        defaultValue: '12',
+      ),
+      AzFieldSpec(
+        column: 'repay_day',
+        label: '每期还款日',
+        kind: AzFieldKind.integer,
+      ),
+      AzFieldSpec(
+        column: 'annual_rate',
+        label: '年利率（%）',
+        kind: AzFieldKind.percent,
+      ),
+      AzFieldSpec(
+        column: 'per_term_fee_rate',
+        label: '每期手续费率（%）',
+        kind: AzFieldKind.percent,
+      ),
+      AzFieldSpec(
+        column: 'overdue_penalty_rate',
+        label: '逾期罚息率（%）',
+        kind: AzFieldKind.percent,
+      ),
+      AzFieldSpec(
+        column: 'mount_creditcard_id',
+        label: '挂载信用卡',
+        kind: AzFieldKind.account,
+        accountKinds: <String>{'credit'},
+      ),
+    ],
+  );
+
+  static const Map<String, AzTypePolicy> _byCode = <String, AzTypePolicy>{
+    'A3': _a3,
+    'A4': _a4,
+    'A5': _a5,
+    'A6': _a6,
+    'A7': _a7,
+    'A8': _a8,
+    'A9': _a9,
+    'A10': _a10,
+    'A11': _a11,
+    '贷款': _loan,
+    '分期': _installment,
+  };
+
+  static AzTypePolicy? maybeOf(String code) => _byCode[code];
+
+  static AzTypePolicy of(String code) {
+    final AzTypePolicy? policy = _byCode[code];
+    if (policy == null) {
+      throw ArgumentError('未登记的资债类型：$code');
+    }
+    return policy;
+  }
+
+  static List<AzTypePolicy> get all => _byCode.values.toList(growable: false);
+}

@@ -3,8 +3,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../../database/ledger/az_math.dart';
 import '../../../database/ledger/az_record.dart';
 import '../../../database/ledger/az_schema.dart';
+import '../../../service/core/az_type_policy.dart';
+import 'package:yuan/components/components.dart' as kit;
 import 'package:yuan/components/function/app_function_layout.dart';
 import 'package:yuan/components/icon/app_icon_badge.dart';
+import '../../../styles/app_fixed_colors.dart';
 import 'package:yuan/components/sheet/parts/sheet_primitives.dart';
 import 'package:yuan/components/icons/app_icons.dart';
 import '../../../styles/app_decorations.dart';
@@ -41,6 +44,49 @@ IconData azTypeIcon(AzTypeSpec spec) => switch (spec.code) {
       '分期' => AppIcons.accountCreditCard,
       _ => AppIcons.other,
     };
+
+/// A1 / A2 只读镜像卡：两块数字由账户侧现场聚合，不允许在资产页新建或改金额。
+/// 【所属模块】screens/ledger/widgets · 资债卡片
+/// 【实现功能】展示「卡里和手上的钱」与「暂时动不了的钱」，点击切到账户页。
+/// 【使用限制】只读；数值由调用方从 AccountController.stats 传入；本组件不读库、不写库。
+/// 【入参与结果】构造收 spendable / restricted / onTap；build 返回 Widget。
+/// 【异常与调用方处理】不抛异常；onTap 的异常由调用方处理。
+class AzMirrorCards extends StatelessWidget {
+  const AzMirrorCards({
+    super.key,
+    required this.spendable,
+    required this.restricted,
+    required this.onTap,
+  });
+
+  final double spendable;
+  final double restricted;
+  final VoidCallback onTap;
+
+  Widget _card(BuildContext context, String label, double value) => Expanded(
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadiusSpec.surfaceTile),
+          child: kit.AppMetricCard(
+            label: label,
+            value: MoneyFormat.yuan0(value),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            _card(context, '卡里和手上的钱', spendable),
+            const SizedBox(width: AppSpacingSpec.gapXs),
+            _card(context, '暂时动不了的钱', restricted),
+          ],
+        ),
+      );
+}
 
 /// 一个「类型组」分区：组标题可折叠，组内按具体类型分块。
 /// 分组头与账户页 `_AccountGroupHeader` 逐行同构（箭头 / 段名 / 数量徽章 / 合计）。
@@ -211,11 +257,11 @@ class AzTypeBlockView extends StatelessWidget {
   }
 }
 
-/// 一条资产 / 负债的列表卡片，与账户页 `AccountCard` 同一套外壳：
-/// `InkWell + AppDecorations.item + AppIconBadge + 名称/副标题 + 右侧金额`。
+/// 一条资产 / 负债的列表卡片：与账户页 [AccountCard] 同一外壳，
+/// 统一走组件库 AppRowTile（中性图标底 + 固定彩色 + 发丝线卡面）。
 /// 【所属模块】screens/ledger/widgets · 资债卡片
-/// 【实现功能】显示类型图标徽章、名称、备注 / 状态、右侧金额与状态徽章，点击跳详情。
-/// 【使用限制】纯展示，不写库；金额只用于展示；index 只用于徽章色相轮换。
+/// 【实现功能】显示类型固定彩色图标、名称、类型/备注、右侧金额与状态徽章，点击跳详情。
+/// 【使用限制】纯展示，不写库；金额只用于展示；图标颜色不跟随主题。
 /// 【入参与结果】构造收 row / spec / amount / index / onTap；build 返回 Widget。
 /// 【异常与调用方处理】不抛异常；名称缺失显示「未命名」。
 class AzEntryCard extends StatelessWidget {
@@ -239,95 +285,52 @@ class AzEntryCard extends StatelessWidget {
     final AppThemeTokens tokens = context.tokens;
     final ColorScheme cs = AppColorSpec.global(context);
     final String name = row.text('name').isEmpty ? '未命名' : row.text('name');
+    final String note = row.text('note');
     final String status = row.text('status');
     final bool overdue = status == '逾期' || status == 'overdue';
     final bool liability = spec.side == 'liability';
+    final IconData typeIcon = azTypeIcon(spec);
+    final FixedIconPalette fixed = AppFixedColors.forIcon(typeIcon);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacingSpec.gapXs),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(AppRadiusSpec.itemLoose),
-          child: Container(
-            decoration: AppDecorations.item(context),
-            constraints: const BoxConstraints(minHeight: _kCardMinHeight),
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacingSpec.gapSm,
-              vertical: AppSpacingSpec.gapSm,
-            ),
-            child: Row(
-              children: <Widget>[
-                AppIconBadge(
-                  icon: azTypeIcon(spec),
-                  size: _kIconSize,
-                  iconSize: _kIconGlyphSize,
-                  tone: null,
-                  index: index,
-                ),
-                const SizedBox(width: AppSpacingSpec.gapSm),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Text(name, style: context.appText.menuTitle),
-                      const SizedBox(height: AppSpacingSpec.gapXxs),
-                      Text(
-                        <String>[
-                          spec.label,
-                          if (row.text('note').isNotEmpty) row.text('note'),
-                        ].join(' · '),
-                        style: context.appText.caption,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: AppSpacingSpec.gapXs),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Text(
-                      MoneyFormat.yuan0(amount),
-                      style: context.appText.amount.copyWith(
-                        color: liability ? tokens.expense : null,
-                      ),
-                    ),
-                    if (status.isNotEmpty) ...<Widget>[
-                      const SizedBox(height: AppSpacingSpec.gapXxs),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacingSpec.gapXs,
-                          vertical: AppSpacingSpec.gapXxs,
-                        ),
-                        decoration: BoxDecoration(
-                          color: (overdue ? tokens.warning : cs.primary)
-                              .withValues(alpha: AppOpacity.disabledContainer),
-                          borderRadius: BorderRadius.circular(_kBadgeRadius),
-                        ),
-                        child: Text(
-                          status,
-                          style: context.appText.caption.copyWith(
-                            color: overdue ? tokens.warning : cs.primary,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ],
-            ),
+      child: kit.AppRowTile(
+        title: name,
+        subtitle: <String>[
+          spec.label,
+          if (note.isNotEmpty) note,
+        ].join(' · '),
+        leading: Container(
+          width: AppSpacingSpec.gapPageBottom,
+          height: AppSpacingSpec.gapPageBottom,
+          decoration: BoxDecoration(
+            color: fixed.background,
+            borderRadius: BorderRadius.circular(AppRadiusSpec.surfaceTile),
+          ),
+          child: kit.AppIcon(
+            typeIcon,
+            size: kit.AppIconSize.md,
+            color: fixed.foreground,
           ),
         ),
+        trailing: Text(
+          MoneyFormat.yuan0(amount),
+          style: context.appText.amount.copyWith(
+            color: liability ? tokens.expense : null,
+          ),
+        ),
+        badge: status.isNotEmpty
+            ? kit.AppValueBadge(
+                status,
+                color: overdue ? tokens.warning : cs.primary,
+              )
+            : null,
+        tone: overdue ? tokens.warning : null,
+        onTap: onTap,
       ),
     );
   }
 }
-
 
 // ══════════════════════════════════════════════════════════════════
 // 详情页字段展示（资产 / 负债两页共用，样式走账户页同一套组件）
@@ -413,6 +416,69 @@ List<AppInfoItem> azInfoItems(AzRecord record) {
     out.add(AppInfoItem(label: c.label, value: value));
   }
   return out;
+}
+
+/// 按类型策略展示次表信息：只列该类真正有意义的字段，中文标签、金额/日期/枚举/百分数各按现实格式。
+/// 【所属模块】screens/ledger/widgets · 资债卡片
+/// 【实现功能】把 AzTypePolicy.infoColumns 转成详情信息格，不再把整张次表 DDL 平铺给用户。
+/// 【使用限制】只读派生；字段名必须在该类型策略或 AzSchema 列清单中登记。
+/// 【入参与结果】收一条次表记录与类型策略；返回 List<AppInfoItem>。
+/// 【异常与调用方处理】不抛异常；缺值显示「—」；未登记字段用列名兜底。
+List<AppInfoItem> azPolicyInfoItems(AzRecord record, AzTypePolicy policy) {
+  final List<AppInfoItem> out = <AppInfoItem>[];
+  final List<AzColumn> columns = AzSchema.columnsFor(record.table);
+  for (final String col in policy.infoColumns) {
+    AzFieldSpec? field;
+    for (final AzFieldSpec f in policy.fields) {
+      if (f.column == col) {
+        field = f;
+        break;
+      }
+    }
+    AzColumn? column;
+    for (final AzColumn c in columns) {
+      if (c.name == col) {
+        column = c;
+        break;
+      }
+    }
+    final String label = field?.label ?? column?.label ?? col;
+    final Object? raw = record.fields[col];
+    final String value;
+    if (raw == null || raw.toString().isEmpty) {
+      value = '—';
+    } else if (field?.kind == AzFieldKind.percent) {
+      value = '${_percentLabel(record.money(col))}%';
+    } else if (field?.kind == AzFieldKind.money ||
+        column?.kind == AzInputKind.money) {
+      value = MoneyFormat.yuan(record.money(col));
+    } else if (field?.kind == AzFieldKind.date ||
+        _kDateDetailCols.contains(col)) {
+      value = _detailDate(raw);
+    } else if (field?.kind == AzFieldKind.choice) {
+      String shown = _kDetailLabels[raw.toString()] ?? raw.toString();
+      for (final AzChoiceOption o in field?.options ?? <AzChoiceOption>[]) {
+        if (o.value == raw.toString()) shown = o.label;
+      }
+      value = shown;
+    } else if (field?.kind == AzFieldKind.toggle ||
+        col.startsWith('has_')) {
+      value = (raw.toString() == '1' || raw.toString() == 'true') ? '是' : '否';
+    } else if (field?.kind == AzFieldKind.integer) {
+      value = raw.toString();
+    } else {
+      value = _kDetailLabels[raw.toString()] ?? raw.toString();
+    }
+    out.add(AppInfoItem(label: label, value: value));
+  }
+  return out;
+}
+
+String _percentLabel(double v) {
+  final String s = (v * 100).toStringAsFixed(4);
+  return s.contains('.')
+      ? s.replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '')
+      : s;
 }
 
 /// 毫秒时间戳 → YYYY-MM-DD；已是文本则原样显示。

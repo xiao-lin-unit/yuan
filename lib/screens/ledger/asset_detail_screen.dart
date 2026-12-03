@@ -14,6 +14,7 @@ import 'package:yuan/components/function/app_floating_actions.dart';
 import 'package:yuan/components/function/app_function_grid.dart';
 import 'package:yuan/components/function/app_function_layout.dart';
 import 'package:yuan/components/icons/app_icons.dart';
+import '../../service/core/az_type_policy.dart';
 import '../../service/ledger/az_controller.dart';
 import '../../styles/hero_backgrounds.dart';
 import '../../styles/theme_tokens.dart';
@@ -73,21 +74,38 @@ class AssetDetailScreen extends StatelessWidget {
         : AzMath.valueOf(data, row, spec);
     final String status = row.text('status');
 
-    // 功能入口从右下悬浮展开列改成首屏横排格（图标 + 文字，一步点到）。
-    // 数据契约不变，仍是 AppFloatingAction 的纯 label / icon / 回调。
-    final List<AppFloatingAction> actions = <AppFloatingAction>[
-      AppFloatingAction(
-        label: '编辑',
-        icon: AppIcons.edit,
-        emphasized: true,
-        onPressed: () => unawaited(_edit(context, data, row, spec)),
-      ),
-      AppFloatingAction(
-        label: '删除',
-        icon: AppIcons.trash,
-        onPressed: () => unawaited(_remove(context, row, spec)),
-      ),
-    ];
+    // 功能入口按类型策略给：只摆已实现的动作，不摆点不动的空按钮。
+    final AzTypePolicy? policy =
+        spec == null ? null : AzTypePolicies.maybeOf(spec.code);
+    final bool archived = row.boolOf('archived');
+    final List<AppFloatingAction> actions = <AppFloatingAction>[];
+    for (final String code
+        in policy?.actions ?? const <String>['edit', 'archive', 'delete']) {
+      switch (code) {
+        case 'edit':
+          actions.add(AppFloatingAction(
+            label: '编辑',
+            icon: AppIcons.edit,
+            emphasized: true,
+            onPressed: () => unawaited(_edit(context, data, row, spec)),
+          ));
+          break;
+        case 'archive':
+          actions.add(AppFloatingAction(
+            label: archived ? '恢复' : '归档',
+            icon: archived ? AppIcons.unarchive : AppIcons.archive,
+            onPressed: () => unawaited(_toggleArchive(context, row, archived)),
+          ));
+          break;
+        case 'delete':
+          actions.add(AppFloatingAction(
+            label: '删除',
+            icon: AppIcons.trash,
+            onPressed: () => unawaited(_remove(context, row, spec)),
+          ));
+          break;
+      }
+    }
 
     return AppDetailPage(
       title: row.text('name').isEmpty ? '详情' : row.text('name'),
@@ -109,7 +127,7 @@ class AssetDetailScreen extends StatelessWidget {
               asset: HeroBackgrounds.of('assetDetail'),
               child: AppSummaryHero(
                 emphasized: true,
-                label: '当前估值 / 成本',
+                label: policy?.amountLabel ?? '当前估值 / 成本',
                 value: MoneyFormat.yuan0(amount),
                 caption: '',
                 accent: null,
@@ -152,7 +170,11 @@ class AssetDetailScreen extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
                 child: sub == null
                     ? Text(_kNoSub, style: context.appText.caption)
-                    : AppInfoGrid(items: azInfoItems(sub)),
+                    : AppInfoGrid(
+                        items: policy == null
+                            ? azInfoItems(sub)
+                            : azPolicyInfoItems(sub, policy),
+                      ),
               ),
             ),
             const SizedBox(height: AppSpacingSpec.gapMd),
@@ -176,6 +198,23 @@ class AssetDetailScreen extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  /// 归档 / 恢复：走 AzWriteController 的唯一生命周期入口。
+  Future<void> _toggleArchive(
+    BuildContext context,
+    AzRecord row,
+    bool archived,
+  ) async {
+    try {
+      await context
+          .read<AzWriteController>()
+          .setAssetArchived(row.id, !archived);
+    } catch (e) {
+      if (context.mounted) {
+        AppFeedback.of(context).error('操作失败：${AppErrorText.of(e)}');
+      }
+    }
   }
 
   /// 编辑：声明式表单带出主表 + 次表已有值，交给 AzWriteController 同事务更新。

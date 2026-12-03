@@ -13,7 +13,10 @@ import 'package:yuan/components/sheet/parts/sheet_primitives.dart';
 import 'package:yuan/components/sheet/sheet_form_items.dart';
 import 'package:yuan/components/sheet/sheet_models.dart';
 import '../../service/account_controller.dart';
+import '../../service/core/az_type_policy.dart';
+import '../../service/ledger/az_controller.dart';
 import 'widgets/az_cards.dart';
+import 'widgets/az_editor_fields.dart';
 
 // ── 页面私有文案（样式一律走全局层）─────────────────────────────
 const String _kDeleteDesc = '删除后进入回收站，主表与次表记录都会保留，只是不再显示。';
@@ -21,7 +24,7 @@ const String _kDeleteDesc = '删除后进入回收站，主表与次表记录都
 /// 一次新增 / 编辑提交上来的字段值。
 /// 【所属模块】screens/ledger · 新增表单
 /// 【实现功能】承载动态表单填出的主表字段与次表字段，交给 AzWriteController 写库。
-/// 【使用限制】不可变；键必须来自 AzSchema.editableColumns；金额一律 String；日期列已转成毫秒整数。
+/// 【使用限制】不可变；键必须来自 AzTypePolicy.fields；金额一律 String；百分数写小数；日期列已转成毫秒整数。
 /// 【入参与结果】构造收 mainValues / subValues；消费方只读字段。
 /// 【异常与调用方处理】不抛异常；空 Map 表示没有可编辑字段，调用方按「只建主表」处理。
 class AzEntryDraft {
@@ -64,45 +67,13 @@ class AzRepaySheetResult {
   final double? serviceFee;
 }
 
-/// 枚举列的默认值（与 az_controller 的写入兜底一致）。
-const Map<String, String> _kEnumDefault = <String, String>{
-  'status': 'normal',
-  'state': 'pending',
-  'record_source': 'user',
-  'repay_method': 'equal_principal',
-  'term_unit': 'month',
-  'direction': 'out',
-};
-
-/// 枚举值 → 中文显示（存库仍用英文 code，业务层按 code 校验）。
+/// 枚举值 → 中文显示（还款弹层的结清规则下拉用）。
 const Map<String, String> _kEnumLabels = <String, String>{
-  'equal_principal': '等额本金',
-  'equal_installment': '等额本息',
-  'interest_first': '先息后本',
-  'lump_sum': '到期一次性还本付息',
-  'revolving': '随借随还',
-  'month': '按月',
-  'quarter': '按季',
-  'year': '按年',
-  'day': '按天',
-  'week': '按周（每周六）',
-  'normal': '正常',
-  'overdue': '逾期',
-  'settled': '已结清',
   'waive_unbilled': '免收未出账手续费',
   'charge_all_remaining': '收齐剩余各期手续费',
   'charge_one_more': '只加收一期手续费',
   'ratio_of_remaining': '按剩余本金比例收',
   'extra_service_fee': '另收一笔服务费',
-};
-
-/// 日期列：界面按 YYYY-MM-DD 录入，写库转毫秒整数（DDL 是 INTEGER）。
-const Set<String> _kDateCols = <String>{
-  'start_date',
-  'end_date',
-  'due_at',
-  'repaid_at',
-  'drawn_at',
 };
 
 /// 分期提前结清规则（与 AzSchema.tableColumns 的 options 完全一致）。
@@ -147,19 +118,20 @@ Future<AzTypeSpec?> showAzTypeSheet(BuildContext context, {required String side}
   );
 }
 
-/// ① 新增 / 编辑：声明式动态表单，主表 + 对应次表一次填完。
-/// 表单项由 AzSchema.editableColumns 生成，样式全部交给 FormSheetContent 与全局令牌。
+/// ① 新增 / 编辑：表单项由「类型策略」给出，不再按 DDL 列平铺。
+/// 关联账户 / 抵押资产 / 图标 / 日期 / 枚举都有对应控件，用户不填技术主键。
 /// 【所属模块】screens/ledger · 新增表单
-/// 【实现功能】为选中类型渲染主表与次表的全部可录入列，提交后把 SheetFormValues 转成 AzEntryDraft；编辑时带出已有值。
-/// 【使用限制】判别列、系统列、软件计算列不出现；金额按 String 提交、空金额写 '0'；日期按 YYYY-MM-DD 录入、写库转毫秒；表单不写库。
+/// 【实现功能】按 AzTypePolicy 渲染一类专属字段，提交后把 SheetFormValues 转成 AzEntryDraft；编辑时带出已有值。
+/// 【使用限制】字段名必须来自策略；金额按 String 提交；百分数按界面数值 /100 写库；日期写毫秒；表单不写库。
 /// 【入参与结果】收 context / spec / 可选 initialData 与 editId；返回 Future<AzEntryDraft?>，取消返回 null。
-/// 【异常与调用方处理】不抛异常；写库异常由 AzWriteController 上抛，表单不吞；调用方必须判 null 与 mounted。
+/// 【异常与调用方处理】未登记类型由 AzTypePolicies.of 抛 ArgumentError；调用方必须判 null 与 mounted。
 Future<AzEntryDraft?> showAzEntrySheet(
   BuildContext context,
   AzTypeSpec spec, {
   AzData? initialData,
   int? editId,
 }) async {
+  final AzTypePolicy policy = AzTypePolicies.of(spec.code);
   final AzRecord? main = (initialData == null || editId == null)
       ? null
       : _findMain(initialData, spec.side, editId);
@@ -167,15 +139,20 @@ Future<AzEntryDraft?> showAzEntrySheet(
       ? null
       : initialData.subFor(editId, spec.subTable);
 
-  final List<AzColumn> mainCols = AzSchema.editableColumns(spec.mainTable);
-  final List<AzColumn> subCols = AzSchema.editableColumns(spec.subTable);
-  final FormSheetController controller = FormSheetController();
+  // 选择器的数据来自真实账本：账户显示名称、资产显示名称，值只写 id。
+  final List<AccountRecord> accounts = context
+      .read<AccountController>()
+      .all
+      .where((AccountRecord a) => a.deletedAt == null && !a.archived)
+      .toList(growable: false);
+  final List<AzRecord> assets =
+      context.read<AzController>().data.assets.toList(growable: false);
 
+  final FormSheetController controller = FormSheetController();
   final SheetFormValues? values = await AppSheetShell.show<SheetFormValues>(
     context,
     header: SheetHeader(
       title: editId == null ? '新增${spec.label}' : '编辑${spec.label}',
-      subtitle: '${spec.label} · 请填写下面的信息',
       centered: true,
       leading: const SheetCancelAction(),
       trailing: SheetTextAction(
@@ -186,16 +163,16 @@ Future<AzEntryDraft?> showAzEntrySheet(
     ),
     child: FormSheetContent(
       controller: controller,
-      items: <SheetFormItem>[
-        ..._itemsFor(mainCols, main),
-        ..._itemsFor(subCols, sub),
-      ],
+      items: _policyItems(policy, main, sub, accounts, assets),
     ),
   );
   if (values == null) return null;
+  final AzEntryDraft draft = _collectPolicy(policy, values);
+  // 汇总列的初始值只在新建时补：编辑时重写的 0 会抹掉已有持仓成本。
+  if (editId != null || policy.subDefaults.isEmpty) return draft;
   return AzEntryDraft(
-    mainValues: _collect(mainCols, values),
-    subValues: _collect(subCols, values),
+    mainValues: draft.mainValues,
+    subValues: <String, Object?>{...draft.subValues, ...policy.subDefaults},
   );
 }
 
@@ -221,6 +198,10 @@ Future<AzRepaySheetResult?> showAzRepaySheet(
       .where((AccountRecord a) =>
           a.deletedAt == null && !a.archived && a.kind != AccountKind.credit)
       .toList(growable: false);
+  final List<AzChoiceOption> settleOptions = <AzChoiceOption>[
+    for (final String c in _kSettleRules)
+      AzChoiceOption(c, _kEnumLabels[c] ?? c),
+  ];
   final FormSheetController controller = FormSheetController();
   final SheetFormValues? values = await AppSheetShell.show<SheetFormValues>(
     context,
@@ -242,10 +223,11 @@ Future<AzRepaySheetResult?> showAzRepaySheet(
           key: 'repayAccountId',
           label: '付款账户 *',
           builder: (BuildContext ctx, ValueChanged<Object?> onChanged) =>
-              _AccountField(
+              AzAccountField(
             accounts: accounts,
             initial: defaultAccountId,
             onChanged: onChanged,
+            allowEmpty: false,
           ),
         ),
         SheetFormSingleLineTextItem(
@@ -291,11 +273,11 @@ Future<AzRepaySheetResult?> showAzRepaySheet(
           SheetFormCustomItem(
             key: 'settleRule',
             label: '提前结清规则',
+            initialValue: _kSettleRules.first,
             builder: (BuildContext ctx, ValueChanged<Object?> onChanged) =>
-                _ChoiceField(
-              options: _kSettleRules,
+                AzChoiceField(
+              options: settleOptions,
               initial: _kSettleRules.first,
-              labels: _kEnumLabels,
               onChanged: onChanged,
             ),
           ),
@@ -346,145 +328,284 @@ AzRecord? _findMain(AzData data, String side, int id) {
   return null;
 }
 
-/// 列 → 声明式表单项。枚举走中文下拉、日期走 YYYY-MM-DD、其余走单行文本（金额/整数改数字键盘）。
+/// 策略字段 → 声明式表单项。
 /// 【所属模块】screens/ledger · 新增表单
-/// 【实现功能】按列元数据生成表单项；枚举显示中文但存英文 code；日期列编辑时把毫秒回显成日期串。
-/// 【使用限制】软件计算列已由 AzSchema.editableColumns 排除；表单不写库。
-/// 【入参与结果】收列清单与可选已有记录；返回 List<SheetFormItem>。
-/// 【异常与调用方处理】不抛异常；未知录入种类按文本处理。
-List<SheetFormItem> _itemsFor(List<AzColumn> cols, AzRecord? record) {
-  final List<SheetFormItem> out = <SheetFormItem>[];
-  for (final AzColumn c in cols) {
-    final String raw = record == null ? '' : record.text(c.name);
-    final String initial = _kDateCols.contains(c.name)
-        ? _formatDate(raw)
-        : raw;
-    if (c.kind == AzInputKind.choice) {
-      final String def = _kEnumDefault[c.name] ??
-          (c.options.isEmpty ? '' : c.options.first);
-      out.add(SheetFormCustomItem(
-        key: c.name,
-        label: c.label,
-        builder: (BuildContext ctx, ValueChanged<Object?> onChanged) =>
-            _ChoiceField(
-          options: c.options,
-          initial: initial.isNotEmpty && c.options.contains(initial)
+/// 【实现功能】按 AzFieldKind 分派控件：金额/整数/百分数走数字输入，日期走日历，外键走选择器，图标走网格。
+/// 【使用限制】account 字段必须按 accountKinds 过滤真实账户；asset 字段必须按 assetKinds 过滤真实资产；不得退回文本输入。
+/// 【入参与结果】收策略 / 主表与次表已有记录 / 账户列表 / 资产列表；返回 List<SheetFormItem>。
+/// 【异常与调用方处理】不抛异常；未登记种类按穷尽 switch 在编译期报错。
+List<SheetFormItem> _policyItems(
+  AzTypePolicy policy,
+  AzRecord? main,
+  AzRecord? sub,
+  List<AccountRecord> accounts,
+  List<AzRecord> assets,
+) {
+  final List<SheetFormItem> items = <SheetFormItem>[];
+  for (final AzFieldSpec f in policy.fields) {
+    final AzRecord? r = f.onMain ? main : sub;
+    final Object? initial = _initialOf(f, r, policy);
+    final String label = f.required ? '${f.label} *' : f.label;
+    switch (f.kind) {
+      case AzFieldKind.text:
+      case AzFieldKind.money:
+      case AzFieldKind.integer:
+      case AzFieldKind.percent:
+        items.add(SheetFormSingleLineTextItem(
+          key: f.column,
+          label: label,
+          initialValue: initial is String ? initial : '',
+          showClearButton: true,
+          keyboardType: f.kind == AzFieldKind.text
+              ? null
+              : const TextInputType.numberWithOptions(decimal: true),
+          validator: _validatorOf(f),
+        ));
+        break;
+      case AzFieldKind.multiline:
+        items.add(SheetFormMultiLineTextItem(
+          key: f.column,
+          label: label,
+          initialValue: initial is String ? initial : '',
+          minLines: 2,
+          maxLines: 3,
+          showCounter: false,
+        ));
+        break;
+      case AzFieldKind.toggle:
+        items.add(SheetFormToggleItem(
+          key: f.column,
+          label: label,
+          initialValue: initial == true,
+        ));
+        break;
+      case AzFieldKind.choice:
+        {
+          final String choiceInitial = initial is String
               ? initial
-              : def,
-          labels: _kEnumLabels,
-          onChanged: onChanged,
-        ),
-      ));
-    } else {
-      out.add(SheetFormSingleLineTextItem(
-        key: c.name,
-        label: c.required ? '${c.label} *' : c.label,
-        initialValue: initial,
-        hint: _hintFor(c),
-        showClearButton: true,
-        keyboardType: _kDateCols.contains(c.name) || c.kind == AzInputKind.text
-            ? null
-            : const TextInputType.numberWithOptions(decimal: true),
-        validator: _validatorFor(c),
-      ));
+              : (f.options.isEmpty ? '' : f.options.first.value);
+          items.add(SheetFormCustomItem(
+            key: f.column,
+            label: label,
+            initialValue: choiceInitial,
+            builder: (BuildContext ctx, ValueChanged<Object?> onChanged) =>
+                AzChoiceField(
+              options: f.options,
+              initial: choiceInitial,
+              onChanged: onChanged,
+            ),
+          ));
+          break;
+        }
+      case AzFieldKind.date:
+        {
+          final int? dateInitial = initial is int ? initial : null;
+          items.add(SheetFormCustomItem(
+            key: f.column,
+            label: label,
+            initialValue: dateInitial,
+            builder: (BuildContext ctx, ValueChanged<Object?> onChanged) =>
+                AzDateField(initial: dateInitial, onChanged: onChanged),
+          ));
+          break;
+        }
+      case AzFieldKind.account:
+        {
+          final List<AccountRecord> accountScoped = f.accountKinds.isEmpty
+              ? accounts
+              : accounts
+                  .where((AccountRecord a) =>
+                      f.accountKinds.contains(a.kind.dbValue))
+                  .toList(growable: false);
+          final int? accountInitial = initial is int ? initial : null;
+          items.add(SheetFormCustomItem(
+            key: f.column,
+            label: label,
+            initialValue: accountInitial,
+            builder: (BuildContext ctx, ValueChanged<Object?> onChanged) =>
+                AzAccountField(
+              accounts: accountScoped,
+              initial: accountInitial,
+              onChanged: onChanged,
+              allowEmpty: !f.required,
+            ),
+          ));
+          break;
+        }
+      case AzFieldKind.asset:
+        {
+          final List<AzRecord> assetScoped = f.assetKinds.isEmpty
+              ? assets
+              : assets
+                  .where((AzRecord a) =>
+                      f.assetKinds.contains(a.text('asset_class')))
+                  .toList(growable: false);
+          final int? assetInitial = initial is int ? initial : null;
+          items.add(SheetFormCustomItem(
+            key: f.column,
+            label: label,
+            initialValue: assetInitial,
+            builder: (BuildContext ctx, ValueChanged<Object?> onChanged) =>
+                AzAssetField(
+              assets: assetScoped,
+              initial: assetInitial,
+              onChanged: onChanged,
+            ),
+          ));
+          break;
+        }
+      case AzFieldKind.icon:
+        {
+          final String iconInitial =
+              initial is String ? initial : policy.iconKey;
+          items.add(SheetFormCustomItem(
+            key: f.column,
+            label: label,
+            initialValue: iconInitial,
+            builder: (BuildContext ctx, ValueChanged<Object?> onChanged) =>
+                AzIconField(initial: iconInitial, onChanged: onChanged),
+          ));
+          break;
+        }
     }
   }
-  return out;
+  return items;
 }
 
-String? _hintFor(AzColumn c) {
-  if (_kDateCols.contains(c.name)) return 'YYYY-MM-DD';
-  if (c.kind == AzInputKind.money) return '0.00';
-  if (c.kind == AzInputKind.integer) return '整数';
-  return null;
-}
-
-String? Function(String)? _validatorFor(AzColumn c) {
-  if (c.name == 'name') {
-    return (String v) => v.trim().isEmpty ? '名称必填' : null;
-  }
-  if (_kDateCols.contains(c.name)) {
-    return (String v) {
-      final String s = v.trim();
-      if (s.isEmpty) return null;
-      if (_parseDate(s) == null) return '日期请填 YYYY-MM-DD';
-      return null;
+/// 已有记录 → 控件初值；新建时取策略默认值（起始日取今天）。
+Object? _initialOf(AzFieldSpec f, AzRecord? r, AzTypePolicy policy) {
+  if (r == null) {
+    return switch (f.kind) {
+      AzFieldKind.toggle => f.defaultValue == '1',
+      AzFieldKind.icon => f.defaultValue ?? policy.iconKey,
+      AzFieldKind.choice =>
+        f.defaultValue ?? (f.options.isEmpty ? '' : f.options.first.value),
+      AzFieldKind.date => _defaultMs(f.column),
+      AzFieldKind.account || AzFieldKind.asset => null,
+      AzFieldKind.text ||
+      AzFieldKind.multiline ||
+      AzFieldKind.money ||
+      AzFieldKind.integer ||
+      AzFieldKind.percent =>
+        f.defaultValue ?? '',
     };
   }
-  if (c.kind == AzInputKind.money) {
-    return (String v) {
-      final String s = v.trim();
-      if (s.isEmpty) return null;
+  return switch (f.kind) {
+    AzFieldKind.date =>
+      r.intOf(f.column) > 0 ? r.intOf(f.column) : null,
+    AzFieldKind.account || AzFieldKind.asset =>
+      r.intOf(f.column) > 0 ? r.intOf(f.column) : null,
+    AzFieldKind.toggle => r.intOf(f.column) == 1,
+    AzFieldKind.percent => _percentText(r.money(f.column)),
+    AzFieldKind.integer => r.intOf(f.column) == 0
+        ? (f.defaultValue ?? '')
+        : r.intOf(f.column).toString(),
+    AzFieldKind.icon => r.text(f.column).isEmpty ||
+            !azIconChoices.containsKey(r.text(f.column))
+        ? policy.iconKey
+        : r.text(f.column),
+    AzFieldKind.text ||
+    AzFieldKind.multiline ||
+    AzFieldKind.money ||
+    AzFieldKind.choice =>
+      r.text(f.column),
+  };
+}
+
+/// 「起始 / 借出 / 购入」默认今天；到期日默认不选，避免填出一个假的到期时间。
+int? _defaultMs(String column) {
+  if (column != 'start_date' &&
+      column != 'lent_at' &&
+      column != 'bought_at') {
+    return null;
+  }
+  final DateTime now = DateTime.now();
+  return DateTime(now.year, now.month, now.day).millisecondsSinceEpoch;
+}
+
+/// 小数 0.05 → 界面上的 5；去掉尾部多余的零。
+String _percentText(double v) {
+  final String s = (v * 100).toStringAsFixed(4);
+  return s.contains('.')
+      ? s.replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '')
+      : s;
+}
+
+/// 必填与格式校验：名称非空、必填金额大于 0、百分数不小于 0、整数为非负整数。
+String? Function(String)? _validatorOf(AzFieldSpec f) {
+  return (String v) {
+    final String s = v.trim();
+    if (f.required && s.isEmpty) return '${f.label}必填';
+    if (s.isEmpty) return null;
+    if (f.kind == AzFieldKind.money || f.kind == AzFieldKind.percent) {
       final double? d = double.tryParse(s);
-      if (d == null || d < 0) return '金额请填不小于 0 的数字';
+      if (d == null || d < 0) return '请填不小于 0 的数字';
+      if (f.required && f.kind == AzFieldKind.money && d <= 0) {
+        return '${f.label}必须大于 0';
+      }
       return null;
-    };
-  }
-  return null;
-}
-
-/// 表单值 → 写库 Map。整数列空写 0，金额列空写 '0'，枚举列空回退默认值，日期列转毫秒。
-/// 【所属模块】screens/ledger · 新增表单
-/// 【实现功能】把 SheetFormValues 按列种类转换成可直接写 DDL 的值。
-/// 【使用限制】金额一律 String；日期一律 int 毫秒；不在这里做业务校验。
-/// 【入参与结果】收列清单与表单值；返回写库 Map。
-/// 【异常与调用方处理】不抛异常；非法日期按 0 处理，由业务层拒绝保存。
-Map<String, Object?> _collect(List<AzColumn> cols, SheetFormValues values) {
-  final Map<String, Object?> out = <String, Object?>{};
-  for (final AzColumn c in cols) {
-    final String raw = values.text(c.name).trim();
-    if (_kDateCols.contains(c.name)) {
-      out[c.name] = _parseDate(raw) ?? 0;
-      continue;
     }
-    switch (c.kind) {
-      case AzInputKind.integer:
-        out[c.name] = int.tryParse(raw) ?? 0;
-      case AzInputKind.money:
-        out[c.name] = raw.isEmpty ? '0' : raw;
-      case AzInputKind.choice:
-        out[c.name] = raw.isEmpty
-            ? (_kEnumDefault[c.name] ?? (c.options.isEmpty ? '' : c.options.first))
-            : raw;
-      case AzInputKind.text:
-        out[c.name] = raw;
+    if (f.kind == AzFieldKind.integer) {
+      final int? i = int.tryParse(s);
+      if (i == null || i < 0) return '请填非负整数';
+    }
+    return null;
+  };
+}
+
+/// 表单值 → 写库 Map：按字段所属表分成主表 / 次表两份。
+/// 【所属模块】screens/ledger · 新增表单
+/// 【实现功能】金额写 String、整数写 int、百分数 /100 写 REAL、日期写毫秒、外键写 id 或 null、开关写 0/1。
+/// 【使用限制】不在这里做业务计算；判别列与系统列由 AzWriteController 补，不得出现在本方法返回值里。
+/// 【入参与结果】收策略与表单值；返回 AzEntryDraft。
+/// 【异常与调用方处理】不抛异常；非法数字按 0 / '0' 兜底，由业务层拒绝保存。
+AzEntryDraft _collectPolicy(AzTypePolicy policy, SheetFormValues values) {
+  final Map<String, Object?> main = <String, Object?>{};
+  final Map<String, Object?> sub = <String, Object?>{};
+  for (final AzFieldSpec f in policy.fields) {
+    final Map<String, Object?> target = f.onMain ? main : sub;
+    final Object? raw = values.raw(f.column);
+    final String text = values.text(f.column).trim();
+    switch (f.kind) {
+      case AzFieldKind.percent:
+        final double? d = double.tryParse(text);
+        target[f.column] = d == null ? 0.0 : d / 100.0;
+        break;
+      case AzFieldKind.date:
+        target[f.column] = raw is int ? raw : 0;
+        break;
+      case AzFieldKind.account:
+      case AzFieldKind.asset:
+        target[f.column] = raw is int ? raw : null;
+        break;
+      case AzFieldKind.toggle:
+        target[f.column] = values.flag(f.column) ? 1 : 0;
+        break;
+      case AzFieldKind.integer:
+        target[f.column] = int.tryParse(text) ?? 0;
+        break;
+      case AzFieldKind.money:
+        target[f.column] = text.isEmpty ? '0' : text;
+        break;
+      case AzFieldKind.choice:
+        target[f.column] = text.isEmpty
+            ? (f.defaultValue ??
+                (f.options.isEmpty ? '' : f.options.first.value))
+            : text;
+        break;
+      case AzFieldKind.icon:
+        target[f.column] =
+            text.isEmpty ? (f.defaultValue ?? policy.iconKey) : text;
+        break;
+      case AzFieldKind.text:
+      case AzFieldKind.multiline:
+        target[f.column] = text;
+        break;
     }
   }
-  return out;
+  return AzEntryDraft(mainValues: main, subValues: sub);
 }
 
-/// YYYY-MM-DD → 当日 0 点的毫秒时间戳；也兼容已经是毫秒的旧值。
-int? _parseDate(String raw) {
-  if (raw.isEmpty) return null;
-  final int? ms = int.tryParse(raw);
-  if (ms != null && ms > 100000000000) return ms;
-  final List<String> parts = raw.split('-');
-  if (parts.length != 3) return null;
-  final int? y = int.tryParse(parts[0]);
-  final int? m = int.tryParse(parts[1]);
-  final int? d = int.tryParse(parts[2]);
-  if (y == null || m == null || d == null) return null;
-  if (m < 1 || m > 12 || d < 1 || d > 31) return null;
-  return DateTime(y, m, d).millisecondsSinceEpoch;
-}
-
-/// 毫秒时间戳 → YYYY-MM-DD 回显；空值返回空串。
-String _formatDate(String raw) {
-  if (raw.isEmpty) return '';
-  final int? ms = int.tryParse(raw);
-  if (ms == null || ms <= 0) return '';
-  final DateTime d = DateTime.fromMillisecondsSinceEpoch(ms);
-  final String mm = d.month.toString().padLeft(2, '0');
-  final String dd = d.day.toString().padLeft(2, '0');
-  return '${d.year}-$mm-$dd';
-}
-
-/// ③ 删除确认，与账户页 `showAccountDeleteSheet` 同一套 ConfirmSheetContent。
-/// 【所属模块】screens/ledger · 新增表单
-/// 【实现功能】弹出危险操作确认表，点「确认删除」后 await 传入的删除动作，成功才关闭。
-/// 【使用限制】onDelete 的异常由 ConfirmSheetContent 捕获并提示，弹层保持打开；关闭后页面需判 mounted。
-/// 【入参与结果】收 context / name / onDelete；返回 Future<void>，调用方必须 await（确认与取消都正常结束）。
-/// 【异常与调用方处理】onDelete 抛异常时弹层保持打开并提示；调用方需自行处理失败提示。
 Future<void> showAzDeleteSheet(
   BuildContext context, {
   required String name,
@@ -510,122 +631,4 @@ Future<void> showAzDeleteSheet(
         },
       ),
   );
-}
-
-/// 付款账户下拉：把「账户 id」变成人能看懂的账户名，避免用户手填技术主键。
-/// 【所属模块】screens/ledger · 还款弹层
-/// 【实现功能】列出未删除、未归档、非信用卡的账户，默认选中主表已绑定账户或第一个；首帧把选中 id 写回表单。
-/// 【使用限制】无可用账户时渲染提示文本且不回传值；不写库。
-/// 【入参与结果】构造收 accounts / initial / onChanged；无返回值。
-/// 【异常与调用方处理】不抛异常；调用方判 repayAccountId 为空后提示先建账户。
-class _AccountField extends StatefulWidget {
-  const _AccountField({
-    required this.accounts,
-    required this.initial,
-    required this.onChanged,
-  });
-
-  final List<AccountRecord> accounts;
-  final int initial;
-  final ValueChanged<Object?> onChanged;
-
-  @override
-  State<_AccountField> createState() => _AccountFieldState();
-}
-
-class _AccountFieldState extends State<_AccountField> {
-  int? _value;
-
-  @override
-  void initState() {
-    super.initState();
-    _value = widget.accounts.any((AccountRecord a) => a.id == widget.initial)
-        ? widget.initial
-        : (widget.accounts.isNotEmpty ? widget.accounts.first.id : null);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) widget.onChanged(_value);
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (widget.accounts.isEmpty) {
-      return const Text('还没有可用账户，请先到「账户」页新建一个流动资金账户。');
-    }
-    return DropdownButtonHideUnderline(
-      child: DropdownButton<int>(
-        value: _value,
-        isExpanded: true,
-        items: <DropdownMenuItem<int>>[
-          for (final AccountRecord a in widget.accounts)
-            DropdownMenuItem<int>(value: a.id, child: Text(a.name)),
-        ],
-        onChanged: (int? v) {
-          if (v == null) return;
-          setState(() => _value = v);
-          widget.onChanged(v);
-        },
-      ),
-    );
-  }
-}
-
-/// 枚举下拉（SheetFormCustomItem 的逃生口）：显示中文，写回英文 code。
-/// 初值在首帧之后写回表单，避免 build 阶段触发父组件 setState。
-/// 【所属模块】screens/ledger · 新增表单
-/// 【实现功能】渲染枚举下拉，选中项以中文显示、以原始 code 回传。
-/// 【使用限制】options 为空时渲染空占位；labels 缺省时直接显示 code。
-/// 【入参与结果】构造收 options / initial / labels / onChanged；无返回值。
-/// 【异常与调用方处理】不抛异常；回调异常由调用方处理。
-class _ChoiceField extends StatefulWidget {
-  const _ChoiceField({
-    required this.options,
-    required this.initial,
-    required this.onChanged,
-    this.labels = const <String, String>{},
-  });
-
-  final List<String> options;
-  final String initial;
-  final ValueChanged<Object?> onChanged;
-  final Map<String, String> labels;
-
-  @override
-  State<_ChoiceField> createState() => _ChoiceFieldState();
-}
-
-class _ChoiceFieldState extends State<_ChoiceField> {
-  late String _value;
-
-  @override
-  void initState() {
-    super.initState();
-    _value = widget.initial;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) widget.onChanged(_value);
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (widget.options.isEmpty) return const SizedBox.shrink();
-    return DropdownButtonHideUnderline(
-      child: DropdownButton<String>(
-        value: widget.options.contains(_value) ? _value : widget.options.first,
-        isExpanded: true,
-        items: <DropdownMenuItem<String>>[
-          for (final String o in widget.options)
-            DropdownMenuItem<String>(
-              value: o,
-              child: Text(widget.labels[o] ?? o),
-            ),
-        ],
-        onChanged: (String? v) {
-          if (v == null) return;
-          setState(() => _value = v);
-          widget.onChanged(v);
-        },
-      ),
-    );
-  }
 }

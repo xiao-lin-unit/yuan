@@ -14,6 +14,7 @@ import 'package:yuan/components/function/app_floating_actions.dart';
 import 'package:yuan/components/function/app_function_grid.dart';
 import 'package:yuan/components/function/app_function_layout.dart';
 import 'package:yuan/components/icons/app_icons.dart';
+import '../../service/core/az_type_policy.dart';
 import '../../service/ledger/az_controller.dart';
 import '../../service/ledger/az_liability_service.dart';
 import '../../service/ledger/az_repayment_service.dart';
@@ -86,39 +87,54 @@ class LiabilityDetailScreen extends StatelessWidget {
             plan.money('fee') +
             plan.money('penalty_amount');
 
-    // 与资产详情页同一套：功能入口上移到首屏横排格，一行 5 个。
-    final List<AppFloatingAction> actions = <AppFloatingAction>[
-      AppFloatingAction(
-        // 一次性还清 / 随借随还没有自动计划，主按钮改叫「登记还款」，
-        // 走 user 主动还款路径，不能因 plan == null 把入口堵死。
-        label: plan == null ? '登记还款' : '还本期',
-        icon: AppIcons.repay,
-        emphasized: true,
-        onPressed: () => unawaited(_repay(context, row, plan, dueTotal,
-            isInstallment: isInstallment, prepay: false)),
-      ),
-      AppFloatingAction(
-        label: '提前还款',
-        icon: AppIcons.add,
-        onPressed: () => unawaited(_repay(context, row, plan, dueTotal,
-            isInstallment: isInstallment, prepay: true)),
-      ),
-      AppFloatingAction(
-        label: '检查逾期',
-        icon: AppIcons.schedule,
-        onPressed: () => unawaited(_scanOverdue(context, row.id, isInstallment)),
-      ),
-      AppFloatingAction(
-        label: '编辑',
-        icon: AppIcons.edit,
-        onPressed: () => unawaited(_edit(context, data, row, spec)),
-      ),
-      AppFloatingAction(
-        label: '删除',
-        icon: AppIcons.trash,
-        onPressed: () => unawaited(_remove(context, row, spec)),
-      ),
-    ];
+    // 功能入口按类型策略给；只登记已有实现入口的动作。
+    final AzTypePolicy? policy =
+        spec == null ? null : AzTypePolicies.maybeOf(spec.code);
+    final List<AppFloatingAction> actions = <AppFloatingAction>[];
+    for (final String code in policy?.actions ??
+        const <String>['repay', 'prepay', 'overdue', 'edit', 'delete']) {
+      switch (code) {
+        case 'repay':
+          actions.add(AppFloatingAction(
+            label: plan == null ? '登记还款' : '还本期',
+            icon: AppIcons.repay,
+            emphasized: true,
+            onPressed: () => unawaited(_repay(context, row, plan, dueTotal,
+                isInstallment: isInstallment, prepay: false)),
+          ));
+          break;
+        case 'prepay':
+          actions.add(AppFloatingAction(
+            label: '提前还款',
+            icon: AppIcons.add,
+            onPressed: () => unawaited(_repay(context, row, plan, dueTotal,
+                isInstallment: isInstallment, prepay: true)),
+          ));
+          break;
+        case 'overdue':
+          actions.add(AppFloatingAction(
+            label: '检查逾期',
+            icon: AppIcons.schedule,
+            onPressed: () =>
+                unawaited(_scanOverdue(context, row.id, isInstallment)),
+          ));
+          break;
+        case 'edit':
+          actions.add(AppFloatingAction(
+            label: '编辑',
+            icon: AppIcons.edit,
+            onPressed: () => unawaited(_edit(context, data, row, spec)),
+          ));
+          break;
+        case 'delete':
+          actions.add(AppFloatingAction(
+            label: '删除',
+            icon: AppIcons.trash,
+            onPressed: () => unawaited(_remove(context, row, spec)),
+          ));
+          break;
+      }
+    }
 
     return AppDetailPage(
       title: row.text('name').isEmpty ? '详情' : row.text('name'),
@@ -140,7 +156,7 @@ class LiabilityDetailScreen extends StatelessWidget {
               asset: HeroBackgrounds.of('liabilityDetail'),
               child: AppSummaryHero(
                 emphasized: false,
-                label: '剩余待还本金',
+                label: policy?.amountLabel ?? '剩余待还本金',
                 value: MoneyFormat.yuan0(amount),
                 caption: '',
                 accent: tokens.expense,
@@ -210,7 +226,11 @@ class LiabilityDetailScreen extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
                 child: sub == null
                     ? Text(_kNoSub, style: context.appText.caption)
-                    : AppInfoGrid(items: azInfoItems(sub)),
+                    : AppInfoGrid(
+                        items: policy == null
+                            ? azInfoItems(sub)
+                            : azPolicyInfoItems(sub, policy),
+                      ),
               ),
             ),
             const SizedBox(height: AppSpacingSpec.gapMd),

@@ -18,6 +18,7 @@ import '../../database/ledger/az_schema.dart';
 import 'package:yuan/components/function/app_function_layout.dart';
 import 'package:yuan/components/home/app_home_page.dart';
 import 'package:yuan/components/icons/app_icons.dart';
+import '../../service/account_controller.dart';
 import '../../service/ledger/az_controller.dart';
 import '../../styles/app_decorations.dart';
 import '../../styles/hero_backgrounds.dart';
@@ -269,6 +270,15 @@ class _LedgerScreenState extends State<LedgerScreen> {
               v == _AzTab.asset ? 'asset' : 'liability',
             ),
           ),
+          if (_side == 'asset') ...<Widget>[
+            AzMirrorCards(
+              spendable: context.watch<AccountController>().stats.spendable,
+              restricted:
+                  context.watch<AccountController>().stats.restrictedTotal,
+              onTap: () => context.go('/accounts'),
+            ),
+            const SizedBox(height: AppSpacingSpec.gapSm),
+          ],
           _searchField(context, actions),
           const SizedBox(height: AppSpacingSpec.gapXs),
           _filterChips(context, allGroups, actions),
