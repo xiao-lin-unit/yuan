@@ -1,10 +1,13 @@
 import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
 
+import '../../database/account/account_db.dart';
+import '../../database/account/account_record.dart';
 import '../../database/ledger/az_dao.dart';
 import '../../database/ledger/az_math.dart';
 import '../../database/ledger/az_record.dart';
 import '../../database/ledger/az_schema.dart';
+import '../core/account_ledger.dart';
 import '../../service/core/az_type_policy.dart';
 import '../../service/core/entity_registry.dart';
 import '../../service/core/lifecycle_service.dart';
@@ -71,9 +74,9 @@ class AzController extends ChangeNotifier {
 
 /// 资债写入口：所有写动作经 UnitOfWork.run 编排，主表 + 次表同事务。
 /// 【所属模块】service/ledger · 资债写入口
-/// 【实现功能】新增 / 修改 / 删除一条资产或负债，主表与对应次表在唯一事务里一起写；还款动作提供 markRepayPaidIn 供跨模块编排服务调用。
+/// 【实现功能】新增 / 修改 / 删除一条资产或负债，主表与对应次表在唯一事务里一起写；支持 chargeAccount 类型的新增同事务写账户出账；还款动作提供 markRepayPaidIn 供跨模块编排服务调用。
 /// 【使用限制】页面不得直接调 AzDao 写方法；所有写必须经本类并放进 UnitOfWork.run；不得自建事务、不得在事务 body 内调 AzController.load。
-/// 【入参与结果】构造收 db / dao / catalog / uow / lifecycle / uniqueness（装配点各建一份实例）；createEntry 收类型与两份字段 Map，返回新主表 id；removeEntry / setArchived 返回 Future<void>。
+/// 【入参与结果】构造收 db / dao / catalog / uow / lifecycle / uniqueness / 可选 ledger 与 refreshAccounts（装配点各建一份实例）；createEntry 收类型、两份字段 Map 与可选 debitFromAccount，返回新主表 id；removeEntry / setArchived 返回 Future<void>。
 /// 【异常与调用方处理】类型未登记抛 ArgumentError；名字重复由 UniquenessService 抛 StateError；任一 SQL 失败整体回滚并原样上抛；调用方必须自行 try/catch 提示用户并保持旧快照。
 class AzWriteController {
   AzWriteController(
@@ -83,6 +86,8 @@ class AzWriteController {
     required this.uow,
     required this.lifecycle,
     required this.uniqueness,
+    this.ledger,
+    this.refreshAccounts,
   }) : liability = AzLiabilityService(dao);
 
   final Database db;
@@ -91,6 +96,13 @@ class AzWriteController {
   final UnitOfWork uow;
   final LifecycleService lifecycle;
   final UniquenessService uniqueness;
+
+  /// 账户资金门面：新增资产选择「本次扣款」时，在同一个事务里写 asset_buy 出账。
+  /// 装配点注入；页面不得直接调 AccountLedger，也不得分别调账户与资债两个接口。
+  final AccountLedger? ledger;
+
+  /// 账户侧快照刷新：只在提交成功后执行，收被扣款账户 id（明细页会一并刷新）。
+  final Future<void> Function(int accountId)? refreshAccounts;
 
   /// 负债侧功能接口（IF-Z13~Z23），只由本 Controller 与跨模块编排服务调用。
   final AzLiabilityService liability;
@@ -151,20 +163,23 @@ class AzWriteController {
   }
 
   /// 【所属模块】service/ledger · 资债写入口
-  /// 【实现功能】新增一条资产 / 负债：同事务写主表 + 对应次表，先查名字唯一，提交后刷新共享账本。
-  /// 【使用限制】必须在 uow.run 内完成两步写；spec 必须来自 AzSchema；mainValues 的 name 必填；次表外键由本方法补，表单不得传。
-  /// 【入参与结果】收 spec / mainValues / subValues；返回 Future<int> 新主表 id，调用方必须 await；返回时事务已提交且快照已刷新。
-  /// 【异常与调用方处理】spec 未登记抛 ArgumentError；重名抛 StateError；任一步 SQL 失败整体回滚（次表不会留下孤儿行）；调用方需自行 try/catch 提示用户，不得用返回值跳转详情前不判异常。
+  /// 【实现功能】新增一条资产 / 负债：同事务写主表 + 对应次表，先查名字唯一；debitFromAccount=true 时再同事务写一条账户 asset_buy 出账流水，提交后刷新两侧快照。
+  /// 【使用限制】必须在 uow.run 内完成全部写；spec 必须来自 AzSchema；mainValues 的 name 必填；次表外键由本方法补，表单不得传；debitFromAccount 只允许 chargeAccount=true 的类型在新建时传 true，编辑不得重扣。
+  /// 【入参与结果】收 spec / mainValues / subValues / 可选 debitFromAccount；返回 Future<int> 新主表 id，调用方必须 await；返回时事务已提交且两侧快照已刷新。
+  /// 【异常与调用方处理】spec 未登记抛 ArgumentError；重名抛 StateError；扣款但没绑定账户 / 账户不是可用投资账户 / 金额<=0 抛 ArgumentError；任一步 SQL 失败整体回滚（主表、次表、账户流水一起撤销）；调用方需自行 try/catch 提示用户，不得用返回值跳转详情前不判异常。
   Future<int> createEntry(
     AzTypeSpec spec,
     Map<String, Object?> mainValues,
-    Map<String, Object?> subValues,
-  ) async {
+    Map<String, Object?> subValues, {
+    bool debitFromAccount = false,
+  }) async {
     final String table = spec.mainTable;
     final EntityKind kind =
         spec.side == 'asset' ? EntityKind.asset : EntityKind.liability;
     final String name = (mainValues['name'] ?? '').toString();
     int newId = -1;
+    // 声明在事务外，afterCommit 才能拿到被扣款的账户 id 去刷新账户侧。
+    int debitAccountId = 0;
     await uow.run(
       (DatabaseExecutor txn) async {
         await uniqueness.assertUnique(txn, kind, name: name);
@@ -194,6 +209,43 @@ class AzWriteController {
         if (mainInput['link_account_id'] == 0) {
           mainInput['link_account_id'] = null;
         }
+
+        // ── 新增股票「本次扣款」：先在同一事务内把扣款参数校验清楚 ──
+        // 账户侧 asset_buy 是账户流水枚举里早就预留的类型（投资买入），
+        // 此前资债新增资产从未调用，才出现「绑定了账户却不扣钱」。
+        double debitAmount = 0;
+        if (debitFromAccount) {
+          final AzTypePolicy? policy = AzTypePolicies.maybeOf(spec.code);
+          if (policy == null || !policy.chargeAccount) {
+            throw ArgumentError('该类型不支持从账户扣款：${spec.code}');
+          }
+          if (ledger == null) {
+            throw StateError('账户资金门面未装配，不能扣款');
+          }
+          final Object? rawAccount = mainInput[policy.debitAccountColumn];
+          final int accountId = rawAccount is int ? rawAccount : 0;
+          if (accountId <= 0) {
+            throw ArgumentError('选择扣款时请先绑定投资账户');
+          }
+          debitAmount = _asNum(effSub[policy.debitAmountColumn]);
+          if (debitAmount <= 0) {
+            throw ArgumentError('扣款金额必须大于 0');
+          }
+          final List<Map<String, Object?>> rows = await txn.query(
+            AccountDb.accountsTable,
+            columns: <String>['kind', 'archived'],
+            where: 'id = ? AND deleted_at IS NULL',
+            whereArgs: <Object?>[accountId],
+            limit: 1,
+          );
+          if (rows.isEmpty ||
+              rows.first['kind'] != AccountKind.investment.dbValue ||
+              (rows.first['archived'] as int? ?? 0) != 0) {
+            throw ArgumentError('扣款账户必须是可用的投资账户');
+          }
+          debitAccountId = accountId;
+        }
+
         final Map<String, Object?> main = _stamp(mainInput, isMain: true);
         newId = await dao.insert(txn, table, main);
         final String fk = spec.side == 'asset' ? 'asset_id' : 'liability_id';
@@ -221,8 +273,26 @@ class AzWriteController {
             }
           }
         }
+        // ③ 账户侧：与上面两步同一个事务。流水写失败 → 资产主表 / 次表一起回滚，
+        //    绝不会出现「资产记上了但钱没扣」或反过来。
+        if (debitFromAccount) {
+          await ledger!.debit(
+            txn,
+            accountId: debitAccountId,
+            amount: debitAmount,
+            entryType: AccountEntryType.assetBuy,
+            note: '买入「$name」· 按持仓成本扣款',
+            refType: 'asset_buy',
+            refId: newId,
+          );
+        }
       },
-      afterCommit: () => catalog.load(),
+      afterCommit: () async {
+        await catalog.load();
+        if (debitFromAccount && refreshAccounts != null) {
+          await refreshAccounts!(debitAccountId);
+        }
+      },
     );
     return newId;
   }

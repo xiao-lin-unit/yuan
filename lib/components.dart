@@ -133,6 +133,10 @@ class Services {
       uow: uow,
       lifecycle: lifecycle,
       uniqueness: uniqueness,
+      // 新增股票选择「本次扣款」时，同事务写账户 asset_buy 流水并在提交后刷新账户侧。
+      ledger: accountLedger,
+      refreshAccounts: (int id) =>
+          accountController.refresh(touched: <int>{id}),
     );
     final azRepayment = AzRepaymentService(
       uow: uow,

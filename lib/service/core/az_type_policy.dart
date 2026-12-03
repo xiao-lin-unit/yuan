@@ -2,7 +2,7 @@
 /// 资债类型策略：把「这一类在界面上问什么、写哪张表、怎么转成 DDL 值」
 /// 收成一份编译期常量；页面只读策略，不再按 DDL 列平铺输入框。
 /// 【所属模块】service/core · 资债类型策略
-/// 【实现功能】为 A3~A11 / 贷款 / 分期 各登记一份录入字段清单、金额展示口径与可用动作；外键一律登记为选择器，不登记成手填 id；「可空但>0」列标记 emptyAsNull，汇总列由 subComputed 声明式计算。
+/// 【实现功能】为 A3~A11 / 贷款 / 分期 各登记一份录入字段清单、金额展示口径与可用动作；外键一律登记为选择器，不登记成手填 id；「可空但>0」列标记 emptyAsNull，汇总列由 subComputed 声明式计算；chargeAccount 声明新增时是否可从绑定账户扣款。
 /// 【使用限制】纯数据、不读库、不依赖 Flutter 与 screens；字段名必须来自 AzSchema.tableColumns；新增类型必须补一条 const 策略并在 of() 的 switch 里登记，漏补即编译期报错。
 /// 【入参与结果】AzTypePolicies.of(code) 收类型编码返回不可变 AzTypePolicy；maybeOf 未登记返回 null；all 按 AzSchema.types 顺序返回全部策略。
 /// 【异常与调用方处理】of() 对未登记编码抛 ArgumentError；调用方必须先判 maybeOf / 用已登记编码，不得把 null 当有效策略渲染表单。
@@ -112,6 +112,9 @@ class AzTypePolicy {
     this.actions = const <String>[],
     this.subDefaults = const <String, Object?>{},
     this.subComputed = const <AzComputedSpec>[],
+    this.chargeAccount = false,
+    this.debitAccountColumn = 'link_account_id',
+    this.debitAmountColumn = 'total_cost',
   });
 
   final String code;
@@ -128,6 +131,17 @@ class AzTypePolicy {
 
   /// 写库前由软件按已填字段算出的次表列（如股票持仓成本）。
   final List<AzComputedSpec> subComputed;
+
+  /// 新增时是否允许「本次从绑定账户扣款」。只在新建表单出现，编辑不重扣。
+  /// 打开后表单会在 [debitAccountColumn] 下方渲染一个开关，写入口按
+  /// [debitAmountColumn] 的金额走 AccountLedger.debit 记 asset_buy 流水。
+  final bool chargeAccount;
+
+  /// 扣款账户取主表哪一列（外键列，必须是账户选择器而非手填 id）。
+  final String debitAccountColumn;
+
+  /// 扣款金额取次表哪一列（通常是 subComputed 算出的汇总列）。
+  final String debitAmountColumn;
 
   List<AzFieldSpec> get mainFields => fields
       .where((AzFieldSpec f) => f.onMain)
@@ -221,6 +235,9 @@ class AzTypePolicies {
     label: '股票',
     iconKey: 'finance',
     amountLabel: '持仓成本',
+    // 买入股票时钱从绑定的投资账户出：新增表单给「是否扣款」开关，
+    // 扣款金额取下面算出的 total_cost，走账户侧 asset_buy 流水。
+    chargeAccount: true,
     // 持仓成本 = 成本单价 × 持股数量 + 佣金 + 印花税，用户不重复填。
     // 之前 subDefaults 给 cost_price / total_quantity 塞 '0'，
     // 与 DDL 的 CHECK (> 0) 直接冲突，是「新增股票报错」的根因。

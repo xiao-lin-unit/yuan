@@ -598,6 +598,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
             spec,
             draft.mainValues,
             draft.subValues,
+            debitFromAccount: draft.debitFromAccount,
           );
     } catch (e) {
       if (!mounted) return;

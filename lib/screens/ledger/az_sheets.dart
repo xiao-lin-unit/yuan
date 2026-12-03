@@ -21,6 +21,11 @@ import 'widgets/az_editor_fields.dart';
 // ── 页面私有文案（样式一律走全局层）─────────────────────────────
 const String _kDeleteDesc = '删除后进入回收站，主表与次表记录都会保留，只是不再显示。';
 
+/// 「本次是否从绑定账户扣款」是**动作开关**，不是数据库列，所以单独一个 key，
+/// 不进 AzFieldSpec、也不出现在 _collectPolicy 的写库 Map 里。
+const String _kDebitKey = '_debitFromAccount';
+const String _kDebitLabel = '本次从绑定账户扣款（按持仓成本）';
+
 /// 一次新增 / 编辑提交上来的字段值。
 /// 【所属模块】screens/ledger · 新增表单
 /// 【实现功能】承载动态表单填出的主表字段与次表字段，交给 AzWriteController 写库。
@@ -28,10 +33,22 @@ const String _kDeleteDesc = '删除后进入回收站，主表与次表记录都
 /// 【入参与结果】构造收 mainValues / subValues；消费方只读字段。
 /// 【异常与调用方处理】不抛异常；空 Map 表示没有可编辑字段，调用方按「只建主表」处理。
 class AzEntryDraft {
-  const AzEntryDraft({required this.mainValues, required this.subValues});
+  const AzEntryDraft({
+    required this.mainValues,
+    required this.subValues,
+    this.debitFromAccount = false,
+  });
 
   final Map<String, Object?> mainValues;
   final Map<String, Object?> subValues;
+
+  /// 本次新增是否从主表绑定的投资账户扣款；只在新建时有意义，编辑恒 false。
+  /// 【所属模块】screens/ledger · 新增表单
+  /// 【实现功能】把「是否扣款」动作开关从表单带到 AzWriteController.createEntry，不写进任何表。
+  /// 【使用限制】纯动作标志；为 true 时必须同时给出可用的绑定账户，否则写入口抛错整体回滚。
+  /// 【入参与结果】构造默认 false；消费方只读。
+  /// 【异常与调用方处理】不抛异常；合法性由表单 onSubmit 与写入口双重校验。
+  final bool debitFromAccount;
 }
 
 /// 一次还款动作的用户输入（只装动作，金额拆分与罚费由软件算）。
@@ -132,6 +149,8 @@ Future<AzEntryDraft?> showAzEntrySheet(
   int? editId,
 }) async {
   final AzTypePolicy policy = AzTypePolicies.of(spec.code);
+  // 扣款只发生在「新建」这一次动作；编辑已有持仓不再重复扣钱。
+  final bool allowDebit = policy.chargeAccount && editId == null;
   final AzRecord? main = (initialData == null || editId == null)
       ? null
       : _findMain(initialData, spec.side, editId);
@@ -163,16 +182,36 @@ Future<AzEntryDraft?> showAzEntrySheet(
     ),
     child: FormSheetContent(
       controller: controller,
-      items: _policyItems(policy, main, sub, accounts, assets),
+      items: _policyItems(
+        policy,
+        main,
+        sub,
+        accounts,
+        assets,
+        allowDebit: allowDebit,
+      ),
+      // 跨字段校验：选了扣款就必须绑定账户。onSubmit 抛错时 FormSheetContent
+      // 保留弹窗并提示，用户不用重填一遍。
+      onSubmit: allowDebit
+          ? (SheetFormValues v) async {
+              if (v.flag(_kDebitKey) &&
+                  v.raw(policy.debitAccountColumn) is! int) {
+                throw ArgumentError('选择扣款时请先绑定投资账户');
+              }
+            }
+          : null,
     ),
   );
   if (values == null) return null;
-  final AzEntryDraft draft = _collectPolicy(policy, values);
+  final bool debit = allowDebit && values.flag(_kDebitKey);
+  final AzEntryDraft draft =
+      _collectPolicy(policy, values, debitFromAccount: debit);
   // 汇总列的初始值只在新建时补：编辑时重写的 0 会抹掉已有持仓成本。
   if (editId != null || policy.subDefaults.isEmpty) return draft;
   return AzEntryDraft(
     mainValues: draft.mainValues,
     subValues: <String, Object?>{...draft.subValues, ...policy.subDefaults},
+    debitFromAccount: draft.debitFromAccount,
   );
 }
 
@@ -339,8 +378,9 @@ List<SheetFormItem> _policyItems(
   AzRecord? main,
   AzRecord? sub,
   List<AccountRecord> accounts,
-  List<AzRecord> assets,
-) {
+  List<AzRecord> assets, {
+  required bool allowDebit,
+}) {
   final List<SheetFormItem> items = <SheetFormItem>[];
   for (final AzFieldSpec f in policy.fields) {
     final AzRecord? r = f.onMain ? main : sub;
@@ -468,6 +508,15 @@ List<SheetFormItem> _policyItems(
           break;
         }
     }
+    // 开关紧跟「绑定账户」下方：位置由策略的 debitAccountColumn 决定，
+    // 页面不按类型 code 写 if/else。
+    if (allowDebit && f.column == policy.debitAccountColumn) {
+      items.add(const SheetFormToggleItem(
+        key: _kDebitKey,
+        label: _kDebitLabel,
+        initialValue: true,
+      ));
+    }
   }
   return items;
 }
@@ -563,7 +612,11 @@ String? Function(String)? _validatorOf(AzFieldSpec f) {
 /// 【使用限制】不在这里做业务计算；判别列与系统列由 AzWriteController 补，不得出现在本方法返回值里。
 /// 【入参与结果】收策略与表单值；返回 AzEntryDraft。
 /// 【异常与调用方处理】不抛异常；非法数字按 0 / '0' 兜底，由业务层拒绝保存。
-AzEntryDraft _collectPolicy(AzTypePolicy policy, SheetFormValues values) {
+AzEntryDraft _collectPolicy(
+  AzTypePolicy policy,
+  SheetFormValues values, {
+  bool debitFromAccount = false,
+}) {
   final Map<String, Object?> main = <String, Object?>{};
   final Map<String, Object?> sub = <String, Object?>{};
   for (final AzFieldSpec f in policy.fields) {
@@ -610,7 +663,11 @@ AzEntryDraft _collectPolicy(AzTypePolicy policy, SheetFormValues values) {
         break;
     }
   }
-  return AzEntryDraft(mainValues: main, subValues: sub);
+  return AzEntryDraft(
+    mainValues: main,
+    subValues: sub,
+    debitFromAccount: debitFromAccount,
+  );
 }
 
 Future<void> showAzDeleteSheet(
