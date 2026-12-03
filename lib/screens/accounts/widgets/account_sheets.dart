@@ -8,6 +8,7 @@ import '../../../database/account/credit_card_rule.dart';
 import '../../../service/account_controller.dart';
 import '../../../service/credit_card_account_controller.dart';
 import '../../../service/core/account_kind_policy.dart';
+import '../../../service/core/credit_statement_period.dart';
 import '../../../service/savings_account_controller.dart';
 import '../../../styles/app_decorations.dart';
 import '../../../utils/money_format.dart';
@@ -445,6 +446,17 @@ Future<void> showAccountRepaySheet(
           r.kind == AccountKind.liquid && !r.isDeleted && !r.archived)
       .toList(growable: false);
   final double used = creditCard.balance;
+  // 本期应还（G9 / 契-13）：打开时现算的展示值，不落表、不预生成计划行。
+  // 取数失败不让弹层打不开，退化成「按当前累计欠款」的旧行为。
+  CreditStatementDue? due;
+  try {
+    due = await credit.statementDue(creditCard.id!);
+  } on Object {
+    due = null;
+  }
+  final double suggestedAmount = due == null
+      ? used
+      : (due.remaining > 0 && due.remaining < used ? due.remaining : used);
 
   await AppSheetShell.show<SheetFormValues>(
     context,
@@ -466,6 +478,16 @@ Future<void> showAccountRepaySheet(
         values: values,
       ),
       items: <SheetFormItem>[
+        if (due != null)
+          SheetFormNoteItem(
+            key: 'statementDue',
+            text: '本期应还 ${MoneyFormat.yuan(due.billed)} · '
+                '账单周期 ${due.period.label} · '
+                '出账后已还 ${MoneyFormat.yuan(due.paidSinceStatement)} · '
+                '剩余待还 ${MoneyFormat.yuan(due.remaining)}。'
+                '按本地流水现算，以银行账单为准。',
+            align: TextAlign.start,
+          ),
         SheetFormNoteItem(
           key: 'cardInfo',
           text: '当前已用 ${MoneyFormat.yuan(used)} · '
@@ -491,7 +513,10 @@ Future<void> showAccountRepaySheet(
         SheetFormSingleLineTextItem(
           key: 'amount',
           label: '还款金额',
-          hint: '从储蓄卡一共出去的钱（本息合计）',
+          initialValue: suggestedAmount > 0
+              ? suggestedAmount.toStringAsFixed(2)
+              : '',
+          hint: '从储蓄卡一共出去的钱（本息合计），已带出本期剩余待还',
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           validator: (String v) =>
               (double.tryParse(v.trim()) ?? 0) <= 0 ? _kNumberError : null,

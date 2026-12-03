@@ -7,6 +7,7 @@ import '../database/account/account_record.dart';
 import '../database/account/credit_card_rule.dart';
 import 'account_controller.dart';
 import 'core/account_ledger.dart';
+import 'core/credit_statement_period.dart';
 import 'core/entity_registry.dart';
 import 'core/uniqueness_service.dart';
 import 'core/unit_of_work.dart';
@@ -400,8 +401,6 @@ class CreditCardAccountController {
       throw StateError('仅信用卡账户支持账单出账');
     }
     final DateTime now = at ?? DateTime.now();
-    final String period =
-        '${now.year}-${now.month.toString().padLeft(2, '0')}';
     final List<Map<String, Object?>> sub = await db.query(
       AccountDb.creditTable,
       columns: <String>['last_period_key', 'statement_day'],
@@ -410,6 +409,12 @@ class CreditCardAccountController {
       limit: 1,
     );
     if (sub.isEmpty) return;
+    // 【修复】旧实现只比 now 的 YYYY-MM，账单日形同虚设（设 20 号却在
+    // 每月 1 号就归零）。周期键改由 statement_day 推导：只有真的跨过
+    // 账单日才换 key，与草案 4 节第 3 条「账单日所在自然月」一致。
+    final int statementDay =
+        (sub.first['statement_day'] as num?)?.toInt() ?? 1;
+    final String period = creditStatementPeriodOf(now, statementDay).key;
     if (sub.first['last_period_key'] == period) return;  // 本周期已滚动
 
     final int stamp = now.millisecondsSinceEpoch;
@@ -431,6 +436,42 @@ class CreditCardAccountController {
         }
       },
       afterCommit: () => catalog.refresh(touched: <int>{creditCardId}),
+    );
+  }
+
+  /// 本期应还（G9 / 契-13：打开时现算的展示值，不落表、不预生成计划行）。
+  /// 【所属模块】service/credit_card · 账单展示值（组合读取）
+  /// 【实现功能】按 `statement_day` 切出账单周期，取「出账日 00:00 时的
+  ///             累计欠款」作本期账单应还额，再算出账后已还与剩余待还；
+  ///             不建账单表、不写流水、不改 `last_period_key`。
+  /// 【使用限制】只读。息费以用户按银行账单填的为准，本方法不替银行计息；
+  ///             `due_day` 只影响还款提醒日期，不参与本期应还金额计算；
+  ///             周期边界只认 `statement_day`，章程的 `booking_day` 不参与。
+  /// 【入参与结果】accountId 必填，`at` 可选（测试注入）；返回
+  ///             `CreditStatementDue`（单位元），调用方必须 await，
+  ///             界面须标注「以账单为准」。
+  /// 【异常与调用方处理】账户不存在或不是信用卡抛 StateError；DB 异常
+  ///             原样上抛。调用方需自行 try/catch 提示用户，并处理
+  ///             「账单金额为 0」「出账后又有新消费」两种展示边界。
+  Future<CreditStatementDue> statementDue(
+    int accountId, {
+    DateTime? at,
+  }) async {
+    final AccountRecord? card = await dao.byId(db, accountId);
+    if (card == null || card.kind != AccountKind.credit) {
+      throw StateError('仅信用卡账户支持本期应还');
+    }
+    final DateTime now = at ?? DateTime.now();
+    final CreditStatementPeriod period =
+        creditStatementPeriodOf(now, card.statementDay ?? 1);
+    final double billed =
+        await entryDao.balanceBefore(db, accountId, period.end);
+    final double paid = await entryDao.repaidSince(db, accountId, period.end);
+    return CreditStatementDue(
+      period: period,
+      billed: billed,
+      paidSinceStatement: paid,
+      currentBalance: card.balance,
     );
   }
 }

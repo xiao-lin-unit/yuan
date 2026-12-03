@@ -351,6 +351,62 @@ class AccountEntryDao implements BaseDao {
     );
   }
 
+  /// 【G9 / 契-13】取「某时点之前」的累计值快照，用于本期应还。
+  /// 【所属模块】database/account · 流水只读查询
+  /// 【实现功能】返回 `occurred_at < before` 的最后一笔 `balance_after`（元）；
+  ///             无流水返回 0。`balance_after` 是 TEXT，走 Money.parse 还原。
+  /// 【使用限制】只读；`before` 是出账日 00:00（不含），不要传闭区间；
+  ///             查的是累计欠款而非本期消费额，不得拿它替代
+  ///             `current_period_spent` 做方案 A 校验。
+  /// 【入参与结果】db / accountId / before 必填；返回 Future<double>，
+  ///             调用方必须 await。
+  /// 【异常与调用方处理】`balance_after` 格式非法由 Money.parse 抛
+  ///             ArgumentError 并原样上抛；调用方需自行 try/catch 提示用户。
+  Future<double> balanceBefore(
+    DatabaseExecutor db,
+    int accountId,
+    DateTime before,
+  ) async {
+    final List<Map<String, Object?>> rows = await db.query(
+      table,
+      columns: <String>['balance_after'],
+      where: 'account_id = ? AND occurred_at < ?',
+      whereArgs: <Object?>[accountId, before.millisecondsSinceEpoch],
+      orderBy: 'occurred_at DESC, id DESC',
+      limit: 1,
+    );
+    if (rows.isEmpty) return 0;
+    return Money.parse(rows.first['balance_after'] as String?) / Money.scale;
+  }
+
+  /// 【G9 / 契-13】出账日之后的已还金额（本期账单的还款进度）。
+  /// 【所属模块】database/account · 流水只读查询
+  /// 【实现功能】按 `direction='in'` + `entry_type='credit_repay'` 汇总
+  ///             出账日之后的信用卡侧还款入账，返回金额（元）。
+  /// 【使用限制】只读；金额列是 TEXT，须 CAST 后再 SUM；不含校准 / 退款 /
+  ///             转账入账，故只作「本期已还」展示，不参与恒等式审计。
+  /// 【入参与结果】db / accountId / from 必填；返回 Future<double>，
+  ///             调用方必须 await；无还款返回 0。
+  /// 【异常与调用方处理】DB 异常原样上抛；调用方需自行 try/catch 提示用户。
+  Future<double> repaidSince(
+    DatabaseExecutor db,
+    int accountId,
+    DateTime from,
+  ) async {
+    final List<Map<String, Object?>> rows = await db.rawQuery(
+      'SELECT COALESCE(SUM(CAST(amount AS REAL)), 0) AS s FROM $table '
+      'WHERE account_id = ? AND direction = ? AND entry_type = ? '
+      'AND occurred_at >= ?',
+      <Object?>[
+        accountId,
+        'in',
+        'credit_repay',
+        from.millisecondsSinceEpoch,
+      ],
+    );
+    return (rows.first['s'] as num?)?.toDouble() ?? 0;
+  }
+
   /// 恒等式审计（10.9）：返回「按规则算出的应有累计值 − 实际 balance」，
   /// 0 表示账实相符。供「余额对不上」时排查，不参与 UI。
   ///
