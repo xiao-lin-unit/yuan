@@ -17,8 +17,8 @@ import '../../database/user/user_db.dart' as user_db;
 enum EntityKind {
   account(account_db.AccountDb.accountsTable, hasBookId: true, supportsArchive: true, supportsPurge: true, supportsReorder: true, supportsUniqueName: true),
   category(category_db.CategoryDb.tableName, hasBookId: true, supportsPurge: true, supportsReorder: true, supportsUniqueName: true, supportsCategoryKind: true),
-  asset(az_db.AzDb.assetsTable, supportsArchive: true, supportsUniqueName: true, supportsCode: true),
-  liability(az_db.AzDb.liabilitiesTable, supportsUniqueName: true),
+  asset(az_db.AzDb.assetsTable, supportsArchive: true, supportsReorder: true, supportsUniqueName: true, supportsCode: true),
+  liability(az_db.AzDb.liabilitiesTable, supportsReorder: true, supportsUniqueName: true),
   user(user_db.UserDb.tableName);
 
   const EntityKind(

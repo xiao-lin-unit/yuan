@@ -1,16 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../database/ledger/az_math.dart';
 import '../../../database/ledger/az_record.dart';
 import '../../../database/ledger/az_schema.dart';
 import '../../../service/core/az_type_policy.dart';
 import 'package:yuan/components/components.dart' as kit;
 import 'package:yuan/components/function/app_function_layout.dart';
-import 'package:yuan/components/icon/app_icon_badge.dart';
 import '../../../styles/app_fixed_colors.dart';
 import 'package:yuan/components/sheet/parts/sheet_primitives.dart';
 import 'package:yuan/components/icons/app_icons.dart';
-import '../../../styles/app_decorations.dart';
 import '../../../styles/theme_tokens.dart';
 import '../../../utils/money_format.dart';
 import 'package:yuan/styles/spec/app_spec.dart';
@@ -45,218 +42,6 @@ IconData azTypeIcon(AzTypeSpec spec) => switch (spec.code) {
       _ => AppIcons.other,
     };
 
-/// A1 / A2 只读镜像卡：两块数字由账户侧现场聚合，不允许在资产页新建或改金额。
-/// 【所属模块】screens/ledger/widgets · 资债卡片
-/// 【实现功能】展示「卡里和手上的钱」与「暂时动不了的钱」，点击切到账户页。
-/// 【使用限制】只读；数值由调用方从 AccountController.stats 传入；本组件不读库、不写库。
-/// 【入参与结果】构造收 spendable / restricted / onTap；build 返回 Widget。
-/// 【异常与调用方处理】不抛异常；onTap 的异常由调用方处理。
-class AzMirrorCards extends StatelessWidget {
-  const AzMirrorCards({
-    super.key,
-    required this.spendable,
-    required this.restricted,
-    required this.onTap,
-  });
-
-  final double spendable;
-  final double restricted;
-  final VoidCallback onTap;
-
-  Widget _card(BuildContext context, String label, double value) => Expanded(
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(AppRadiusSpec.surfaceTile),
-          child: kit.AppMetricCard(
-            label: label,
-            value: MoneyFormat.yuan0(value),
-          ),
-        ),
-      );
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            _card(context, '卡里和手上的钱', spendable),
-            const SizedBox(width: AppSpacingSpec.gapXs),
-            _card(context, '暂时动不了的钱', restricted),
-          ],
-        ),
-      );
-}
-
-/// 一个「类型组」分区：组标题可折叠，组内按具体类型分块。
-/// 分组头与账户页 `_AccountGroupHeader` 逐行同构（箭头 / 段名 / 数量徽章 / 合计）。
-/// 【所属模块】screens/ledger/widgets · 资债卡片
-/// 【实现功能】渲染一个 AzGroupStat 的折叠分区：标题行 + 展开后的具体类型块。
-/// 【使用限制】纯展示，不读库不写库；折叠状态由 home 页持有；空组渲染「暂无记录」。
-/// 【入参与结果】构造收 group / data / collapsed / onToggle / onTap；build 返回 Widget。
-/// 【异常与调用方处理】不抛异常；onTap 的异常由调用方（页面）自行 try/catch。
-class AzGroupSection extends StatelessWidget {
-  const AzGroupSection({
-    super.key,
-    required this.group,
-    required this.data,
-    required this.collapsed,
-    required this.onToggle,
-    required this.onTap,
-  });
-
-  final AzGroupStat group;
-  final AzData data;
-  final bool collapsed;
-  final VoidCallback onToggle;
-  final void Function(AzRecord row) onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme cs = AppColorSpec.global(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        InkWell(
-          onTap: onToggle,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacingSpec.gapMd,
-              AppSpacingSpec.gapXs,
-              AppSpacingSpec.gapMd,
-              AppSpacingSpec.gapXxs,
-            ),
-            child: SizedBox(
-              height: _kGroupHeaderHeight,
-              child: Row(
-                children: <Widget>[
-                  AnimatedRotation(
-                    turns: collapsed ? 0 : 0.5,
-                    duration: AppMotion.short,
-                    child: Icon(
-                      AppIcons.expandMore,
-                      size: AppIconSize.medium,
-                      color: cs.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacingSpec.gapXs),
-                  Expanded(
-                    child: Text(group.label, style: context.appText.sectionHeader),
-                  ),
-                  const SizedBox(width: AppSpacingSpec.gapXs),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacingSpec.gapXs,
-                      vertical: AppSpacingSpec.gapXxs,
-                    ),
-                    decoration: BoxDecoration(
-                      color: cs.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(_kBadgeRadius),
-                    ),
-                    child: Text('${group.entryCount}',
-                        style: context.appText.caption),
-                  ),
-                  const SizedBox(width: AppSpacingSpec.gapSm),
-                  Text(
-                    MoneyFormat.yuan0(group.total),
-                    style: context.appText.menuTitle
-                        .copyWith(fontWeight: FontWeight.w700),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        if (!collapsed) ...<Widget>[
-          for (final AzTypeBlock block in group.typeBlocks)
-            AzTypeBlockView(block: block, data: data, onTap: onTap),
-          if (group.entryCount == 0)
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacingSpec.gapMd,
-                vertical: AppSpacingSpec.gapXs,
-              ),
-              child: Text('暂无记录', style: context.appText.caption),
-            ),
-        ],
-      ],
-    );
-  }
-}
-
-/// 组内一个具体类型（如「A4（股票）」）的条目块。
-/// 【所属模块】screens/ledger/widgets · 资债卡片
-/// 【实现功能】渲染类型小标题、条目数与小计，并逐条列出该类型的记录卡片。
-/// 【使用限制】纯展示；金额经 AzMath.valueOf 读次表，不写库。
-/// 【入参与结果】构造收 block / data / onTap；build 返回 Widget。
-/// 【异常与调用方处理】不抛异常；未登记类型按 0 金额展示。
-class AzTypeBlockView extends StatelessWidget {
-  const AzTypeBlockView({
-    super.key,
-    required this.block,
-    required this.data,
-    required this.onTap,
-  });
-
-  final AzTypeBlock block;
-  final AzData data;
-  final void Function(AzRecord row) onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.only(
-              top: AppSpacingSpec.gapXxs,
-              bottom: AppSpacingSpec.gapXxs,
-            ),
-            // 两个裸 Text 在 Row 里都拿 **unbounded** 横向约束：金额一长
-            // （如 ¥1,234,567）+ 分组名一长，两者自然宽相加就超父宽，
-            // 右侧 RenderFlex 溢出。改各占一半的 Expanded，把有界宽度
-            // 交给 Text，ellipsis 才生效；右格 textAlign.end 保持「分组名
-            // 靠左 / N 条 · 金额靠右」的原观感，spaceBetween 随之退场。
-            child: Row(
-              children: <Widget>[
-                Expanded(
-                  child: Text(
-                    block.spec.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: context.appText.caption,
-                  ),
-                ),
-                Expanded(
-                  child: Text(
-                    '${block.rows.length} 条 · ${MoneyFormat.yuan0(block.total)}',
-                    textAlign: TextAlign.end,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: context.appText.caption,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          for (var i = 0; i < block.rows.length; i++)
-            AzEntryCard(
-              row: block.rows[i],
-              spec: block.spec,
-              amount: AzMath.valueOf(data, block.rows[i], block.spec),
-              index: i,
-              onTap: () => onTap(block.rows[i]),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
 /// 一条资产 / 负债的列表卡片：与账户页 [AccountCard] 同一外壳，
 /// 统一走组件库 AppRowTile（中性图标底 + 固定彩色 + 发丝线卡面）。
 /// 【所属模块】screens/ledger/widgets · 资债卡片
@@ -272,6 +57,7 @@ class AzEntryCard extends StatelessWidget {
     required this.amount,
     required this.index,
     required this.onTap,
+    this.dragIndex,
   });
 
   final AzRecord row;
@@ -279,6 +65,7 @@ class AzEntryCard extends StatelessWidget {
   final double amount;
   final int index;
   final VoidCallback onTap;
+  final int? dragIndex;
 
   @override
   Widget build(BuildContext context) {
@@ -326,6 +113,7 @@ class AzEntryCard extends StatelessWidget {
               )
             : null,
         tone: overdue ? tokens.warning : null,
+        dragIndex: dragIndex,
         onTap: onTap,
       ),
     );

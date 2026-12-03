@@ -293,6 +293,28 @@ class AzWriteController {
         isInstallment: isInstallment,
       );
 
+  /// 拖拽排序：与账户页 `AccountController.reorder` 走同一个 LifecycleService 唯一入口。
+  /// 【所属模块】service/ledger · 资债写入口
+  /// 【实现功能】把一侧（资产 / 负债）主表的完整有序 id 列表写回 sort_order，事务提交后刷新快照。
+  /// 【使用限制】orderedIds 必须是该侧全部有效主表 id 且按目标顺序排列，缺一条就会把它的排序挤到末尾；必须在 uow.run 内执行；页面不得直调 DAO 或自建事务。
+  /// 【入参与结果】收 side（asset / liability）与完整 orderedIds；返回 Future<void>，调用方必须 await。
+  /// 【异常与调用方处理】side 非法抛 ArgumentError；不支持排序的实体由 LifecycleService 抛 ArgumentError；SQL 异常上抛并整体回滚；调用方需自行 try/catch 提示「排序未生效」。
+  Future<void> reorderEntries(String side, List<int> orderedIds) async {
+    if (side != 'asset' && side != 'liability') {
+      throw ArgumentError('排序只支持 asset / liability：$side');
+    }
+    await uow.run(
+      (DatabaseExecutor txn) async {
+        await lifecycle.reorder(
+          txn,
+          side == 'asset' ? EntityKind.asset : EntityKind.liability,
+          orderedIds: orderedIds,
+        );
+      },
+      afterCommit: () => catalog.load(),
+    );
+  }
+
   /// IF-Z20：用户打开详情 / 执行还款前现算现标逾期（软件不打开不处理数据）。
   /// 【所属模块】service/ledger · 资债写入口
   /// 【实现功能】在唯一事务里扫描过 due_at 未还的期，标逾期、算罚息与复利、写回主表状态与总亏损，提交后刷新快照。
