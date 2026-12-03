@@ -26,7 +26,7 @@ import '../../../styles/app_typography.dart';
 import '../../../styles/sheet_tokens.dart';
 
 // ── 模块私有文案 / 校验上限（样式一律走全局令牌）────────────────
-const String _kNameHint = '例如：工资卡、微信零钱、公积金';
+const String _kNameHint = '';
 const int _kNameMaxLength = 12;
 const String _kNumberError = '请输入大于 0 的数值';
 const String _kIsLiquidHint =
