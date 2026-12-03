@@ -4,8 +4,8 @@
 /// 【实现功能】按 `account_credit.statement_day` 切出「上月 S 日 ~ 本月 S−1 日」
 ///             的账单周期，给出周期键、区间与出账日；「本期应还」按出账日
 ///             的 `balance_after` 快照现算，不建账单表、不落表、不写流水。
-/// 【使用限制】周期边界只认 `statement_day`（账单日）；章程里的 `booking_day`
-///             是计息入账日，不参与切分。本文件不引组件层 / 不读主题，
+/// 【使用限制】周期边界只认 `statement_day`（账单日），全项目只有这一个
+///             日期口径。本文件不引组件层 / 不读主题，
 ///             DAO、Controller、页面共用同一份口径。`due_day` 只影响提醒日期，
 ///             不影响本期应还金额。
 /// 【入参与结果】`creditStatementPeriodOf(now, statementDay)` 返回

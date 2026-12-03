@@ -34,7 +34,7 @@ import 'core/unit_of_work.dart';
 /// 【本类还负责两件只属于信用卡的事】
 ///   · [repay] 的**本金 / 利息拆分**（3.7 / 7.12）：本金减欠款，利息单独
 ///     记成「借钱的成本」支出，两者绝不混成一条流水；
-///   · [rulesFor] / [saveRules]：3.4 的卡章程十项（v8 附属表），只存不算。
+///   · [rulesFor] / [saveRules]：3.4 的卡章程（一对一附属表），只存不算。
 ///
 /// 【动态逻辑说明，按项目约定写清】本类不是 ChangeNotifier：页面只 watch
 /// 共享账本 [AccountController]。每个方法固定 4 步：校验 → `uow.run`
@@ -348,7 +348,7 @@ class CreditCardAccountController {
     );
   }
 
-  /// 读取某张卡的章程（3.4 十项）。没填过返回 [CreditCardRule.empty]，
+  /// 读取某张卡的章程（3.4）。没填过返回 [CreditCardRule.empty]，
   /// 调用方不用处理 null。页面展示优先读共享账本
   /// `AccountController.cardRulesOf`（内存快照）；本方法给表单初值与
   /// 将来的负债模块用，直接查库保证拿到最新值。
@@ -446,7 +446,7 @@ class CreditCardAccountController {
   ///             不建账单表、不写流水、不改 `last_period_key`。
   /// 【使用限制】只读。息费以用户按银行账单填的为准，本方法不替银行计息；
   ///             `due_day` 只影响还款提醒日期，不参与本期应还金额计算；
-  ///             周期边界只认 `statement_day`，章程的 `booking_day` 不参与。
+  ///             周期边界只认 `statement_day`。
   /// 【入参与结果】accountId 必填，`at` 可选（测试注入）；返回
   ///             `CreditStatementDue`（单位元），调用方必须 await，
   ///             界面须标注「以账单为准」。

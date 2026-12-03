@@ -821,13 +821,6 @@ Future<void> showAccountCardRulesSheet(
           align: TextAlign.start,
         ),
         SheetFormSingleLineTextItem(
-          key: 'bookingDay',
-          label: '记账日（1 ~ 31）',
-          initialValue: rule.bookingDay == null ? '' : '${rule.bookingDay}',
-          keyboardType: TextInputType.number,
-          validator: (String v) => _optionalDayError(v, '记账日'),
-        ),
-        SheetFormSingleLineTextItem(
           key: 'interestFreeDays',
           label: '免息期天数',
           initialValue: rule.interestFreeDays == null
@@ -1192,7 +1185,6 @@ Future<void> _saveCardRules({
     accountId,
     CreditCardRule(
       accountId: accountId,
-      bookingDay: int.tryParse(values.text('bookingDay').trim()),
       interestFreeDays:
           int.tryParse(values.text('interestFreeDays').trim()),
       minPaymentRule: values.text('minPaymentRule'),
@@ -1209,18 +1201,6 @@ Future<void> _saveCardRules({
       updatedAt: DateTime.now(),
     ),
   );
-}
-
-/// 章程里「可空」的数字项：留空合法，填了就必须是合法值。
-/// 与开户表单的必填数字校验分开，不复用同一个 validator。
-String? _optionalDayError(String raw, String label) {
-  final String v = raw.trim();
-  if (v.isEmpty) return null;
-  final int? day = int.tryParse(v);
-  if (day == null || day < 1 || day > 31) {
-    return '请输入有效的$label（1 ~ 31）';
-  }
-  return null;
 }
 
 String? _optionalNonNegativeIntError(String raw, String label) {

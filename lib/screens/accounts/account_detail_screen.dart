@@ -345,7 +345,7 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
           AppInfoItem(
             label: '最低还款（约）',
             value: MoneyFormat.yuan0(account.balance * account.minPaymentRate),
-            tip: '按当前已用额度乘卡片章程里的最低还款比例估算，以账单为准。',
+            tip: '按当前已用额度乘卡片的最低还款比例估算，以账单为准。',
           ),
         ],
       );

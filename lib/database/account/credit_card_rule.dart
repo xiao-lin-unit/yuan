@@ -3,8 +3,9 @@ import 'package:sqflite/sqflite.dart';
 
 import '../../utils/money.dart';
 
-/// 信用卡「章程」：3.4 新增的十项规则，按**这张卡自己的章程**填，
-/// 不是全国统一的数。
+/// 信用卡「章程」：3.4 的规则参数，按**这张卡自己的章程**填，不是全国
+/// 统一的数。周期边界只用 `account_credit.statement_day`（账单日），
+/// 本表不再存任何日期型参数，避免与账单日混淆。
 ///
 /// ══════════════════════════════════════════════════════════════════
 /// 【为什么单独一张表，而不是往 accounts 主表加 11 个可空列】
@@ -13,21 +14,15 @@ import '../../utils/money.dart';
 /// 让 22 列膨胀到 33 列，且每行都要挂一串 NULL；列表查询、AccountRecord
 /// 的 toMap/fromMap、copyWith 也都得跟着背这些与余额无关的字段。
 /// 沿用 v5 已经定下的决策：**账单周期与卡章程走一对一附属表，主表不动**
-/// （当时把 statement_day / due_day 留在主表是因为它们参与提醒，属于
-/// 例外；其余十项全在这里）。
+/// （statement_day / due_day 留在主表是因为它们参与提醒，属于例外）。
 ///
-/// 与将来 `credit_statements` 的分工：
-///   · 本表存**用户填的规则**（章程，静态参数，只存不算）；
-///   · `credit_statements` 存**按规则算出来的账单周期结果**（本期应还、
-///     还款计划、免息期归属）。7.7 六种还款算法属于负债模块，等那个模块
-///     开工时再算 —— 现在不算，就是不拿估算冒充银行账单。
+/// 【边界】本表**只存不算**：本期应还、最低还款都是打开时按流水现算的
+/// 展示值，不建信用卡账单表（G6-a）、不落表、不预生成还款计划。
+/// 7.7 六种计息算法归信用卡计息模块，开工前本表的规则项只作留档，
+/// 软件不拿估算冒充银行账单。
 ///
-/// 【表结构版本】v7 → v8 只**补建这一张新表**，无数据迁移、无重建：
-///   · 全新安装：`AccountDb.onCreate` 末尾调 [CreditCardRuleDb.create]；
-///   · 开发期老库：`DatabaseService._onUpgrade` 的 `oldV < 8` 补建段调
-///     同一个 [CreditCardRuleDb.create]。
-/// 两处调同一个方法、DDL 单一真源，符合「B 延后期间纪律 ①」。
-/// `CREATE TABLE IF NOT EXISTS` 幂等，oldV<4 的分支已经建过一次也不会出错。
+/// 【表结构版本】建表统一走 `AccountDb.onCreate` 遍历模块，
+/// `_onUpgrade` 不含任何补建，DDL 单一真源在 [CreditCardRuleDb.ddlFor]。
 ///
 /// 【生命周期边界，如实写清】账户软删 / 归档后本表行**保留**，不做物理
 /// 删除、不加外键级联（3.8「历史记录保留」，10.7 回收站可恢复）。
@@ -42,13 +37,11 @@ abstract final class CreditCardRuleDb {
   /// 唯一 DDL 真源：全新安装与 v8 补建共用。
   ///
   /// 所有规则列都允许「没填」：用户嫌麻烦可以一项都不写，软件照样能
-  /// 记消费与还款，只是不显示利息估算、不生成还款计划。
+  /// 记消费与还款，只是不显示利息估算。
   /// `interest_method` 用 CHECK 锁三个取值，避免以后读到无法解释的字符串。
   static String ddlFor(String name) => '''
     CREATE TABLE IF NOT EXISTS $name (
       account_id                 INTEGER PRIMARY KEY,
-      booking_day                INTEGER CHECK (booking_day IS NULL OR
-                                   booking_day BETWEEN 1 AND 31),
       interest_free_days         INTEGER CHECK (interest_free_days IS NULL OR
                                    interest_free_days >= 0),
       min_payment_rule           TEXT    NOT NULL DEFAULT '',
@@ -104,7 +97,6 @@ enum CreditInterestMethod {
 class CreditCardRule {
   const CreditCardRule({
     required this.accountId,
-    this.bookingDay,
     this.interestFreeDays,
     this.minPaymentRule = '',
     this.dailyRate,
@@ -129,7 +121,6 @@ class CreditCardRule {
       );
 
   final int accountId;
-  final int? bookingDay;
   final int? interestFreeDays;
   final String minPaymentRule;
 
@@ -149,7 +140,6 @@ class CreditCardRule {
 
   factory CreditCardRule.fromMap(Map<String, dynamic> m) => CreditCardRule(
         accountId: (m['account_id'] as num?)?.toInt() ?? 0,
-        bookingDay: m['booking_day'] as int?,
         interestFreeDays: m['interest_free_days'] as int?,
         minPaymentRule: (m['min_payment_rule'] as String?) ?? '',
         dailyRate: (m['daily_rate'] as num?)?.toDouble(),
@@ -172,7 +162,6 @@ class CreditCardRule {
 
   Map<String, dynamic> toMap() => <String, dynamic>{
         'account_id': accountId,
-        'booking_day': bookingDay,
         'interest_free_days': interestFreeDays,
         'min_payment_rule': minPaymentRule,
         'daily_rate': dailyRate,
