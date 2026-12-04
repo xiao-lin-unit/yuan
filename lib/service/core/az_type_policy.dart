@@ -2,7 +2,7 @@
 /// 资债类型策略：把「这一类在界面上问什么、写哪张表、怎么转成 DDL 值」
 /// 收成一份编译期常量；页面只读策略，不再按 DDL 列平铺输入框。
 /// 【所属模块】service/core · 资债类型策略
-/// 【实现功能】为 A3~A11 / 贷款 / 分期 各登记一份录入字段清单、金额展示口径与可用动作；外键一律登记为选择器，不登记成手填 id；「可空但>0」列标记 emptyAsNull，汇总列由 subComputed 声明式计算；chargeAccount 声明新增时是否可从绑定账户扣款；负债侧还款出账走 AzRepaymentService，不在此登记。
+/// 【实现功能】为 A3~A11 / 贷款 / 分期 各登记一份录入字段清单、金额展示口径与可用动作；外键一律登记为选择器，不登记成手填 id；「可空但>0」列标记 emptyAsNull，汇总列由 subComputed 声明式计算；chargeAccount 声明新增时是否可从绑定账户扣款；buyMode 声明股票两种买入模式的字段显隐与成本价算法；负债侧还款出账走 AzRepaymentService，不在此登记。
 /// 【使用限制】纯数据、不读库、不依赖 Flutter 与 screens；字段名必须来自 AzSchema.tableColumns；新增类型必须补一条 const 策略并在 of() 的 switch 里登记，漏补即编译期报错。
 /// 【入参与结果】AzTypePolicies.of(code) 收类型编码返回不可变 AzTypePolicy；maybeOf 未登记返回 null；all 按 AzSchema.types 顺序返回全部策略。
 /// 【异常与调用方处理】of() 对未登记编码抛 ArgumentError；调用方必须先判 maybeOf / 用已登记编码，不得把 null 当有效策略渲染表单。
@@ -20,6 +20,14 @@ class AzChoiceOption {
   final String value;
   final String label;
 }
+
+/// 支持「是否扣款」的类型在新建时的两种业务模式。
+/// 【所属模块】service/core · 资债类型策略
+/// 【实现功能】区分「历史买入补录」（只登记持仓、不扣款）与「新买入」（同事务写账户出账）；字段显隐与成本价算法都按它分派。
+/// 【使用限制】仅在 policy.chargeAccount=true 且新建时有意义；编辑时传 null 表示不过滤。
+/// 【入参与结果】无入参；枚举常量供 AzFieldSpec.modes 与写入口使用。
+/// 【异常与调用方处理】不抛异常。
+enum AzEntryMode { backfill, newBuy }
 
 /// 录入控件种类。与 DDL 列类型无关，只决定「这一项在界面上怎么问」。
 /// 【所属模块】service/core · 资债类型策略
@@ -44,7 +52,7 @@ enum AzFieldKind {
 /// 一条录入项。
 /// 【所属模块】service/core · 资债类型策略
 /// 【实现功能】登记列名、界面文案、控件种类、写入主表还是次表、默认值与选择范围。
-/// 【使用限制】不可变；column 必须在目标表 DDL 中存在；accountKinds / assetKinds 为空表示不限定。
+/// 【使用限制】不可变；column 必须在目标表 DDL 中存在；accountKinds / assetKinds 为空表示不限定；modes 只影响显隐与收集，不影响 DDL 列本身。
 /// 【入参与结果】构造收字段元数据；消费方只读。
 /// 【异常与调用方处理】不抛异常；调用方需保证 required 与业务校验一致。
 class AzFieldSpec {
@@ -59,6 +67,7 @@ class AzFieldSpec {
     this.accountKinds = const <String>{},
     this.assetKinds = const <String>{},
     this.emptyAsNull = false,
+    this.modes,
   });
 
   final String column;
@@ -75,6 +84,11 @@ class AzFieldSpec {
   /// 这类列写 '0' 会被 CHECK 约束拒绝，是新增报错的隐蔽来源。
   final bool emptyAsNull;
 
+  /// 只在列出的模式下出现；null 表示两种模式都显示（也是编辑时的行为）。
+  final Set<AzEntryMode>? modes;
+
+  bool showsIn(AzEntryMode? mode) =>
+      mode == null || modes == null || modes!.contains(mode);
 }
 
 /// 一条由软件算出的次表列（用户不填，编辑时也不重置）。
@@ -95,6 +109,29 @@ class AzComputedSpec {
   final List<String> add;
 }
 
+/// 「新买入 / 历史补录」两种模式的成本价计算声明。
+/// 【所属模块】service/core · 资债类型策略
+/// 【实现功能】声明买入单价、成本单价、数量、佣金、总成本各取哪一列；写入口据此按模式算 cost_price 与 total_cost，公式不散在页面里。
+/// 【使用限制】纯数据；列名必须都在同一次表；只有 A4 股票登记。
+/// 【入参与结果】构造收 5 个列名；消费方只读。
+/// 【异常与调用方处理】不抛异常；调用方需自行校验数值 > 0。
+class AzBuyModeSpec {
+  const AzBuyModeSpec({
+    required this.priceColumn,
+    required this.costPriceColumn,
+    required this.quantityColumn,
+    required this.feeColumn,
+    required this.totalCostColumn,
+  });
+
+  /// 新买入时用户填的「买入单价」；补录时是「当前单价」（空则回落成本单价）。
+  final String priceColumn;
+  final String costPriceColumn;
+  final String quantityColumn;
+  final String feeColumn;
+  final String totalCostColumn;
+}
+
 /// 一个具体类型的界面与写入策略。
 /// 【所属模块】service/core · 资债类型策略
 /// 【实现功能】集中定义某类型的录入字段、卡片金额标签、详情展示字段与可用动作。
@@ -112,6 +149,7 @@ class AzTypePolicy {
     this.actions = const <String>[],
     this.subDefaults = const <String, Object?>{},
     this.subComputed = const <AzComputedSpec>[],
+    this.buyMode,
     this.chargeAccount = false,
     this.debitAccountColumn = 'link_account_id',
     this.debitAmountColumn = 'total_cost',
@@ -130,8 +168,12 @@ class AzTypePolicy {
   /// 【注意】CHECK>0 的列绝不能放 '0' 到这里，SQLite 会直接拒绝插入。
   final Map<String, Object?> subDefaults;
 
-  /// 写库前由软件按已填字段算出的次表列（如股票持仓成本）。
+  /// 写库前由软件按已填字段算出的次表列（如基金持仓成本）。
   final List<AzComputedSpec> subComputed;
+
+  /// 「新买入 / 历史补录」的成本价计算声明；null 表示不区分模式。
+  /// 登记后 subComputed 不再负责 total_cost，两者不会重复写同一列。
+  final AzBuyModeSpec? buyMode;
 
   /// 新增时是否允许「本次从绑定账户扣款」。只在新建表单出现，编辑不重扣。
   /// 打开后表单会在 [debitAccountColumn] 下方渲染一个开关，写入口按
@@ -247,22 +289,23 @@ class AzTypePolicies {
     label: '股票',
     iconKey: 'finance',
     amountLabel: '持仓成本',
-    // 买入股票时钱从绑定的投资账户出：新增表单给「是否扣款」开关，
-    // 扣款金额取下面算出的 total_cost，走账户侧 asset_buy 流水。
+    // 两种模式共用一套写入口，公式由 buyMode 声明：
+    //  · 新买入  cost_price = (买入单价 × 本次买入数量 + 佣金) / 数量
+    //            total_cost = 买入单价 × 数量 + 佣金
+    //  · 补录    current_price 留空时回落 cost_price
+    //            total_cost = cost_price × 数量
+    // 不显示的列一律不写，交给 DDL DEFAULT（印花税/红利税/确认收入恒 0）。
+    buyMode: AzBuyModeSpec(
+      priceColumn: 'current_price',
+      costPriceColumn: 'cost_price',
+      quantityColumn: 'total_quantity',
+      feeColumn: 'total_commission',
+      totalCostColumn: 'total_cost',
+    ),
     chargeAccount: true,
     debitAccountColumn: 'link_account_id',
     debitAmountColumn: 'total_cost',
     debitDefaultOn: true,
-    // 持仓成本 = 成本单价 × 持股数量 + 佣金 + 印花税，用户不重复填。
-    // 之前 subDefaults 给 cost_price / total_quantity 塞 '0'，
-    // 与 DDL 的 CHECK (> 0) 直接冲突，是「新增股票报错」的根因。
-    subComputed: <AzComputedSpec>[
-      AzComputedSpec(
-        'total_cost',
-        <String>['cost_price', 'total_quantity'],
-        add: <String>['total_commission', 'total_stamp_tax'],
-      ),
-    ],
     infoColumns: <String>[
       'code', 'cost_price', 'total_quantity', 'current_price', 'total_cost',
     ],
@@ -297,46 +340,52 @@ class AzTypePolicies {
         onMain: true,
       ),
       AzFieldSpec(column: 'code', label: '证券代码', kind: AzFieldKind.text),
+      // ── 历史买入补录（不扣款）─────────────────────────────────
       AzFieldSpec(
         column: 'cost_price',
         label: '成本单价',
         kind: AzFieldKind.money,
         required: true,
+        modes: <AzEntryMode>{AzEntryMode.backfill},
       ),
       AzFieldSpec(
         column: 'total_quantity',
         label: '持股数量',
         kind: AzFieldKind.money,
         required: true,
-      ),
-      AzFieldSpec(
-        column: 'total_commission',
-        label: '累计佣金',
-        kind: AzFieldKind.money,
+        modes: <AzEntryMode>{AzEntryMode.backfill},
       ),
       AzFieldSpec(
         column: 'current_price',
         label: '当前单价',
         kind: AzFieldKind.money,
         emptyAsNull: true,
+        modes: <AzEntryMode>{AzEntryMode.backfill},
+      ),
+      // ── 新买入（扣款）────────────────────────────────────────
+      AzFieldSpec(
+        column: 'current_price',
+        label: '买入单价',
+        kind: AzFieldKind.money,
+        required: true,
+        modes: <AzEntryMode>{AzEntryMode.newBuy},
       ),
       AzFieldSpec(
-        column: 'total_stamp_tax',
-        label: '累计印花税',
+        column: 'total_quantity',
+        label: '本次买入数量',
         kind: AzFieldKind.money,
+        required: true,
+        modes: <AzEntryMode>{AzEntryMode.newBuy},
       ),
       AzFieldSpec(
-        column: 'total_dividend_tax',
-        label: '累计红利税',
+        column: 'total_commission',
+        label: '佣金',
         kind: AzFieldKind.money,
-      ),
-      AzFieldSpec(
-        column: 'confirmed_income',
-        label: '确认收入',
-        kind: AzFieldKind.money,
+        modes: <AzEntryMode>{AzEntryMode.newBuy},
       ),
     ],
   );
+
 
   static const AzTypePolicy _a5 = AzTypePolicy(
     code: 'A5',

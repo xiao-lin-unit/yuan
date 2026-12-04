@@ -120,18 +120,27 @@ class _FormSheetContentState extends State<FormSheetContent> {
       oldWidget.controller?._submit = null;
       widget.controller?._submit = () => unawaited(_submit());
     }
-    // 仅在「字段集合真的变了」时重置，避免普通 rebuild 冲掉用户已输入的内容
+    // 字段集合变了（例如按开关切换条件显隐）：只清理消失的项、只给新出现
+    // 的项建初值，**仍存在的 key 保留用户已输入内容**。旧实现整份 dispose +
+    // reset，会在切换模式时把名称、代码、数量等公共字段一起清空。
     if (!_sameItemKeys(oldWidget.items, widget.items)) {
-      for (final c in _controllers.values) {
-        c.dispose();
+      final Set<String> nextKeys = widget.items
+          .map((SheetFormItem i) => i.key)
+          .toSet();
+      final List<String> stale = _controllers.keys
+          .where((String k) => !nextKeys.contains(k))
+          .toList(growable: false);
+      for (final String k in stale) {
+        _controllers.remove(k)?.dispose();
       }
-      _controllers.clear();
-      _values.clear();
-      _resetFromItems();
-      // FormFieldState 仍持有旧 validator / 旧值，帧后重置一次最稳妥
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _formKey.currentState?.reset();
-      });
+      _values.removeWhere((String k, Object? _) => !nextKeys.contains(k));
+      for (final SheetFormItem item in widget.items) {
+        if (_controllers.containsKey(item.key) ||
+            _values.containsKey(item.key)) {
+          continue;
+        }
+        _initItem(item);
+      }
     }
   }
 
@@ -144,32 +153,37 @@ class _FormSheetContentState extends State<FormSheetContent> {
   }
 
   void _resetFromItems() {
-    for (final item in widget.items) {
-      switch (item) {
-        case SheetFormSingleLineTextItem(
-            :final String key,
-            :final String initialValue
-          ):
-          _controllers[key] = TextEditingController(text: initialValue);
-        case SheetFormMultiLineTextItem(
-            :final String key,
-            :final String initialValue
-          ):
-          _controllers[key] = TextEditingController(text: initialValue);
-        case SheetFormAvatarItem(:final String key, :final Object? initialValue):
-          _values[key] = initialValue;
-        case SheetFormTagsItem(:final String key, :final Set<Object> initialSelected):
-          _values[key] = Set<Object>.of(initialSelected);
-        case SheetFormToggleItem(:final String key, :final bool initialValue):
-          _values[key] = initialValue;
-        case SheetFormCustomItem(
-            :final String key,
-            :final Object? initialValue
-          ):
-          _values[key] = initialValue;
-        case SheetFormNoteItem(:final String key):
-          _values[key] = null;
-      }
+    for (final SheetFormItem item in widget.items) {
+      _initItem(item);
+    }
+  }
+
+  /// 只初始化一个表单项的初值；供首次建表与「新增项」时使用。
+  void _initItem(SheetFormItem item) {
+    switch (item) {
+      case SheetFormSingleLineTextItem(
+          :final String key,
+          :final String initialValue
+        ):
+        _controllers[key] = TextEditingController(text: initialValue);
+      case SheetFormMultiLineTextItem(
+          :final String key,
+          :final String initialValue
+        ):
+        _controllers[key] = TextEditingController(text: initialValue);
+      case SheetFormAvatarItem(:final String key, :final Object? initialValue):
+        _values[key] = initialValue;
+      case SheetFormTagsItem(:final String key, :final Set<Object> initialSelected):
+        _values[key] = Set<Object>.of(initialSelected);
+      case SheetFormToggleItem(:final String key, :final bool initialValue):
+        _values[key] = initialValue;
+      case SheetFormCustomItem(
+          :final String key,
+          :final Object? initialValue
+        ):
+        _values[key] = initialValue;
+      case SheetFormNoteItem(:final String key):
+        _values[key] = null;
     }
   }
 
@@ -310,7 +324,10 @@ class _FormSheetContentState extends State<FormSheetContent> {
           value: (_values[item.key] is bool)
               ? _values[item.key] as bool
               : item.initialValue,
-          onChanged: (v) => _setValue(item.key, v),
+          onChanged: (bool v) {
+            _setValue(item.key, v);
+            item.onChanged?.call(v);
+          },
         ),
       SheetFormCustomItem() => SheetFormLabeledRow(
           label: item.label,

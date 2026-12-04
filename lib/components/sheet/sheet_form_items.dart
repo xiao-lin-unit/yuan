@@ -153,10 +153,15 @@ final class SheetFormToggleItem extends SheetFormItem {
     required super.key,
     required super.label,
     this.initialValue = false,
+    this.onChanged,
     super.dividerAbove = true,
   });
 
   final bool initialValue;
+
+  /// 值变化后的旁路通知：供调用方按开关值重建其它表单项（条件显隐）。
+  /// 组件内部的值收集仍照常走 _setValue，不依赖这个回调。
+  final ValueChanged<bool>? onChanged;
 }
 
 /// 完全自定义项的逃生口：使用方给内容，公共组件负责标签行与上下节奏。

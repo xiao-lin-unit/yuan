@@ -107,6 +107,58 @@ class AzWriteController {
   /// 负债侧功能接口（IF-Z13~Z23），只由本 Controller 与跨模块编排服务调用。
   final AzLiabilityService liability;
 
+  /// 按「新买入 / 历史补录」模式算股票的成本单价与总成本。
+  /// 【所属模块】service/ledger · 资债写入口
+  /// 【实现功能】新买入：cost_price =（买入单价 × 数量 + 佣金）/ 数量，total_cost = 买入单价 × 数量 + 佣金；补录：current_price 留空回落 cost_price，total_cost = cost_price × 数量。
+  /// 【使用限制】只作用于登记了 buyMode 的类型；编辑时只重算 total_cost，不改当前单价；数值校验失败抛错让整个事务回滚。
+  /// 【入参与结果】收 spec / subValues / newBuy / 可选 existing 与 forEdit；返回补齐后的新 Map。
+  /// 【异常与调用方处理】单价、数量、成本价 <= 0 或佣金为负抛 ArgumentError；不吞异常。
+  Map<String, Object?> _applyBuyMode(
+    AzTypeSpec spec,
+    Map<String, Object?> sub, {
+    required bool newBuy,
+    AzRecord? existing,
+    bool forEdit = false,
+  }) {
+    final AzBuyModeSpec? buy = AzTypePolicies.maybeOf(spec.code)?.buyMode;
+    if (buy == null) return sub;
+    final Map<String, Object?> base = <String, Object?>{
+      if (existing != null) ...existing.fields,
+      ...sub,
+    };
+    final double qty = _asNum(base[buy.quantityColumn]);
+    if (qty <= 0) throw ArgumentError('买入数量必须大于 0');
+    final Map<String, Object?> out = <String, Object?>{...sub};
+    if (newBuy) {
+      final double price = _asNum(base[buy.priceColumn]);
+      final double fee = _asNum(base[buy.feeColumn]);
+      if (price <= 0) throw ArgumentError('买入单价必须大于 0');
+      if (fee < 0) throw ArgumentError('佣金不能为负');
+      final double total = price * qty + fee;
+      out[buy.costPriceColumn] = _numText(total / qty, 6);
+      out[buy.totalCostColumn] = _numText(total, 2);
+    } else {
+      final double cost = _asNum(base[buy.costPriceColumn]);
+      if (cost <= 0) throw ArgumentError('成本单价必须大于 0');
+      final Object? current = base[buy.priceColumn];
+      // 补录时没填当前单价 → 用成本单价；编辑时不擅自补，保留 NULL 语义。
+      if (!forEdit &&
+          (current == null || current.toString().trim().isEmpty)) {
+        out[buy.priceColumn] = _numText(cost, 6);
+      }
+      out[buy.totalCostColumn] = _numText(cost * qty, 2);
+    }
+    return out;
+  }
+
+  /// 定点小数文本：去掉尾部多余的 0，但保留成本价需要的精度。
+  static String _numText(double v, int digits) {
+    final String s = v.toStringAsFixed(digits);
+    return s.contains('.')
+        ? s.replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '')
+        : s;
+  }
+
   /// 按策略声明算出次表汇总列（如股票 / 基金的持仓成本）。
   /// 【所属模块】service/ledger · 资债写入口
   /// 【实现功能】以数据库现有行 + 本次提交值为基准，按 subComputed 的「两列相乘 + 若干列相加」算出目标列，编辑时同步重算。
@@ -163,7 +215,7 @@ class AzWriteController {
   }
 
   /// 【所属模块】service/ledger · 资债写入口
-  /// 【实现功能】新增一条资产 / 负债：同事务写主表 + 对应次表，先查名字唯一；debitFromAccount=true 时再同事务写一条账户 asset_buy 出账流水（账户列可在主表或次表、种类按策略校验），提交后刷新两侧快照。
+  /// 【实现功能】新增一条资产 / 负债：同事务写主表 + 对应次表，先查名字唯一；股票按「新买入 / 补录」模式算成本价与总成本；debitFromAccount=true 时再同事务写一条账户 asset_buy 出账流水（账户列可在主表或次表、种类按策略校验），提交后刷新两侧快照。
   /// 【使用限制】必须在 uow.run 内完成全部写；spec 必须来自 AzSchema；mainValues 的 name 必填；次表外键由本方法补，表单不得传；debitFromAccount 只允许 chargeAccount=true 的类型在新建时传 true，编辑不得重扣。
   /// 【入参与结果】收 spec / mainValues / subValues / 可选 debitFromAccount；返回 Future<int> 新主表 id，调用方必须 await；返回时事务已提交且两侧快照已刷新。
   /// 【异常与调用方处理】spec 未登记抛 ArgumentError；重名抛 StateError；扣款但没绑定账户 / 账户不是可用投资账户 / 金额<=0 抛 ArgumentError；任一步 SQL 失败整体回滚（主表、次表、账户流水一起撤销）；调用方需自行 try/catch 提示用户，不得用返回值跳转详情前不判异常。
@@ -197,8 +249,10 @@ class AzWriteController {
           effMain = normalized['main']! as Map<String, Object?>;
           effSub = normalized['sub']! as Map<String, Object?>;
         }
-        // 汇总列（持仓成本等）在落库前由策略声明算出，表单不重复问用户。
+        // 汇总列（基金持仓成本）与买入模式列（股票成本单价 / 总成本）都在
+        // 落库前由策略声明算出；扣款金额读的就是这里算好的 total_cost。
         effSub = _applyComputed(spec, effSub);
+        effSub = _applyBuyMode(spec, effSub, newBuy: debitFromAccount);
         final Map<String, Object?> mainInput = <String, Object?>{
           ...effMain,
           spec.discriminatorColumn: spec.code,
@@ -338,7 +392,13 @@ class AzWriteController {
               spec.subTable,
               sub.id,
               <String, Object?>{
-                ..._applyComputed(spec, subValues, existing: sub),
+                ..._applyBuyMode(
+                  spec,
+                  _applyComputed(spec, subValues, existing: sub),
+                  newBuy: false,
+                  existing: sub,
+                  forEdit: true,
+                ),
                 'updated_at': DateTime.now().millisecondsSinceEpoch,
               },
             );

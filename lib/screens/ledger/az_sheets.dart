@@ -169,6 +169,44 @@ Future<AzEntryDraft?> showAzEntrySheet(
       context.read<AzController>().data.assets.toList(growable: false);
 
   final FormSheetController controller = FormSheetController();
+  // 跨字段校验：选了扣款就必须绑定账户；买入类还要保证单价/数量 > 0。
+  // onSubmit 抛错时 FormSheetContent 保留弹窗并提示，用户不用重填一遍。
+  final Future<void> Function(SheetFormValues)? onSubmit = allowDebit
+      ? (SheetFormValues v) async {
+          if (!v.flag(_kDebitKey)) return;
+          final Object? raw = v.raw(policy.debitAccountColumn);
+          if (raw is! int || raw <= 0) {
+            throw ArgumentError('选择扣款时请先绑定扣款账户');
+          }
+          final AzBuyModeSpec? buy = policy.buyMode;
+          if (buy != null) {
+            final double? price =
+                double.tryParse(v.text(buy.priceColumn).trim());
+            final double? qty =
+                double.tryParse(v.text(buy.quantityColumn).trim());
+            // 补录模式不扣款，上面已 return，不会走到这里。
+            if ((price ?? 0) <= 0 || (qty ?? 0) <= 0) {
+              throw ArgumentError('请填写大于 0 的买入单价与买入数量');
+            }
+            final double? fee =
+                double.tryParse(v.text(buy.feeColumn).trim());
+            if (fee != null && fee < 0) {
+              throw ArgumentError('佣金不能为负');
+            }
+            return;
+          }
+          // 汇总列（A5 的 total_cost）由写入口按策略算，表单不重复问；
+          // 其余类型直接看录入金额，避免「开了开关但金额是 0」到 SQL 层才炸。
+          if (policy.subComputed.isEmpty) {
+            final double? d = double.tryParse(
+                v.text(policy.debitAmountColumn).trim());
+            if (d == null || d <= 0) {
+              throw ArgumentError(
+                  '选择扣款时请先填写大于 0 的${_debitAmountLabel(policy)}');
+            }
+          }
+        }
+      : null;
   final SheetFormValues? values = await AppSheetShell.show<SheetFormValues>(
     context,
     header: SheetHeader(
@@ -181,44 +219,31 @@ Future<AzEntryDraft?> showAzEntrySheet(
         onTap: controller.submit,
       ),
     ),
-    child: FormSheetContent(
+    child: _AzEntryFormBody(
+      policy: policy,
+      main: main,
+      sub: sub,
+      accounts: accounts,
+      assets: assets,
+      allowDebit: allowDebit,
+      debitLabel: debitLabel,
       controller: controller,
-      items: _policyItems(
-        policy,
-        main,
-        sub,
-        accounts,
-        assets,
-        allowDebit: allowDebit,
-        debitLabel: debitLabel,
-      ),
-      // 跨字段校验：选了扣款就必须绑定账户。onSubmit 抛错时 FormSheetContent
-      // 保留弹窗并提示，用户不用重填一遍。
-      onSubmit: allowDebit
-          ? (SheetFormValues v) async {
-              if (!v.flag(_kDebitKey)) return;
-              final Object? raw = v.raw(policy.debitAccountColumn);
-              if (raw is! int || raw <= 0) {
-                throw ArgumentError('选择扣款时请先绑定扣款账户');
-              }
-              // 汇总列（A4/A5 的 total_cost）由写入口按策略算，表单不重复问；
-              // 其余类型直接看录入金额，避免「开了开关但金额是 0」到 SQL 层才炸。
-              if (policy.subComputed.isEmpty) {
-                final double? d = double.tryParse(
-                    v.text(policy.debitAmountColumn).trim());
-                if (d == null || d <= 0) {
-                  throw ArgumentError(
-                      '选择扣款时请先填写大于 0 的${_debitAmountLabel(policy)}');
-                }
-              }
-            }
-          : null,
+      onSubmit: onSubmit,
     ),
   );
   if (values == null) return null;
   final bool debit = allowDebit && values.flag(_kDebitKey);
-  final AzEntryDraft draft =
-      _collectPolicy(policy, values, debitFromAccount: debit);
+  // 编辑时按补录口径（只显示成本单价、当前单价、持股数量），避免两套同列
+  // 字段同时出现；新建按开关最终值分派模式。
+  final AzEntryMode? mode = allowDebit
+      ? (debit ? AzEntryMode.newBuy : AzEntryMode.backfill)
+      : (policy.buyMode != null ? AzEntryMode.backfill : null);
+  final AzEntryDraft draft = _collectPolicy(
+    policy,
+    values,
+    debitFromAccount: debit,
+    mode: mode,
+  );
   // 汇总列的初始值只在新建时补：编辑时重写的 0 会抹掉已有持仓成本。
   if (editId != null || policy.subDefaults.isEmpty) return draft;
   return AzEntryDraft(
@@ -226,6 +251,72 @@ Future<AzEntryDraft?> showAzEntrySheet(
     subValues: <String, Object?>{...draft.subValues, ...policy.subDefaults},
     debitFromAccount: draft.debitFromAccount,
   );
+}
+
+/// 按「是否扣款」开关切换字段集的表单体。
+/// 【所属模块】screens/ledger · 新增表单
+/// 【实现功能】持有开关状态，切换时重建 FormSheetContent 的 items；公共字段的已输入值由组件侧保留。
+/// 【使用限制】只负责编排，不收集值、不写库；编辑时无开关，按补录口径过滤。
+/// 【入参与结果】构造收策略、初值、选择器数据、控制器与 onSubmit；build 返回 FormSheetContent。
+/// 【异常与调用方处理】不抛异常；校验与写库异常由 FormSheetContent / 调用方处理。
+class _AzEntryFormBody extends StatefulWidget {
+  const _AzEntryFormBody({
+    required this.policy,
+    required this.main,
+    required this.sub,
+    required this.accounts,
+    required this.assets,
+    required this.allowDebit,
+    required this.debitLabel,
+    required this.controller,
+    required this.onSubmit,
+  });
+
+  final AzTypePolicy policy;
+  final AzRecord? main;
+  final AzRecord? sub;
+  final List<AccountRecord> accounts;
+  final List<AzRecord> assets;
+  final bool allowDebit;
+  final String debitLabel;
+  final FormSheetController controller;
+  final Future<void> Function(SheetFormValues)? onSubmit;
+
+  @override
+  State<_AzEntryFormBody> createState() => _AzEntryFormBodyState();
+}
+
+class _AzEntryFormBodyState extends State<_AzEntryFormBody> {
+  late bool _debitModeOn;
+
+  @override
+  void initState() {
+    super.initState();
+    _debitModeOn = widget.policy.debitDefaultOn;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AzEntryMode? mode = widget.allowDebit
+        ? (_debitModeOn ? AzEntryMode.newBuy : AzEntryMode.backfill)
+        : (widget.policy.buyMode != null ? AzEntryMode.backfill : null);
+    return FormSheetContent(
+      controller: widget.controller,
+      items: _policyItems(
+        widget.policy,
+        widget.main,
+        widget.sub,
+        widget.accounts,
+        widget.assets,
+        allowDebit: widget.allowDebit,
+        debitLabel: widget.debitLabel,
+        mode: mode,
+        debitModeOn: _debitModeOn,
+        onDebitChanged: (bool v) => setState(() => _debitModeOn = v),
+      ),
+      onSubmit: widget.onSubmit,
+    );
+  }
 }
 
 /// 还款动作弹层：常规还本期 / 主动提前还款 / 分期提前结清共用一张表。
@@ -394,9 +485,13 @@ List<SheetFormItem> _policyItems(
   List<AzRecord> assets, {
   required bool allowDebit,
   required String debitLabel,
+  required AzEntryMode? mode,
+  required bool debitModeOn,
+  required ValueChanged<bool> onDebitChanged,
 }) {
   final List<SheetFormItem> items = <SheetFormItem>[];
   for (final AzFieldSpec f in policy.fields) {
+    if (!f.showsIn(mode)) continue;
     final AzRecord? r = f.onMain ? main : sub;
     final Object? initial = _initialOf(f, r, policy);
     final String label = f.required ? '${f.label} *' : f.label;
@@ -528,7 +623,8 @@ List<SheetFormItem> _policyItems(
       items.add(SheetFormToggleItem(
         key: _kDebitKey,
         label: debitLabel,
-        initialValue: policy.debitDefaultOn,
+        initialValue: debitModeOn,
+        onChanged: onDebitChanged,
       ));
     }
   }
@@ -636,7 +732,7 @@ String? Function(String)? _validatorOf(AzFieldSpec f) {
 
 /// 表单值 → 写库 Map：按字段所属表分成主表 / 次表两份。
 /// 【所属模块】screens/ledger · 新增表单
-/// 【实现功能】金额写 String、整数写 int、百分数 /100 写 REAL、日期写毫秒、外键写 id 或 null、开关写 0/1；emptyAsNull 列留空写 NULL。
+/// 【实现功能】金额写 String、整数写 int、百分数 /100 写 REAL、日期写毫秒、外键写 id 或 null、开关写 0/1；emptyAsNull 列留空写 NULL；按 mode 只收集已显示的字段。
 /// 【使用限制】不在这里做业务计算；判别列与系统列由 AzWriteController 补，不得出现在本方法返回值里。
 /// 【入参与结果】收策略与表单值；返回 AzEntryDraft。
 /// 【异常与调用方处理】不抛异常；非法数字按 0 / '0' 兜底，由业务层拒绝保存。
@@ -644,10 +740,13 @@ AzEntryDraft _collectPolicy(
   AzTypePolicy policy,
   SheetFormValues values, {
   bool debitFromAccount = false,
+  AzEntryMode? mode,
 }) {
   final Map<String, Object?> main = <String, Object?>{};
   final Map<String, Object?> sub = <String, Object?>{};
+  // 只收集当前模式下真正出现过的字段；没显示的列不写，DDL DEFAULT 生效。
   for (final AzFieldSpec f in policy.fields) {
+    if (!f.showsIn(mode)) continue;
     final Map<String, Object?> target = f.onMain ? main : sub;
     final Object? raw = values.raw(f.column);
     final String text = values.text(f.column).trim();
