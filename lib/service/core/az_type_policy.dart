@@ -2,7 +2,7 @@
 /// 资债类型策略：把「这一类在界面上问什么、写哪张表、怎么转成 DDL 值」
 /// 收成一份编译期常量；页面只读策略，不再按 DDL 列平铺输入框。
 /// 【所属模块】service/core · 资债类型策略
-/// 【实现功能】为 A3~A11 / 贷款 / 分期 各登记一份录入字段清单、金额展示口径与可用动作；外键一律登记为选择器，不登记成手填 id；「可空但>0」列标记 emptyAsNull，汇总列由 subComputed 声明式计算；chargeAccount 声明新增时是否可从绑定账户扣款。
+/// 【实现功能】为 A3~A11 / 贷款 / 分期 各登记一份录入字段清单、金额展示口径与可用动作；外键一律登记为选择器，不登记成手填 id；「可空但>0」列标记 emptyAsNull，汇总列由 subComputed 声明式计算；chargeAccount 声明新增时是否可从绑定账户扣款；负债侧还款出账走 AzRepaymentService，不在此登记。
 /// 【使用限制】纯数据、不读库、不依赖 Flutter 与 screens；字段名必须来自 AzSchema.tableColumns；新增类型必须补一条 const 策略并在 of() 的 switch 里登记，漏补即编译期报错。
 /// 【入参与结果】AzTypePolicies.of(code) 收类型编码返回不可变 AzTypePolicy；maybeOf 未登记返回 null；all 按 AzSchema.types 顺序返回全部策略。
 /// 【异常与调用方处理】of() 对未登记编码抛 ArgumentError；调用方必须先判 maybeOf / 用已登记编码，不得把 null 当有效策略渲染表单。
@@ -115,6 +115,7 @@ class AzTypePolicy {
     this.chargeAccount = false,
     this.debitAccountColumn = 'link_account_id',
     this.debitAmountColumn = 'total_cost',
+    this.debitDefaultOn = false,
   });
 
   final String code;
@@ -142,6 +143,11 @@ class AzTypePolicy {
 
   /// 扣款金额取次表哪一列（通常是 subComputed 算出的汇总列）。
   final String debitAmountColumn;
+
+  /// 新增表单里「是否扣款」开关的默认值。
+  /// 草案 3.3 / 3.4：A4 股票、A5 基金的「买入」本来就是资金动作，默认开；
+  /// 其余类型按「新增资产只记录不推演」（想法 515）默认关，用户想扣才打开。
+  final bool debitDefaultOn;
 
   List<AzFieldSpec> get mainFields => fields
       .where((AzFieldSpec f) => f.onMain)
@@ -173,6 +179,12 @@ class AzTypePolicies {
     iconKey: 'finance',
     amountLabel: '借出金额',
     infoColumns: <String>['amount', 'lent_at', 'due_at', 'has_interest', 'annual_rate'],
+    // 「是否扣款」是新增动作开关，不是数据库列；
+    // 选了才走账户侧 asset_buy 出账，与资产主次表同事务。
+    chargeAccount: true,
+    debitAccountColumn: 'link_account_id',
+    debitAmountColumn: 'amount',
+    debitDefaultOn: false,
     actions: <String>['edit', 'archive', 'delete'],
     fields: <AzFieldSpec>[
       AzFieldSpec(
@@ -238,6 +250,9 @@ class AzTypePolicies {
     // 买入股票时钱从绑定的投资账户出：新增表单给「是否扣款」开关，
     // 扣款金额取下面算出的 total_cost，走账户侧 asset_buy 流水。
     chargeAccount: true,
+    debitAccountColumn: 'link_account_id',
+    debitAmountColumn: 'total_cost',
+    debitDefaultOn: true,
     // 持仓成本 = 成本单价 × 持股数量 + 佣金 + 印花税，用户不重复填。
     // 之前 subDefaults 给 cost_price / total_quantity 塞 '0'，
     // 与 DDL 的 CHECK (> 0) 直接冲突，是「新增股票报错」的根因。
@@ -338,6 +353,12 @@ class AzTypePolicies {
       'code', 'current_nav', 'quantity', 'cost_nav', 'total_cost',
       'has_lock_period',
     ],
+    // 「是否扣款」是新增动作开关，不是数据库列；
+    // 选了才走账户侧 asset_buy 出账，与资产主次表同事务。
+    chargeAccount: true,
+    debitAccountColumn: 'default_account_id',
+    debitAmountColumn: 'total_cost',
+    debitDefaultOn: true,
     actions: <String>['edit', 'archive', 'delete'],
     fields: <AzFieldSpec>[
       AzFieldSpec(
@@ -357,7 +378,7 @@ class AzTypePolicies {
       ),
       AzFieldSpec(
         column: 'link_account_id',
-        label: '关联账户',
+        label: '绑定账户（统计用）',
         kind: AzFieldKind.account,
         onMain: true,
         accountKinds: <String>{'liquid'},
@@ -430,6 +451,12 @@ class AzTypePolicies {
     iconKey: 'finance',
     amountLabel: '投入金额',
     infoColumns: <String>['code', 'invest_amount', 'due_at', 'annual_rate', 'income_amount'],
+    // 「是否扣款」是新增动作开关，不是数据库列；
+    // 选了才走账户侧 asset_buy 出账，与资产主次表同事务。
+    chargeAccount: true,
+    debitAccountColumn: 'account_id',
+    debitAmountColumn: 'invest_amount',
+    debitDefaultOn: false,
     actions: <String>['edit', 'archive', 'delete'],
     fields: <AzFieldSpec>[
       AzFieldSpec(
@@ -459,6 +486,12 @@ class AzTypePolicies {
         label: '备注',
         kind: AzFieldKind.multiline,
         onMain: true,
+      ),
+      AzFieldSpec(
+        column: 'account_id',
+        label: '默认扣款账户',
+        kind: AzFieldKind.account,
+        accountKinds: <String>{'liquid'},
       ),
       AzFieldSpec(column: 'code', label: '产品代码', kind: AzFieldKind.text),
       AzFieldSpec(
@@ -500,6 +533,12 @@ class AzTypePolicies {
     iconKey: 'property',
     amountLabel: '当前估值',
     infoColumns: <String>['purchase_amount', 'current_value', 'bought_at', 'use_mode', 'monthly_rent'],
+    // 「是否扣款」是新增动作开关，不是数据库列；
+    // 选了才走账户侧 asset_buy 出账，与资产主次表同事务。
+    chargeAccount: true,
+    debitAccountColumn: 'link_account_id',
+    debitAmountColumn: 'purchase_amount',
+    debitDefaultOn: false,
     actions: <String>['edit', 'archive', 'delete'],
     fields: <AzFieldSpec>[
       AzFieldSpec(
@@ -522,6 +561,13 @@ class AzTypePolicies {
         label: '备注',
         kind: AzFieldKind.multiline,
         onMain: true,
+      ),
+      AzFieldSpec(
+        column: 'link_account_id',
+        label: '绑定账户（扣款用）',
+        kind: AzFieldKind.account,
+        onMain: true,
+        accountKinds: <String>{'liquid'},
       ),
       AzFieldSpec(
         column: 'purchase_amount',
@@ -566,6 +612,12 @@ class AzTypePolicies {
     iconKey: 'car',
     amountLabel: '当前估值',
     infoColumns: <String>['purchase_amount', 'current_value', 'bought_at'],
+    // 「是否扣款」是新增动作开关，不是数据库列；
+    // 选了才走账户侧 asset_buy 出账，与资产主次表同事务。
+    chargeAccount: true,
+    debitAccountColumn: 'link_account_id',
+    debitAmountColumn: 'purchase_amount',
+    debitDefaultOn: false,
     actions: <String>['edit', 'archive', 'delete'],
     fields: <AzFieldSpec>[
       AzFieldSpec(
@@ -590,6 +642,13 @@ class AzTypePolicies {
         onMain: true,
       ),
       AzFieldSpec(
+        column: 'link_account_id',
+        label: '绑定账户（扣款用）',
+        kind: AzFieldKind.account,
+        onMain: true,
+        accountKinds: <String>{'liquid'},
+      ),
+      AzFieldSpec(
         column: 'purchase_amount',
         label: '购入金额',
         kind: AzFieldKind.money,
@@ -611,6 +670,12 @@ class AzTypePolicies {
     iconKey: 'gift',
     amountLabel: '持仓成本',
     infoColumns: <String>['total_cost', 'current_quantity', 'current_unit_price'],
+    // 「是否扣款」是新增动作开关，不是数据库列；
+    // 选了才走账户侧 asset_buy 出账，与资产主次表同事务。
+    chargeAccount: true,
+    debitAccountColumn: 'link_account_id',
+    debitAmountColumn: 'total_cost',
+    debitDefaultOn: false,
     actions: <String>['edit', 'archive', 'delete'],
     fields: <AzFieldSpec>[
       AzFieldSpec(
@@ -633,6 +698,13 @@ class AzTypePolicies {
         label: '备注',
         kind: AzFieldKind.multiline,
         onMain: true,
+      ),
+      AzFieldSpec(
+        column: 'link_account_id',
+        label: '绑定账户（扣款用）',
+        kind: AzFieldKind.account,
+        onMain: true,
+        accountKinds: <String>{'liquid'},
       ),
       AzFieldSpec(
         column: 'total_cost',
@@ -661,6 +733,12 @@ class AzTypePolicies {
     iconKey: 'finance',
     amountLabel: '当前估值',
     infoColumns: <String>['invest_amount', 'share_ratio', 'current_value'],
+    // 「是否扣款」是新增动作开关，不是数据库列；
+    // 选了才走账户侧 asset_buy 出账，与资产主次表同事务。
+    chargeAccount: true,
+    debitAccountColumn: 'link_account_id',
+    debitAmountColumn: 'invest_amount',
+    debitDefaultOn: false,
     actions: <String>['edit', 'archive', 'delete'],
     fields: <AzFieldSpec>[
       AzFieldSpec(
@@ -683,6 +761,13 @@ class AzTypePolicies {
         label: '备注',
         kind: AzFieldKind.multiline,
         onMain: true,
+      ),
+      AzFieldSpec(
+        column: 'link_account_id',
+        label: '绑定账户（扣款用）',
+        kind: AzFieldKind.account,
+        onMain: true,
+        accountKinds: <String>{'liquid'},
       ),
       AzFieldSpec(
         column: 'invest_amount',
@@ -709,6 +794,12 @@ class AzTypePolicies {
     iconKey: 'other',
     amountLabel: '当前估值',
     infoColumns: <String>['cost', 'current_value'],
+    // 「是否扣款」是新增动作开关，不是数据库列；
+    // 选了才走账户侧 asset_buy 出账，与资产主次表同事务。
+    chargeAccount: true,
+    debitAccountColumn: 'link_account_id',
+    debitAmountColumn: 'cost',
+    debitDefaultOn: false,
     actions: <String>['edit', 'archive', 'delete'],
     fields: <AzFieldSpec>[
       AzFieldSpec(
@@ -731,6 +822,13 @@ class AzTypePolicies {
         label: '备注',
         kind: AzFieldKind.multiline,
         onMain: true,
+      ),
+      AzFieldSpec(
+        column: 'link_account_id',
+        label: '绑定账户（扣款用）',
+        kind: AzFieldKind.account,
+        onMain: true,
+        accountKinds: <String>{'liquid'},
       ),
       AzFieldSpec(
         column: 'cost',

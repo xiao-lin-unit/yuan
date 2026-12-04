@@ -163,7 +163,7 @@ class AzWriteController {
   }
 
   /// 【所属模块】service/ledger · 资债写入口
-  /// 【实现功能】新增一条资产 / 负债：同事务写主表 + 对应次表，先查名字唯一；debitFromAccount=true 时再同事务写一条账户 asset_buy 出账流水，提交后刷新两侧快照。
+  /// 【实现功能】新增一条资产 / 负债：同事务写主表 + 对应次表，先查名字唯一；debitFromAccount=true 时再同事务写一条账户 asset_buy 出账流水（账户列可在主表或次表、种类按策略校验），提交后刷新两侧快照。
   /// 【使用限制】必须在 uow.run 内完成全部写；spec 必须来自 AzSchema；mainValues 的 name 必填；次表外键由本方法补，表单不得传；debitFromAccount 只允许 chargeAccount=true 的类型在新建时传 true，编辑不得重扣。
   /// 【入参与结果】收 spec / mainValues / subValues / 可选 debitFromAccount；返回 Future<int> 新主表 id，调用方必须 await；返回时事务已提交且两侧快照已刷新。
   /// 【异常与调用方处理】spec 未登记抛 ArgumentError；重名抛 StateError；扣款但没绑定账户 / 账户不是可用投资账户 / 金额<=0 抛 ArgumentError；任一步 SQL 失败整体回滚（主表、次表、账户流水一起撤销）；调用方需自行 try/catch 提示用户，不得用返回值跳转详情前不判异常。
@@ -222,10 +222,15 @@ class AzWriteController {
           if (ledger == null) {
             throw StateError('账户资金门面未装配，不能扣款');
           }
-          final Object? rawAccount = mainInput[policy.debitAccountColumn];
+          // 扣款账户列多数在主表（link_account_id），A5 / A6 按草案 G7 用
+          // 次表的「默认扣款账户」。两处都找一遍，页面不用区分。
+          Object? rawAccount = mainInput[policy.debitAccountColumn];
+          if (rawAccount == null || rawAccount == 0) {
+            rawAccount = effSub[policy.debitAccountColumn];
+          }
           final int accountId = rawAccount is int ? rawAccount : 0;
           if (accountId <= 0) {
-            throw ArgumentError('选择扣款时请先绑定投资账户');
+            throw ArgumentError('选择扣款时请先绑定扣款账户');
           }
           debitAmount = _asNum(effSub[policy.debitAmountColumn]);
           if (debitAmount <= 0) {
@@ -238,10 +243,23 @@ class AzWriteController {
             whereArgs: <Object?>[accountId],
             limit: 1,
           );
-          if (rows.isEmpty ||
-              rows.first['kind'] != AccountKind.investment.dbValue ||
-              (rows.first['archived'] as int? ?? 0) != 0) {
-            throw ArgumentError('扣款账户必须是可用的投资账户');
+          if (rows.isEmpty || (rows.first['archived'] as int? ?? 0) != 0) {
+            throw ArgumentError('扣款账户不存在或已归档');
+          }
+          // 账户种类不写死：A4 必须是 K4 投资账户，其余按策略字段的
+          // accountKinds（流动资金账户）。只认策略，不认类型 code。
+          AzFieldSpec? accountField;
+          for (final AzFieldSpec f in policy.fields) {
+            if (f.column == policy.debitAccountColumn) {
+              accountField = f;
+              break;
+            }
+          }
+          final String accountKind = (rows.first['kind'] as String?) ?? '';
+          if (accountField != null &&
+              accountField.accountKinds.isNotEmpty &&
+              !accountField.accountKinds.contains(accountKind)) {
+            throw ArgumentError('扣款账户类型不符合「${policy.label}」的要求');
           }
           debitAccountId = accountId;
         }

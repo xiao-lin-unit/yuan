@@ -24,7 +24,6 @@ const String _kDeleteDesc = '删除后进入回收站，主表与次表记录都
 /// 「本次是否从绑定账户扣款」是**动作开关**，不是数据库列，所以单独一个 key，
 /// 不进 AzFieldSpec、也不出现在 _collectPolicy 的写库 Map 里。
 const String _kDebitKey = '_debitFromAccount';
-const String _kDebitLabel = '本次从绑定账户扣款（按持仓成本）';
 
 /// 一次新增 / 编辑提交上来的字段值。
 /// 【所属模块】screens/ledger · 新增表单
@@ -151,6 +150,8 @@ Future<AzEntryDraft?> showAzEntrySheet(
   final AzTypePolicy policy = AzTypePolicies.of(spec.code);
   // 扣款只发生在「新建」这一次动作；编辑已有持仓不再重复扣钱。
   final bool allowDebit = policy.chargeAccount && editId == null;
+  final String debitLabel =
+      '本次从绑定账户扣款（按${_debitAmountLabel(policy)}）';
   final AzRecord? main = (initialData == null || editId == null)
       ? null
       : _findMain(initialData, spec.side, editId);
@@ -189,14 +190,26 @@ Future<AzEntryDraft?> showAzEntrySheet(
         accounts,
         assets,
         allowDebit: allowDebit,
+        debitLabel: debitLabel,
       ),
       // 跨字段校验：选了扣款就必须绑定账户。onSubmit 抛错时 FormSheetContent
       // 保留弹窗并提示，用户不用重填一遍。
       onSubmit: allowDebit
           ? (SheetFormValues v) async {
-              if (v.flag(_kDebitKey) &&
-                  v.raw(policy.debitAccountColumn) is! int) {
-                throw ArgumentError('选择扣款时请先绑定投资账户');
+              if (!v.flag(_kDebitKey)) return;
+              final Object? raw = v.raw(policy.debitAccountColumn);
+              if (raw is! int || raw <= 0) {
+                throw ArgumentError('选择扣款时请先绑定扣款账户');
+              }
+              // 汇总列（A4/A5 的 total_cost）由写入口按策略算，表单不重复问；
+              // 其余类型直接看录入金额，避免「开了开关但金额是 0」到 SQL 层才炸。
+              if (policy.subComputed.isEmpty) {
+                final double? d = double.tryParse(
+                    v.text(policy.debitAmountColumn).trim());
+                if (d == null || d <= 0) {
+                  throw ArgumentError(
+                      '选择扣款时请先填写大于 0 的${_debitAmountLabel(policy)}');
+                }
               }
             }
           : null,
@@ -380,6 +393,7 @@ List<SheetFormItem> _policyItems(
   List<AccountRecord> accounts,
   List<AzRecord> assets, {
   required bool allowDebit,
+  required String debitLabel,
 }) {
   final List<SheetFormItem> items = <SheetFormItem>[];
   for (final AzFieldSpec f in policy.fields) {
@@ -511,14 +525,28 @@ List<SheetFormItem> _policyItems(
     // 开关紧跟「绑定账户」下方：位置由策略的 debitAccountColumn 决定，
     // 页面不按类型 code 写 if/else。
     if (allowDebit && f.column == policy.debitAccountColumn) {
-      items.add(const SheetFormToggleItem(
+      items.add(SheetFormToggleItem(
         key: _kDebitKey,
-        label: _kDebitLabel,
-        initialValue: true,
+        label: debitLabel,
+        initialValue: policy.debitDefaultOn,
       ));
     }
   }
   return items;
+}
+
+/// 扣款金额在界面上怎么称呼：优先用该列表单字段的 label，
+/// 汇总列（total_cost）不在 fields 里就退回类型的金额口径。
+/// 【所属模块】screens/ledger · 新增表单
+/// 【实现功能】给「是否扣款」开关生成不误导的金额文案（房产说「购入金额」而不是「当前估值」）。
+/// 【使用限制】只读；不抛异常。
+/// 【入参与结果】收策略；返回 String。
+/// 【异常与调用方处理】不抛异常；无匹配字段时返回 amountLabel。
+String _debitAmountLabel(AzTypePolicy policy) {
+  for (final AzFieldSpec f in policy.fields) {
+    if (f.column == policy.debitAmountColumn) return f.label;
+  }
+  return policy.amountLabel;
 }
 
 /// 已有记录 → 控件初值；新建时取策略默认值（起始日取今天）。
