@@ -13,6 +13,7 @@ import '../../service/core/entity_registry.dart';
 import '../../service/core/lifecycle_service.dart';
 import '../../service/core/uniqueness_service.dart';
 import '../../service/core/unit_of_work.dart';
+import 'az_asset_loan_service.dart';
 import 'az_liability_service.dart';
 
 /// 资债共享账本：持有 AzData 快照，页面 watch 它自动重建。
@@ -88,7 +89,14 @@ class AzWriteController {
     required this.uniqueness,
     this.ledger,
     this.refreshAccounts,
-  }) : liability = AzLiabilityService(dao);
+    AzAssetLoanService? loanServiceIn,
+  })  : liability = AzLiabilityService(dao),
+        loanService = loanServiceIn ??
+            AzAssetLoanService(
+              uow: uow,
+              dao: dao,
+              refresh: () => catalog.load(),
+            );
 
   final Database db;
   final AzDao dao;
@@ -106,6 +114,14 @@ class AzWriteController {
 
   /// 负债侧功能接口（IF-Z13~Z23），只由本 Controller 与跨模块编排服务调用。
   final AzLiabilityService liability;
+
+  /// A3「借出的钱」收回接口（IF-Z06）；新建计息借款时由 createEntry 写第一条月息。
+  /// 【所属模块】service/ledger · 资债写入口
+  /// 【实现功能】持有 A3 收回服务实例，供新建动作在同一事务内生成第一条月息记录。
+  /// 【使用限制】页面不直接调；装配点可注入同一实例供详情页读服务。
+  /// 【入参与结果】由构造注入或自建，只读使用。
+  /// 【异常与调用方处理】不抛异常。
+  final AzAssetLoanService loanService;
 
   /// 按「新买入 / 历史补录」模式算股票的成本单价与总成本。
   /// 【所属模块】service/ledger · 资债写入口
@@ -355,6 +371,16 @@ class AzWriteController {
             },
           );
         }
+        // A3 计息借款：G9 只允许在「新建」这一时机写第一条月息，
+        // 之后的每一条都由还款动作触发，不按月定时生成、不预排整年。
+        if (spec.code == 'A3') {
+          await loanService.createFirstInterestIn(
+            txn,
+            assetId: newId,
+            subId: subId,
+            sub: effSub,
+          );
+        }
         if (isDebt) {
           // 运行时模型硬-1：只在「新建」这一时机生成第一条待还，禁止排满全部期数。
           await liability.createFirstPendingIn(
@@ -431,6 +457,34 @@ class AzWriteController {
                 'updated_at': DateTime.now().millisecondsSinceEpoch,
               },
             );
+            // 编辑时由「不计息」改为「计息」：补第一条月息，仍不预排整年。
+            // 已有月息行不重建、不重算往期金额。
+            if (spec.code == 'A3') {
+              final List<Map<String, Object?>> interestRows =
+                  await txn.query(
+                'az_asset_loan_interest',
+                columns: <String>['id'],
+                where: 'asset_id = ?',
+                whereArgs: <Object?>[id],
+                limit: 1,
+              );
+              if (interestRows.isEmpty) {
+                final List<Map<String, Object?>> fresh = await txn.query(
+                  spec.subTable,
+                  where: 'id = ?',
+                  whereArgs: <Object?>[sub.id],
+                  limit: 1,
+                );
+                if (fresh.isNotEmpty) {
+                  await loanService.createFirstInterestIn(
+                    txn,
+                    assetId: id,
+                    subId: sub.id,
+                    sub: fresh.first,
+                  );
+                }
+              }
+            }
           }
         }
       },

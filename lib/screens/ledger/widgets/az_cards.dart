@@ -167,6 +167,10 @@ const Map<String, String> _kDetailLabels = <String, String>{
   'extra_service_fee': '另收一笔服务费',
   'mortgaged': '已抵押',
   'unmortgaged': '未抵押',
+  'partial': '部分收回',
+  'collected': '已收回',
+  'bad': '可能收不回',
+  'inactive': '未生效',
 };
 
 /// 一行记录 → AppInfoGrid 的条目列表（剔除纯技术列，金额按元格式化）。

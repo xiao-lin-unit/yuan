@@ -15,6 +15,7 @@ import 'package:yuan/components/function/app_function_grid.dart';
 import 'package:yuan/components/function/app_function_layout.dart';
 import 'package:yuan/components/icons/app_icons.dart';
 import '../../service/core/az_type_policy.dart';
+import '../../service/ledger/az_asset_loan_service.dart';
 import '../../service/ledger/az_controller.dart';
 import '../../service/ledger/az_stock_trade_service.dart';
 import '../../styles/hero_backgrounds.dart';
@@ -117,6 +118,23 @@ class AssetDetailScreen extends StatelessWidget {
             onPressed: () => unawaited(_sell(context, row, sub)),
           ));
           break;
+        case 'repay':
+          actions.add(AppFloatingAction(
+            label: '登记收回',
+            icon: AppIcons.repay,
+            emphasized: true,
+            onPressed: () => unawaited(_repay(context, row, sub, data)),
+          ));
+          break;
+        case 'badDebt':
+          actions.add(AppFloatingAction(
+            label: (sub?.text('repay_state') ?? '') == 'bad'
+                ? '取消坏账'
+                : '标记坏账',
+            icon: AppIcons.warning,
+            onPressed: () => unawaited(_toggleBadDebt(context, row, sub)),
+          ));
+          break;
       }
     }
 
@@ -181,7 +199,14 @@ class AssetDetailScreen extends StatelessWidget {
           ),
           if (spec != null) ...<Widget>[
             const SizedBox(height: AppSpacingSpec.gapXl),
-            if (spec.code == 'A4' && sub != null) ...<Widget>[
+            if (spec.code == 'A3' && sub != null) ...<Widget>[
+              _LoanOverview(data: data, assetId: row.id, sub: sub),
+              const SizedBox(height: AppSpacingSpec.gapXl),
+              _LoanInterestHistory(data: data, assetId: row.id),
+              const SizedBox(height: AppSpacingSpec.gapXl),
+              _LoanRepayHistory(data: data, assetId: row.id),
+              const SizedBox(height: AppSpacingSpec.gapMd),
+            ] else if (spec.code == 'A4' && sub != null) ...<Widget>[
               AppFunctionSection(
                 title: '持仓概览',
                 actionLabel: '更新实时价',
@@ -337,6 +362,70 @@ class AssetDetailScreen extends StatelessWidget {
         AppFeedback.of(context).error('保存失败：${AppErrorText.of(e)}');
       }
     }
+  }
+
+  /// A3 登记收回：弹层只收金额 / 方式 / 日期 / 备注，拆分与写库交给服务。
+  Future<void> _repay(
+    BuildContext context,
+    AzRecord row,
+    AzRecord? sub,
+    AzData data,
+  ) async {
+    final double principal = sub?.money('amount') ?? 0;
+    final double repaid = sub?.money('repaid_amount') ?? 0;
+    double pendingInterest = 0;
+    for (final AzRecord r in data.rowsOf('az_asset_loan_interest')) {
+      if (r.intOf('asset_id') != row.id) continue;
+      final String state = r.text('state');
+      if (state == 'inactive' || state == 'pending') {
+        pendingInterest += r.money('amount');
+      }
+    }
+    final AzLoanRepayDraft? draft = await showAzLoanRepaySheet(
+      context,
+      remainingPrincipal: principal - repaid,
+      pendingInterest: pendingInterest,
+    );
+    if (draft == null || !context.mounted) return;
+    try {
+      await context.read<AzAssetLoanService>().repay(
+            assetId: row.id,
+            amount: draft.amount,
+            method: draft.method,
+            repaidAt: draft.repaidAt,
+            note: draft.note,
+          );
+    } catch (e) {
+      if (context.mounted) {
+        AppFeedback.of(context).error('收回失败：${AppErrorText.of(e)}');
+      }
+    }
+  }
+
+  /// 坏账标记由用户主动切换，二次确认后只切收益公式。
+  Future<void> _toggleBadDebt(
+    BuildContext context,
+    AzRecord row,
+    AzRecord? sub,
+  ) async {
+    final bool bad = (sub?.text('repay_state') ?? '') == 'bad';
+    await showAzLoanBadDebtSheet(
+      context,
+      name: row.text('name'),
+      bad: bad,
+      onConfirm: () async {
+        try {
+          await context.read<AzAssetLoanService>().setBadDebt(
+                assetId: row.id,
+                bad: !bad,
+              );
+        } catch (e) {
+          if (context.mounted) {
+            AppFeedback.of(context).error('操作失败：${AppErrorText.of(e)}');
+          }
+        }
+      },
+    );
   }
 
   /// 删除：二次确认后软删，成功才返回上一页。
@@ -658,4 +747,187 @@ String _date(int ms) {
   final DateTime d = DateTime.fromMillisecondsSinceEpoch(ms);
   String two(int n) => n.toString().padLeft(2, '0');
   return '${d.year}-${two(d.month)}-${two(d.day)}';
+}
+
+// ── A3 借出的钱专属展示 ─────────────────────────────────────────────
+//
+// 确认收回 = 已还本金 + 累计已收利息；待还本金 = 借出金额 − 已还本金。
+// 坏账时总收益改按「确认收回 − 借出金额」，可为负，由服务写回主表。
+
+const Map<String, String> _kLoanStateLabels = <String, String>{
+  'normal': '正常',
+  'partial': '部分收回',
+  'collected': '已收回',
+  'bad': '可能收不回',
+  'inactive': '未生效',
+  'pending': '待还',
+  'paid': '已还',
+  'cancelled': '已取消',
+};
+
+List<AzRecord> _loanRows(AzData data, String table, int assetId) {
+  final List<AzRecord> rows = <AzRecord>[];
+  for (final AzRecord r in data.rowsOf(table)) {
+    if (r.intOf('asset_id') == assetId) rows.add(r);
+  }
+  return rows;
+}
+
+/// A3 收回概览：借出、已还、待还、确认收回、累计已收利息、状态与下期应计利息。
+/// 【所属模块】screens/ledger · 详情
+/// 【实现功能】从共享账本现算 A3 收回进度，全部只读，不写库。
+/// 【使用限制】只用于 A3；未付月息按周期字符串升序取第一条作「下期」。
+/// 【入参与结果】构造收 data / assetId / 次表记录；build 返回 AppFunctionSection。
+/// 【异常与调用方处理】不抛异常；缺列按 0 处理。
+class _LoanOverview extends StatelessWidget {
+  const _LoanOverview({
+    required this.data,
+    required this.assetId,
+    required this.sub,
+  });
+
+  final AzData data;
+  final int assetId;
+  final AzRecord sub;
+
+  @override
+  Widget build(BuildContext context) {
+    final double amount = sub.money('amount');
+    final double repaid = sub.money('repaid_amount');
+    final double confirmed = sub.money('confirmed_repaid');
+    final double remaining0 = amount - repaid;
+    final double remaining = remaining0 > 0 ? remaining0 : 0;
+    final List<AzRecord> unpaid = _loanRows(
+            data, 'az_asset_loan_interest', assetId)
+        .where((AzRecord r) =>
+            r.text('state') == 'inactive' || r.text('state') == 'pending')
+        .toList(growable: false)
+      ..sort((AzRecord a, AzRecord b) =>
+          a.text('period').compareTo(b.text('period')));
+    final double nextInterest = unpaid.fold<double>(
+        0.0, (double sum, AzRecord r) => sum + r.money('amount'));
+    return AppFunctionSection(
+      title: '收回概览',
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
+        child: AppInfoGrid(items: <AppInfoItem>[
+          AppInfoItem(label: '借出金额', value: MoneyFormat.yuan(amount)),
+          AppInfoItem(label: '已还本金', value: MoneyFormat.yuan(repaid)),
+          AppInfoItem(label: '待还本金', value: MoneyFormat.yuan(remaining)),
+          AppInfoItem(label: '确认收回', value: MoneyFormat.yuan(confirmed)),
+          AppInfoItem(
+              label: '累计已收利息',
+              value: MoneyFormat.yuan(confirmed - repaid)),
+          AppInfoItem(
+            label: '回收状态',
+            value: _kLoanStateLabels[sub.text('repay_state')] ?? '正常',
+          ),
+          AppInfoItem(
+            label: '下期应计利息',
+            value: unpaid.isEmpty
+                ? '—'
+                : '${MoneyFormat.yuan(nextInterest)} · ${unpaid.first.text('period')}',
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// A3 月息记录：按周期倒序列出每期应计利息与状态，不展示内部清偿分摊。
+/// 【所属模块】screens/ledger · 详情
+/// 【实现功能】从 az_asset_loan_interest 现算展示，空态给一句占位。
+/// 【使用限制】只读；往期金额已在生成时算定，页面不重算。
+/// 【入参与结果】构造收 data / assetId；build 返回 AppFunctionSection。
+/// 【异常与调用方处理】不抛异常。
+class _LoanInterestHistory extends StatelessWidget {
+  const _LoanInterestHistory({required this.data, required this.assetId});
+
+  final AzData data;
+  final int assetId;
+
+  @override
+  Widget build(BuildContext context) {
+    final List<AzRecord> rows =
+        _loanRows(data, 'az_asset_loan_interest', assetId)
+          ..sort((AzRecord a, AzRecord b) =>
+              b.text('period').compareTo(a.text('period')));
+    return AppFunctionSection(
+      title: '月息记录',
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
+        child: rows.isEmpty
+            ? Padding(
+                padding: const EdgeInsets.symmetric(
+                    vertical: AppSpacingSpec.gapLg),
+                child: Text('暂无月息记录', style: context.appText.caption),
+              )
+            : AppInfoGrid(items: <AppInfoItem>[
+                for (final AzRecord r in rows)
+                  AppInfoItem(
+                    label: '${r.text('period')} 月息',
+                    value: '${MoneyFormat.yuan(r.money('amount'))} · '
+                        '${_kLoanStateLabels[r.text('state')] ?? r.text('state')}',
+                  ),
+              ]),
+      ),
+    );
+  }
+}
+
+/// A3 收回记录：按实际收回日期倒序分组，与账户明细页同一套流水列表形态。
+/// 【所属模块】screens/ledger · 详情
+/// 【实现功能】从 az_asset_loan_repay 现算展示，区分还本金 / 还本息与本金 / 利息拆分。
+/// 【使用限制】只读；金额由服务在写入时算定，页面只格式化。
+/// 【入参与结果】构造收 data / assetId；build 返回 AppFunctionSection。
+/// 【异常与调用方处理】不抛异常。
+class _LoanRepayHistory extends StatelessWidget {
+  const _LoanRepayHistory({required this.data, required this.assetId});
+
+  final AzData data;
+  final int assetId;
+
+  @override
+  Widget build(BuildContext context) {
+    final List<AzRecord> rows = _loanRows(data, 'az_asset_loan_repay', assetId)
+      ..sort((AzRecord a, AzRecord b) =>
+          b.intOf('repaid_at').compareTo(a.intOf('repaid_at')));
+    final Map<String, List<AppLedgerRowData>> grouped =
+        <String, List<AppLedgerRowData>>{};
+    for (final AzRecord r in rows) {
+      final double principal = r.money('principal_part');
+      final double interest = r.money('interest_part');
+      final String note = r.text('note');
+      final String label =
+          _date(r.intOf('repaid_at')).isEmpty ? '未标日期' : _date(r.intOf('repaid_at'));
+      grouped.putIfAbsent(label, () => <AppLedgerRowData>[]).add(
+            AppLedgerRowData(
+              title: r.text('method'),
+              subtitle: '本金 ${MoneyFormat.yuan(principal)} · '
+                  '利息 ${MoneyFormat.yuan(interest)}'
+                  '${note.isEmpty ? '' : ' · $note'}',
+              amountText: '+${MoneyFormat.yuan(principal + interest)}',
+              icon: AppIcons.repay,
+              positive: true,
+            ),
+          );
+    }
+    return AppFunctionSection(
+      title: '收回记录',
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
+        child: rows.isEmpty
+            ? Padding(
+                padding: const EdgeInsets.symmetric(
+                    vertical: AppSpacingSpec.gapLg),
+                child: Text('暂无收回记录', style: context.appText.caption),
+              )
+            : AppLedgerList(groups: <AppLedgerGroupData>[
+                for (final MapEntry<String, List<AppLedgerRowData>> e
+                    in grouped.entries)
+                  AppLedgerGroupData(dateLabel: e.key, rows: e.value),
+              ]),
+      ),
+    );
+  }
 }

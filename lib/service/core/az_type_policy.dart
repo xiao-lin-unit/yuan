@@ -220,14 +220,23 @@ class AzTypePolicies {
     label: '借出的钱',
     iconKey: 'finance',
     amountLabel: '借出金额',
-    infoColumns: <String>['amount', 'lent_at', 'due_at', 'has_interest', 'annual_rate'],
+    infoColumns: <String>[
+      'amount',
+      'repaid_amount',
+      'confirmed_repaid',
+      'lent_at',
+      'due_at',
+      'has_interest',
+      'annual_rate',
+      'repay_state',
+    ],
     // 「是否扣款」是新增动作开关，不是数据库列；
     // 选了才走账户侧 asset_buy 出账，与资产主次表同事务。
     chargeAccount: true,
     debitAccountColumn: 'link_account_id',
     debitAmountColumn: 'amount',
     debitDefaultOn: false,
-    actions: <String>['edit', 'archive', 'delete'],
+    actions: <String>['edit', 'repay', 'badDebt', 'archive', 'delete'],
     fields: <AzFieldSpec>[
       AzFieldSpec(
         column: 'name',

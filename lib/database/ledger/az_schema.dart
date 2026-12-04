@@ -192,7 +192,7 @@ class AzSchema {
       const AzColumn('period', '周期', 'TEXT', required: true, kind: AzInputKind.text),
       const AzColumn('due_at', '应还日', 'INTEGER', required: false, kind: AzInputKind.integer),
       const AzColumn('amount', '金额', 'TEXT', required: true, kind: AzInputKind.money),
-      const AzColumn('state', '状态', 'TEXT', required: true, kind: AzInputKind.choice, options: const <String>['pending', 'paid', 'overdue', 'cancelled']),
+      const AzColumn('state', '状态', 'TEXT', required: true, kind: AzInputKind.choice, options: const <String>['inactive', 'pending', 'paid', 'overdue', 'cancelled']),
       const AzColumn('created_at', '创建时间', 'INTEGER', required: true, kind: AzInputKind.integer),
       const AzColumn('updated_at', '更新时间', 'INTEGER', required: true, kind: AzInputKind.integer),
       const AzColumn('revision', '版本号', 'INTEGER', required: true, kind: AzInputKind.integer),
