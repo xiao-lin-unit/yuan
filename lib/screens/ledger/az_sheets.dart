@@ -25,6 +25,16 @@ const String _kDeleteDesc = '删除后进入回收站，主表与次表记录都
 /// 不进 AzFieldSpec、也不出现在 _collectPolicy 的写库 Map 里。
 const String _kDebitKey = '_debitFromAccount';
 
+/// 「是否扣款」两种取值的业务含义。历史补录不写账户流水，首次买入才扣款。
+const String _kStockDebitTip =
+    '关＝历史买入补录：只登记已有持仓，不从股票账户扣款，也不写账户流水。'
+    '开＝首次买入：按买入单价、数量、手续费算出成本价，并从绑定的投资账户扣款。';
+
+/// 再次买入弹层用短文案：这一动作本身不是「新增一只股票」。
+const String _kStockBuyAgainTip =
+    '关＝只补登一条历史买入批次，不从账户扣款；'
+    '开＝本次买入从扣款账户出账，成本价按加权平均重算。';
+
 /// 一次新增 / 编辑提交上来的字段值。
 /// 【所属模块】screens/ledger · 新增表单
 /// 【实现功能】承载动态表单填出的主表字段与次表字段，交给 AzWriteController 写库。
@@ -173,18 +183,40 @@ Future<AzEntryDraft?> showAzEntrySheet(
   // onSubmit 抛错时 FormSheetContent 保留弹窗并提示，用户不用重填一遍。
   final Future<void> Function(SheetFormValues)? onSubmit = allowDebit
       ? (SheetFormValues v) async {
-          if (!v.flag(_kDebitKey)) return;
+          final AzBuyModeSpec? buy = policy.buyMode;
+          final double? qty = buy == null
+              ? null
+              : double.tryParse(v.text(buy.quantityColumn).trim());
+          if (!v.flag(_kDebitKey)) {
+            // 历史买入补录：成本单价与持股数量必填，累计税费/收入非负。
+            if (buy != null) {
+              final double? cost =
+                  double.tryParse(v.text(buy.costPriceColumn).trim());
+              if ((cost ?? 0) <= 0 || (qty ?? 0) <= 0) {
+                throw ArgumentError('请填写大于 0 的成本单价与持股数量');
+              }
+              for (final String col in <String>[
+                'total_stamp_tax',
+                'total_dividend_tax',
+                'confirmed_income',
+              ]) {
+                if (v.contains(col)) {
+                  final double? d = double.tryParse(v.text(col).trim());
+                  if (d != null && d < 0) {
+                    throw ArgumentError('累计税费与确认收入不能为负');
+                  }
+                }
+              }
+            }
+            return;
+          }
           final Object? raw = v.raw(policy.debitAccountColumn);
           if (raw is! int || raw <= 0) {
             throw ArgumentError('选择扣款时请先绑定扣款账户');
           }
-          final AzBuyModeSpec? buy = policy.buyMode;
           if (buy != null) {
             final double? price =
                 double.tryParse(v.text(buy.priceColumn).trim());
-            final double? qty =
-                double.tryParse(v.text(buy.quantityColumn).trim());
-            // 补录模式不扣款，上面已 return，不会走到这里。
             if ((price ?? 0) <= 0 || (qty ?? 0) <= 0) {
               throw ArgumentError('请填写大于 0 的买入单价与买入数量');
             }
@@ -318,6 +350,256 @@ class _AzEntryFormBodyState extends State<_AzEntryFormBody> {
     );
   }
 }
+
+/// 股票交易动作的表单结果：单价 / 数量 / 手续费 / 是否扣款 / 到账账户。
+/// 【所属模块】screens/ledger · 股票交易弹层
+/// 【实现功能】把 FormSheetValues 转成业务层可直接消费的类型化结果，业务层不碰表单 key。
+/// 【使用限制】price / quantity 必须 > 0，fee 必须 >= 0；accountId 只在需要账户动作时有值。
+/// 【入参与结果】构造收 5 个值；消费方只读。
+/// 【异常与调用方处理】不抛异常；合法性由表单 onSubmit 与 AzStockTradeService 双重校验。
+class AzStockActionDraft {
+  const AzStockActionDraft({
+    required this.price,
+    required this.quantity,
+    required this.fee,
+    this.debit = true,
+    this.accountId,
+  });
+
+  final double price;
+  final double quantity;
+  final double fee;
+  final bool debit;
+  final int? accountId;
+}
+
+const String _kStockPriceKey = 'price';
+const String _kStockQtyKey = 'quantity';
+const String _kStockFeeKey = 'fee';
+const String _kStockDebitKey = 'debit';
+const String _kStockAccountKey = 'accountId';
+
+/// 通用股票动作弹层：字段由调用方给，值收集、校验、防连点与关闭统一走 FormSheetContent。
+Future<AzStockActionDraft?> _showAzStockActionSheet(
+  BuildContext context, {
+  required String title,
+  required List<SheetFormItem> items,
+  bool withDebit = false,
+}) async {
+  final FormSheetController controller = FormSheetController();
+  final SheetFormValues? v = await AppSheetShell.show<SheetFormValues>(
+    context,
+    header: SheetHeader(
+      title: title,
+      centered: true,
+      leading: const SheetCancelAction(),
+      trailing: SheetTextAction(
+        label: '保存',
+        emphasized: true,
+        onTap: controller.submit,
+      ),
+    ),
+    child: FormSheetContent(
+      controller: controller,
+      items: items,
+      onSubmit: (SheetFormValues values) async {
+        final double? price =
+            double.tryParse(values.text(_kStockPriceKey).trim());
+        final double? qty =
+            double.tryParse(values.text(_kStockQtyKey).trim());
+        if ((price ?? 0) <= 0 || (qty ?? 0) <= 0) {
+          throw ArgumentError('请填写大于 0 的单价与数量');
+        }
+        final double? fee = double.tryParse(values.text(_kStockFeeKey).trim());
+        if (fee != null && fee < 0) {
+          throw ArgumentError('手续费不能为负');
+        }
+        if (withDebit &&
+            values.flag(_kStockDebitKey) &&
+            values.raw(_kStockAccountKey) is! int) {
+          throw ArgumentError('扣款时请先选择投资账户');
+        }
+      },
+    ),
+  );
+  if (v == null) return null;
+  return AzStockActionDraft(
+    price: double.parse(v.text(_kStockPriceKey).trim()),
+    quantity: double.parse(v.text(_kStockQtyKey).trim()),
+    fee: double.tryParse(v.text(_kStockFeeKey).trim()) ?? 0,
+    debit: withDebit ? v.flag(_kStockDebitKey) : true,
+    accountId: v.raw(_kStockAccountKey) is int
+        ? v.raw(_kStockAccountKey) as int
+        : null,
+  );
+}
+
+/// 再次买入：买入单价、本次买入数量、手续费、是否从绑定账户扣款。
+/// 【所属模块】screens/ledger · 股票交易弹层
+/// 【实现功能】收集一次新买入的参数；默认扣款，可关闭成历史批次补录。
+/// 【使用限制】账户候选只给 K4 投资账户；不写库。
+/// 【入参与结果】收 context / 默认账户 id；返回 Future<AzStockActionDraft?>，取消返回 null。
+/// 【异常与调用方处理】写库异常由 AzStockTradeService 上抛，本弹层只做字段校验。
+Future<AzStockActionDraft?> showAzStockBuySheet(
+  BuildContext context, {
+  int defaultAccountId = 0,
+}) async {
+  final List<AccountRecord> accounts = context
+      .read<AccountController>()
+      .all
+      .where((AccountRecord a) =>
+          a.deletedAt == null &&
+          !a.archived &&
+          a.kind.dbValue == 'investment')
+      .toList(growable: false);
+  return _showAzStockActionSheet(
+    context,
+    title: '再次买入',
+    withDebit: true,
+    items: <SheetFormItem>[
+      const SheetFormSingleLineTextItem(
+        key: _kStockPriceKey,
+        label: '买入单价 *',
+        keyboardType: TextInputType.numberWithOptions(decimal: true),
+        validator: _positive,
+      ),
+      const SheetFormSingleLineTextItem(
+        key: _kStockQtyKey,
+        label: '本次买入数量 *',
+        keyboardType: TextInputType.numberWithOptions(decimal: true),
+        validator: _positive,
+      ),
+      const SheetFormSingleLineTextItem(
+        key: _kStockFeeKey,
+        label: '手续费（佣金）',
+        keyboardType: TextInputType.numberWithOptions(decimal: true),
+      ),
+      SheetFormCustomItem(
+        key: _kStockAccountKey,
+        label: '扣款账户',
+        initialValue: defaultAccountId > 0 ? defaultAccountId : null,
+        builder: (BuildContext ctx, ValueChanged<Object?> onChanged) =>
+            AzAccountField(
+          accounts: accounts,
+          initial: defaultAccountId > 0 ? defaultAccountId : null,
+          onChanged: onChanged,
+          allowEmpty: true,
+        ),
+      ),
+      const SheetFormToggleItem(
+        key: _kStockDebitKey,
+        label: '从扣款账户扣款',
+        initialValue: true,
+        infoMessage: _kStockBuyAgainTip,
+      ),
+    ],
+  );
+}
+
+/// 卖出：卖出单价、卖出数量、手续费、到账账户；卖出资金自动划入该账户。
+Future<AzStockActionDraft?> showAzStockSellSheet(
+  BuildContext context, {
+  int defaultAccountId = 0,
+  double maxQuantity = 0,
+}) async {
+  final List<AccountRecord> accounts = context
+      .read<AccountController>()
+      .all
+      .where((AccountRecord a) =>
+          a.deletedAt == null &&
+          !a.archived &&
+          a.kind.dbValue == 'investment')
+      .toList(growable: false);
+  return _showAzStockActionSheet(
+    context,
+    title: '卖出',
+    items: <SheetFormItem>[
+      const SheetFormSingleLineTextItem(
+        key: _kStockPriceKey,
+        label: '卖出单价 *',
+        keyboardType: TextInputType.numberWithOptions(decimal: true),
+        validator: _positive,
+      ),
+      SheetFormSingleLineTextItem(
+        key: _kStockQtyKey,
+        label: maxQuantity > 0 ? '卖出数量 *（最多 ${_qtyText(maxQuantity)}）' : '卖出数量 *',
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        validator: (String s) => _maxQty(s, maxQuantity),
+      ),
+      const SheetFormSingleLineTextItem(
+        key: _kStockFeeKey,
+        label: '手续费',
+        keyboardType: TextInputType.numberWithOptions(decimal: true),
+      ),
+      SheetFormCustomItem(
+        key: _kStockAccountKey,
+        label: '到账账户',
+        initialValue: defaultAccountId > 0 ? defaultAccountId : null,
+        builder: (BuildContext ctx, ValueChanged<Object?> onChanged) =>
+            AzAccountField(
+          accounts: accounts,
+          initial: defaultAccountId > 0 ? defaultAccountId : null,
+          onChanged: onChanged,
+          allowEmpty: false,
+        ),
+      ),
+    ],
+  );
+}
+
+/// 实时价：用户自己填，不联网查询；清空表示暂不估值。
+Future<AzStockActionDraft?> showAzStockPriceSheet(BuildContext context) async {
+  final FormSheetController controller = FormSheetController();
+  final SheetFormValues? v = await AppSheetShell.show<SheetFormValues>(
+    context,
+    header: SheetHeader(
+      title: '更新实时价',
+      centered: true,
+      leading: const SheetCancelAction(),
+      trailing: SheetTextAction(
+        label: '保存',
+        emphasized: true,
+        onTap: controller.submit,
+      ),
+    ),
+    child: FormSheetContent(
+      controller: controller,
+      items: const <SheetFormItem>[
+        SheetFormSingleLineTextItem(
+          key: _kStockPriceKey,
+          label: '实时价',
+          keyboardType: TextInputType.numberWithOptions(decimal: true),
+        ),
+      ],
+      onSubmit: null,
+    ),
+  );
+  if (v == null) return null;
+  final double? p = double.tryParse(v.text(_kStockPriceKey).trim());
+  return AzStockActionDraft(
+    price: p ?? 0,
+    quantity: 1,
+    fee: 0,
+  );
+}
+
+String _qtyText(double v) => v.toStringAsFixed(0);
+
+String? _positive(String v) {
+  final double? d = double.tryParse(v.trim());
+  if (d == null || d <= 0) return '请填写大于 0 的数字';
+  return null;
+}
+
+String? _maxQty(String v, double max) {
+  final String? base = _positive(v);
+  if (base != null) return base;
+  if (max > 0 && double.parse(v.trim()) > max) {
+    return '不能超过剩余持股数';
+  }
+  return null;
+}
+
 
 /// 还款动作弹层：常规还本期 / 主动提前还款 / 分期提前结清共用一张表。
 /// 【所属模块】screens/ledger · 还款弹层
@@ -625,6 +907,7 @@ List<SheetFormItem> _policyItems(
         label: debitLabel,
         initialValue: debitModeOn,
         onChanged: onDebitChanged,
+        infoMessage: policy.buyMode == null ? null : _kStockDebitTip,
       ));
     }
   }

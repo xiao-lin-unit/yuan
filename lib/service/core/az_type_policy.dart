@@ -292,9 +292,9 @@ class AzTypePolicies {
     // 两种模式共用一套写入口，公式由 buyMode 声明：
     //  · 新买入  cost_price = (买入单价 × 本次买入数量 + 佣金) / 数量
     //            total_cost = 买入单价 × 数量 + 佣金
-    //  · 补录    current_price 留空时回落 cost_price
-    //            total_cost = cost_price × 数量
-    // 不显示的列一律不写，交给 DDL DEFAULT（印花税/红利税/确认收入恒 0）。
+    //  · 补录    current_price 留空时回落 cost_price；
+    //            total_cost = cost_price × 数量；不写账户流水。
+    // 补录要问已缴税与已确认收入；首次买入还没有这些，不显示。
     buyMode: AzBuyModeSpec(
       priceColumn: 'current_price',
       costPriceColumn: 'cost_price',
@@ -309,7 +309,8 @@ class AzTypePolicies {
     infoColumns: <String>[
       'code', 'cost_price', 'total_quantity', 'current_price', 'total_cost',
     ],
-    actions: <String>['edit', 'archive', 'delete'],
+    // 详情页新增两个动作入口；实时价用持仓概览区的小按钮改，不占功能格。
+    actions: <String>['edit', 'buyAgain', 'sell', 'archive', 'delete'],
     fields: <AzFieldSpec>[
       AzFieldSpec(
         column: 'name',
@@ -340,7 +341,7 @@ class AzTypePolicies {
         onMain: true,
       ),
       AzFieldSpec(column: 'code', label: '证券代码', kind: AzFieldKind.text),
-      // ── 历史买入补录（不扣款）─────────────────────────────────
+      // ── 历史买入补录（不扣款）：数量、成本、已缴税、已确认收入 ──
       AzFieldSpec(
         column: 'cost_price',
         label: '成本单价',
@@ -360,6 +361,24 @@ class AzTypePolicies {
         label: '当前单价',
         kind: AzFieldKind.money,
         emptyAsNull: true,
+        modes: <AzEntryMode>{AzEntryMode.backfill},
+      ),
+      AzFieldSpec(
+        column: 'total_stamp_tax',
+        label: '累计印花税',
+        kind: AzFieldKind.money,
+        modes: <AzEntryMode>{AzEntryMode.backfill},
+      ),
+      AzFieldSpec(
+        column: 'total_dividend_tax',
+        label: '累计红利税',
+        kind: AzFieldKind.money,
+        modes: <AzEntryMode>{AzEntryMode.backfill},
+      ),
+      AzFieldSpec(
+        column: 'confirmed_income',
+        label: '确认收入',
+        kind: AzFieldKind.money,
         modes: <AzEntryMode>{AzEntryMode.backfill},
       ),
       // ── 新买入（扣款）────────────────────────────────────────

@@ -8,7 +8,7 @@ import 'package:yuan/components/sheet/parts/sheet_selectors.dart';
 import 'package:yuan/components/sheet/sheet_form_items.dart';
 import 'package:yuan/styles/sheet_tokens.dart';
 import 'package:yuan/components/components.dart'
-    show AppDivider, AppErrorText, AppFeedback;
+    show AppDivider, AppErrorText, AppFeedback, AppInfoTip;
 import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 表单顶栏「保存」按钮的显式触发器。
@@ -319,16 +319,7 @@ class _FormSheetContentState extends State<FormSheetContent> {
             },
           ),
         ),
-      SheetFormToggleItem() => SheetSwitchRow(
-          label: item.label ?? '',
-          value: (_values[item.key] is bool)
-              ? _values[item.key] as bool
-              : item.initialValue,
-          onChanged: (bool v) {
-            _setValue(item.key, v);
-            item.onChanged?.call(v);
-          },
-        ),
+      SheetFormToggleItem() => _buildToggle(item),
       SheetFormCustomItem() => SheetFormLabeledRow(
           label: item.label,
           child: item.builder(context, (v) => _setValue(item.key, v)),
@@ -339,6 +330,49 @@ class _FormSheetContentState extends State<FormSheetContent> {
           align: item.centered ? TextAlign.center : item.align,
         ),
     };
+  }
+
+  /// 开关行：带 infoMessage 时在 label 后紧跟一个 ⓘ，其余走公共零件。
+  /// 不传 infoMessage 的开关与改动前完全一致，不新增任何留白。
+  Widget _buildToggle(SheetFormToggleItem item) {
+    final bool value = (_values[item.key] is bool)
+        ? _values[item.key] as bool
+        : item.initialValue;
+    void onChanged(bool v) {
+      _setValue(item.key, v);
+      item.onChanged?.call(v);
+    }
+
+    final String? info = item.infoMessage;
+    if (info == null) {
+      return SheetSwitchRow(
+        label: item.label ?? '',
+        value: value,
+        onChanged: onChanged,
+      );
+    }
+    return SizedBox(
+      height: AppSheetSize.formRowHeight,
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Flexible(
+                  child: Text(
+                    item.label ?? '',
+                    style: SheetText.of(context).formLabel,
+                  ),
+                ),
+                AppInfoTip(message: info),
+              ],
+            ),
+          ),
+          Switch(value: value, onChanged: onChanged),
+        ],
+      ),
+    );
   }
 
   @override

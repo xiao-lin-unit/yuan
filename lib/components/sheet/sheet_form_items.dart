@@ -154,10 +154,15 @@ final class SheetFormToggleItem extends SheetFormItem {
     required super.label,
     this.initialValue = false,
     this.onChanged,
+    this.infoMessage,
     super.dividerAbove = true,
   });
 
   final bool initialValue;
+
+  /// 选填：label 后的 ⓘ 说明，用于解释开关两种取值各代表什么业务动作。
+  /// 不传时开关行保持原样，不出现图标也不占留白。
+  final String? infoMessage;
 
   /// 值变化后的旁路通知：供调用方按开关值重建其它表单项（条件显隐）。
   /// 组件内部的值收集仍照常走 _setValue，不依赖这个回调。

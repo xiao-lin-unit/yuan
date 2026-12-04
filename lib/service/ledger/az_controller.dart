@@ -215,7 +215,7 @@ class AzWriteController {
   }
 
   /// 【所属模块】service/ledger · 资债写入口
-  /// 【实现功能】新增一条资产 / 负债：同事务写主表 + 对应次表，先查名字唯一；股票按「新买入 / 补录」模式算成本价与总成本；debitFromAccount=true 时再同事务写一条账户 asset_buy 出账流水（账户列可在主表或次表、种类按策略校验），提交后刷新两侧快照。
+  /// 【实现功能】新增一条资产 / 负债：同事务写主表 + 对应次表，先查名字唯一；股票按「新买入 / 补录」模式算成本价与总成本并落一条买入批次；debitFromAccount=true 时再同事务写一条账户 asset_buy 出账流水（账户列可在主表或次表、种类按策略校验），提交后刷新两侧快照。
   /// 【使用限制】必须在 uow.run 内完成全部写；spec 必须来自 AzSchema；mainValues 的 name 必填；次表外键由本方法补，表单不得传；debitFromAccount 只允许 chargeAccount=true 的类型在新建时传 true，编辑不得重扣。
   /// 【入参与结果】收 spec / mainValues / subValues / 可选 debitFromAccount；返回 Future<int> 新主表 id，调用方必须 await；返回时事务已提交且两侧快照已刷新。
   /// 【异常与调用方处理】spec 未登记抛 ArgumentError；重名抛 StateError；扣款但没绑定账户 / 账户不是可用投资账户 / 金额<=0 抛 ArgumentError；任一步 SQL 失败整体回滚（主表、次表、账户流水一起撤销）；调用方需自行 try/catch 提示用户，不得用返回值跳转详情前不判异常。
@@ -326,6 +326,35 @@ class AzWriteController {
           spec.subTable,
           _stamp(<String, Object?>{...effSub, fk: newId}, isMain: false),
         );
+        // 股票两种新增模式都落一条买入批次：FIFO 卖出与红利税归属才有
+        // 消耗对象。补录批次价＝成本单价、费用 0；首次买入批次价＝买入单价、
+        // 费用＝佣金。两者金额都等于刚算出的 total_cost。
+        final AzTypePolicy? azPolicy = AzTypePolicies.maybeOf(spec.code);
+        if (azPolicy?.buyMode != null) {
+          final AzBuyModeSpec buy = azPolicy!.buyMode!;
+          final bool isNewBuy = debitFromAccount;
+          final int now = DateTime.now().millisecondsSinceEpoch;
+          await dao.insert(
+            txn,
+            'az_asset_stock_buy',
+            <String, Object?>{
+              'asset_id': newId,
+              'sub_asset_id': subId,
+              'buy_price': _numText(
+                  _asNum(effSub[isNewBuy
+                      ? buy.priceColumn
+                      : buy.costPriceColumn]),
+                  6),
+              'buy_quantity': effSub[buy.quantityColumn],
+              'remaining_quantity': effSub[buy.quantityColumn],
+              'buy_fee': isNewBuy ? (effSub[buy.feeColumn] ?? '0') : '0',
+              'sell_state': 'unsold',
+              'created_at': now,
+              'updated_at': now,
+              'revision': 1,
+            },
+          );
+        }
         if (isDebt) {
           // 运行时模型硬-1：只在「新建」这一时机生成第一条待还，禁止排满全部期数。
           await liability.createFirstPendingIn(

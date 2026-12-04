@@ -13,9 +13,11 @@ import 'package:yuan/components/function/app_detail_page.dart';
 import 'package:yuan/components/function/app_floating_actions.dart';
 import 'package:yuan/components/function/app_function_grid.dart';
 import 'package:yuan/components/function/app_function_layout.dart';
+import 'package:yuan/components/data/app_row_tile.dart';
 import 'package:yuan/components/icons/app_icons.dart';
 import '../../service/core/az_type_policy.dart';
 import '../../service/ledger/az_controller.dart';
+import '../../service/ledger/az_stock_trade_service.dart';
 import '../../styles/hero_backgrounds.dart';
 import '../../styles/theme_tokens.dart';
 import '../../utils/money_format.dart';
@@ -97,6 +99,20 @@ class AssetDetailScreen extends StatelessWidget {
             onPressed: () => unawaited(_toggleArchive(context, row, archived)),
           ));
           break;
+        case 'buyAgain':
+          actions.add(AppFloatingAction(
+            label: '再次买入',
+            icon: AppIcons.add,
+            onPressed: () => unawaited(_buyAgain(context, row)),
+          ));
+          break;
+        case 'sell':
+          actions.add(AppFloatingAction(
+            label: '卖出',
+            icon: AppIcons.transfer,
+            onPressed: () => unawaited(_sell(context, row, sub)),
+          ));
+          break;
         case 'delete':
           actions.add(AppFloatingAction(
             label: '删除',
@@ -164,20 +180,37 @@ class AssetDetailScreen extends StatelessWidget {
           ),
           if (spec != null) ...<Widget>[
             const SizedBox(height: AppSpacingSpec.gapXl),
-            AppFunctionSection(
-              title: '${spec.label} · $_kSubSection',
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
-                child: sub == null
-                    ? Text(_kNoSub, style: context.appText.caption)
-                    : AppInfoGrid(
-                        items: policy == null
-                            ? azInfoItems(sub)
-                            : azPolicyInfoItems(sub, policy),
-                      ),
+            if (spec.code == 'A4' && sub != null) ...<Widget>[
+              AppFunctionSection(
+                title: '持仓概览',
+                actionLabel: '更新实时价',
+                onAction: () => unawaited(_updatePrice(context, row)),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
+                  child: AppInfoGrid(items: _stockOverviewItems(sub)),
+                ),
               ),
-            ),
-            const SizedBox(height: AppSpacingSpec.gapMd),
+              const SizedBox(height: AppSpacingSpec.gapXl),
+              _stockHistorySection(context, data, row.id),
+              const SizedBox(height: AppSpacingSpec.gapMd),
+            ] else ...<Widget>[
+              AppFunctionSection(
+                title: '${spec.label} · $_kSubSection',
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacingSpec.gapMd),
+                  child: sub == null
+                      ? Text(_kNoSub, style: context.appText.caption)
+                      : AppInfoGrid(
+                          items: policy == null
+                              ? azInfoItems(sub)
+                              : azPolicyInfoItems(sub, policy),
+                        ),
+                ),
+              ),
+              const SizedBox(height: AppSpacingSpec.gapMd),
+            ],
             AppFunctionSection(
               title: _kAttachSection,
               child: Padding(
@@ -246,6 +279,77 @@ class AssetDetailScreen extends StatelessWidget {
     }
   }
 
+  /// 再次买入：弹层收集参数后交给唯一交易服务，页面不碰事务与 SQL。
+  Future<void> _buyAgain(BuildContext context, AzRecord row) async {
+    final AzStockActionDraft? draft = await showAzStockBuySheet(
+      context,
+      defaultAccountId: row.intOf('link_account_id'),
+    );
+    if (draft == null || !context.mounted) return;
+    try {
+      await context.read<AzStockTradeService>().buyAgain(
+            assetId: row.id,
+            price: draft.price,
+            quantity: draft.quantity,
+            fee: draft.fee,
+            debit: draft.debit,
+            accountId: draft.accountId,
+          );
+    } catch (e) {
+      if (context.mounted) {
+        AppFeedback.of(context).error('买入失败：${AppErrorText.of(e)}');
+      }
+    }
+  }
+
+  /// 卖出：最多只能卖当前持股数；资金由服务自动划入所选账户。
+  Future<void> _sell(
+    BuildContext context,
+    AzRecord row,
+    AzRecord? sub,
+  ) async {
+    final AzStockActionDraft? draft = await showAzStockSellSheet(
+      context,
+      defaultAccountId: row.intOf('link_account_id'),
+      maxQuantity: sub?.money('total_quantity') ?? 0,
+    );
+    if (draft == null || !context.mounted) return;
+    final int accountId = draft.accountId ?? 0;
+    if (accountId <= 0) {
+      AppFeedback.of(context).error('请选择到账账户');
+      return;
+    }
+    try {
+      await context.read<AzStockTradeService>().sell(
+            assetId: row.id,
+            price: draft.price,
+            quantity: draft.quantity,
+            fee: draft.fee,
+            accountId: accountId,
+          );
+    } catch (e) {
+      if (context.mounted) {
+        AppFeedback.of(context).error('卖出失败：${AppErrorText.of(e)}');
+      }
+    }
+  }
+
+  /// 实时价由用户自己填，不联网查询；清空表示暂不估值。
+  Future<void> _updatePrice(BuildContext context, AzRecord row) async {
+    final AzStockActionDraft? draft = await showAzStockPriceSheet(context);
+    if (draft == null || !context.mounted) return;
+    try {
+      await context.read<AzStockTradeService>().updateCurrentPrice(
+            assetId: row.id,
+            price: draft.price > 0 ? draft.price : null,
+          );
+    } catch (e) {
+      if (context.mounted) {
+        AppFeedback.of(context).error('保存失败：${AppErrorText.of(e)}');
+      }
+    }
+  }
+
   /// 删除：二次确认后软删，成功才返回上一页。
   Future<void> _remove(
     BuildContext context,
@@ -269,4 +373,126 @@ class AssetDetailScreen extends StatelessWidget {
     // 弹层关掉之后再返回上一页，避免在已卸载的 context 上叠两次关闭。
     if (deleted && context.mounted) context.pop();
   }
+}
+
+// ── 股票专属展示 ────────────────────────────────────────────────────
+//
+// 成本价是「加权平均成本」，卖出不重算；实时价由用户自己填，不联网取行情。
+// 市值 = 实时价 × 剩余持股数，浮动盈亏 =（实时价 − 成本价）× 剩余持股数。
+// 没填实时价时两者显示「—」，不用成本价冒充市价。
+
+/// 【所属模块】screens/ledger · 详情
+/// 【实现功能】把股票次表五行换算成持仓概览：成本价 / 实时价 / 持股数 / 市值 / 浮动盈亏。
+/// 【使用限制】只读；实时价为空时市值与浮盈为「—」。
+/// 【入参与结果】收次表记录；返回 List<AppInfoItem>。
+/// 【异常与调用方处理】不抛异常；非法数值按 0 处理。
+List<AppInfoItem> _stockOverviewItems(AzRecord sub) {
+  final double qty = sub.money('total_quantity');
+  final double cost = sub.money('cost_price');
+  final Object? raw = sub.fields['current_price'];
+  final double current = raw == null ? 0 : sub.money('current_price');
+  final bool hasPrice = current > 0;
+  return <AppInfoItem>[
+    AppInfoItem(label: '成本价', value: MoneyFormat.yuan(cost)),
+    AppInfoItem(
+      label: '实时价',
+      value: hasPrice ? MoneyFormat.yuan(current) : '—',
+    ),
+    AppInfoItem(label: '持股数', value: _qty(qty)),
+    AppInfoItem(
+      label: '市值',
+      value: hasPrice ? MoneyFormat.yuan(current * qty) : '—',
+    ),
+    AppInfoItem(
+      label: '浮动盈亏',
+      value: hasPrice ? MoneyFormat.yuan((current - cost) * qty) : '—',
+    ),
+  ];
+}
+
+/// 历史交易记录：买入 / 卖出批次按时间倒序，区分类型与净额。
+Widget _stockHistorySection(BuildContext context, AzData data, int assetId) {
+  final List<_StockTradeRow> rows = <_StockTradeRow>[
+    for (final AzRecord r in data.rowsOf('az_asset_stock_buy'))
+      if (r.intOf('asset_id') == assetId)
+        _StockTradeRow(
+          at: r.intOf('created_at'),
+          buy: true,
+          price: r.money('buy_price'),
+          quantity: r.money('buy_quantity'),
+          fee: r.money('buy_fee'),
+        ),
+    for (final AzRecord r in data.rowsOf('az_asset_stock_sell'))
+      if (r.intOf('asset_id') == assetId)
+        _StockTradeRow(
+          at: r.intOf('created_at'),
+          buy: false,
+          price: r.money('sell_price'),
+          quantity: r.money('sell_quantity'),
+          fee: r.money('sell_fee'),
+        ),
+  ]..sort((_StockTradeRow a, _StockTradeRow b) => b.at.compareTo(a.at));
+
+  return AppFunctionSection(
+    title: '历史交易记录',
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
+      child: rows.isEmpty
+          ? Text('暂无交易记录', style: context.appText.caption)
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                for (final _StockTradeRow r in rows)
+                  Padding(
+                    padding: const EdgeInsets.only(
+                        bottom: AppSpacingSpec.gapXs),
+                    child: AppRowTile(
+                      title: '${r.buy ? '买入' : '卖出'} · ${_qty(r.quantity)} 股',
+                      subtitle: '单价 ${MoneyFormat.yuan(r.price)} · '
+                          '手续费 ${MoneyFormat.yuan(r.fee)} · ${_date(r.at)}',
+                      leading: Icon(
+                        r.buy ? AppIcons.add : AppIcons.transfer,
+                        size: AppIconSize.medium,
+                      ),
+                      trailing: Text(
+                        '${r.buy ? '−' : '+'}${MoneyFormat.yuan(r.net)}',
+                        style: context.appText.amount.copyWith(
+                          color: r.buy ? context.tokens.expense : null,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+    ),
+  );
+}
+
+String _qty(double v) => v.toStringAsFixed(v.truncateToDouble() == v ? 0 : 2);
+
+String _date(int ms) {
+  if (ms <= 0) return '';
+  final DateTime d = DateTime.fromMillisecondsSinceEpoch(ms);
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${d.year}-${two(d.month)}-${two(d.day)}';
+}
+
+class _StockTradeRow {
+  const _StockTradeRow({
+    required this.at,
+    required this.buy,
+    required this.price,
+    required this.quantity,
+    required this.fee,
+  });
+
+  final int at;
+  final bool buy;
+  final double price;
+  final double quantity;
+  final double fee;
+
+  /// 买入支出＝价×量＋手续费；卖出到手＝价×量−手续费。
+  double get net => price * quantity + (buy ? fee : -fee);
 }

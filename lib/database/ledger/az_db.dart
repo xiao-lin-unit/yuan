@@ -139,7 +139,7 @@ class AzDb implements DbModule {
   -- 数据：新增录入
   code              TEXT    NOT NULL DEFAULT '',  -- 同码禁止二次新增
   cost_price        TEXT    NOT NULL CHECK (CAST(cost_price AS REAL) > 0),  -- 成本价，每股
-  total_quantity    REAL    NOT NULL CHECK (total_quantity > 0),  -- 总数，股数
+  total_quantity    REAL    NOT NULL CHECK (total_quantity >= 0),  -- 总数，股数；清仓后为 0
   total_commission  TEXT    NOT NULL DEFAULT '0' CHECK (CAST(total_commission AS REAL) >= 0),  -- 总佣金
   current_price     TEXT    CHECK (current_price IS NULL OR CAST(current_price AS REAL) > 0),  -- 当前价，没有就空着
   total_stamp_tax   TEXT    NOT NULL DEFAULT '0' CHECK (CAST(total_stamp_tax AS REAL) >= 0),  -- 总印花税

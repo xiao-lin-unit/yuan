@@ -301,8 +301,17 @@ List<Widget> azAttachedSections(
   final String fk = side == 'asset' ? 'asset_id' : 'liability_id';
   final String prefix = side == 'asset' ? 'az_asset_' : 'az_liability_';
   final List<Widget> out = <Widget>[];
+  // 股票批次表由详情页「历史交易记录」按时间倒序专门展示（含买入/卖出
+  // 净额与 FIFO 归属），这里不再铺一遍原始列。
+  const Set<String> stockTradeTables = <String>{
+    'az_asset_stock_buy',
+    'az_asset_stock_sell',
+    'az_asset_stock_sell_fill',
+    'az_asset_stock_dividend',
+  };
   for (final String table in AzSchema.allTables) {
     if (!table.startsWith(prefix) || table == subTable) continue;
+    if (stockTradeTables.contains(table)) continue;
     if (AzSchema.bySubTable(table) != null) continue;
     final List<AzRecord> rows = data.rowsOf(table)
         .where((AzRecord r) => r.intOf(fk) == mainId)
