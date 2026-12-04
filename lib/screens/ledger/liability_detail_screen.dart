@@ -35,7 +35,7 @@ const String _kAttachSection = '关联记录';
 /// LiabilityDetailScreen：二级功能页，用公共 [AppDetailPage]，与 home 页
 /// [LedgerScreen] 的 [AppHomePage] 明确分开。布局与账户明细页同源：
 /// AppSummaryHero → AppFunctionGrid → AppInfoGrid → AppFunctionSection；
-/// 编辑 / 删除是首屏横排功能格，不再是右下角悬浮展开列。
+/// 编辑 / 删除在 header 右上角（与账户明细页一致），其余动作留首屏横排功能格。
 /// 【所属模块】screens/ledger · 详情
 /// 【实现功能】按 debtId 从共享账本取主表行，展示主表 / 次表 / 全部关联附表，并提供编辑与删除。
 /// 【使用限制】页面不读库、不写库；编辑与删除走 AzWriteController；debtId 无效时展示空态。
@@ -87,12 +87,26 @@ class LiabilityDetailScreen extends StatelessWidget {
             plan.money('fee') +
             plan.money('penalty_amount');
 
+    // 编辑 / 删除上移 header 右上角，与账户明细页同一形态。
+    final List<Widget> headerActions = <Widget>[
+      IconButton(
+        icon: const Icon(AppIcons.edit),
+        tooltip: '编辑负债',
+        onPressed: () => unawaited(_edit(context, data, row, spec)),
+      ),
+      IconButton(
+        icon: const Icon(AppIcons.trash),
+        tooltip: '删除负债',
+        onPressed: () => unawaited(_remove(context, row, spec)),
+      ),
+    ];
     // 功能入口按类型策略给；只登记已有实现入口的动作。
     final AzTypePolicy? policy =
         spec == null ? null : AzTypePolicies.maybeOf(spec.code);
     final List<AppFloatingAction> actions = <AppFloatingAction>[];
     for (final String code in policy?.actions ??
         const <String>['repay', 'prepay', 'overdue', 'edit', 'delete']) {
+      if (code == 'edit' || code == 'delete') continue;
       switch (code) {
         case 'repay':
           actions.add(AppFloatingAction(
@@ -119,26 +133,13 @@ class LiabilityDetailScreen extends StatelessWidget {
                 unawaited(_scanOverdue(context, row.id, isInstallment)),
           ));
           break;
-        case 'edit':
-          actions.add(AppFloatingAction(
-            label: '编辑',
-            icon: AppIcons.edit,
-            onPressed: () => unawaited(_edit(context, data, row, spec)),
-          ));
-          break;
-        case 'delete':
-          actions.add(AppFloatingAction(
-            label: '删除',
-            icon: AppIcons.trash,
-            onPressed: () => unawaited(_remove(context, row, spec)),
-          ));
-          break;
       }
     }
 
     return AppDetailPage(
       title: row.text('name').isEmpty ? '详情' : row.text('name'),
       brandHeader: true,
+      actions: headerActions,
       // 不再有右下悬浮层，底部留白回到常规值。
       padding: const EdgeInsets.fromLTRB(
         0,
@@ -177,11 +178,14 @@ class LiabilityDetailScreen extends StatelessWidget {
           ),
           // ★ 留白按层级查表：主角 → 操作 md → 主信息 lg
           //   → 附表大区块 xl → 组内 md。与资产 / 账户详情页同一套节奏。
-          const SizedBox(height: AppSpacingSpec.gapMd),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
-            child: AppFunctionGrid(actions: actions),
-          ),
+          if (actions.isNotEmpty) ...<Widget>[
+            const SizedBox(height: AppSpacingSpec.gapMd),
+            Padding(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
+              child: AppFunctionGrid(actions: actions),
+            ),
+          ],
           const SizedBox(height: AppSpacingSpec.gapLg),
           // 当期应还：只展示已生成的一条 pending / overdue，不预测未来期数。
           Padding(

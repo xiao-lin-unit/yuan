@@ -35,7 +35,7 @@ const String _kAttachSection = '关联记录';
 /// AssetDetailScreen：二级功能页，用公共 [AppDetailPage]，与 home 页
 /// [LedgerScreen] 的 [AppHomePage] 明确分开。布局与账户明细页同源：
 /// AppSummaryHero → AppFunctionGrid → AppInfoGrid → AppFunctionSection；
-/// 编辑 / 删除是首屏横排功能格，不再是右下角悬浮展开列。
+/// 编辑 / 删除在 header 右上角（与账户明细页一致），其余动作留首屏横排功能格。
 /// 【所属模块】screens/ledger · 详情
 /// 【实现功能】按 assetId 从共享账本取主表行，展示主表 / 次表 / 全部关联附表，并提供编辑与删除。
 /// 【使用限制】页面不读库、不写库；编辑与删除走 AzWriteController；assetId 无效时展示空态。
@@ -80,18 +80,24 @@ class AssetDetailScreen extends StatelessWidget {
     final AzTypePolicy? policy =
         spec == null ? null : AzTypePolicies.maybeOf(spec.code);
     final bool archived = row.boolOf('archived');
+    final List<Widget> headerActions = <Widget>[
+      IconButton(
+        icon: const Icon(AppIcons.edit),
+        tooltip: '编辑资产',
+        onPressed: () => unawaited(_edit(context, data, row, spec)),
+      ),
+      IconButton(
+        icon: const Icon(AppIcons.trash),
+        tooltip: '删除资产',
+        onPressed: () => unawaited(_remove(context, row, spec)),
+      ),
+    ];
+    // 编辑 / 删除已上移 header，功能格只摆类型专属动作。
     final List<AppFloatingAction> actions = <AppFloatingAction>[];
     for (final String code
         in policy?.actions ?? const <String>['edit', 'archive', 'delete']) {
+      if (code == 'edit' || code == 'delete') continue;
       switch (code) {
-        case 'edit':
-          actions.add(AppFloatingAction(
-            label: '编辑',
-            icon: AppIcons.edit,
-            emphasized: true,
-            onPressed: () => unawaited(_edit(context, data, row, spec)),
-          ));
-          break;
         case 'archive':
           actions.add(AppFloatingAction(
             label: archived ? '恢复' : '归档',
@@ -113,19 +119,13 @@ class AssetDetailScreen extends StatelessWidget {
             onPressed: () => unawaited(_sell(context, row, sub)),
           ));
           break;
-        case 'delete':
-          actions.add(AppFloatingAction(
-            label: '删除',
-            icon: AppIcons.trash,
-            onPressed: () => unawaited(_remove(context, row, spec)),
-          ));
-          break;
       }
     }
 
     return AppDetailPage(
       title: row.text('name').isEmpty ? '详情' : row.text('name'),
       brandHeader: true,
+      actions: headerActions,
       // 不再有右下悬浮层，底部留白回到常规值。
       padding: const EdgeInsets.fromLTRB(
         0,
@@ -165,11 +165,14 @@ class AssetDetailScreen extends StatelessWidget {
           // ★ 留白按层级查表，不再一路 sm 等权排队：
           //   主角 → 操作层 md（紧跟）→ 主信息组 lg（拉开）
           //   → 附表大区块 xl（最松）→ 组内 md（收紧）。
-          const SizedBox(height: AppSpacingSpec.gapMd),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
-            child: AppFunctionGrid(actions: actions),
-          ),
+          if (actions.isNotEmpty) ...<Widget>[
+            const SizedBox(height: AppSpacingSpec.gapMd),
+            Padding(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
+              child: AppFunctionGrid(actions: actions),
+            ),
+          ],
           const SizedBox(height: AppSpacingSpec.gapLg),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),

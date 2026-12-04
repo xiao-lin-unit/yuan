@@ -772,8 +772,15 @@ List<SheetFormItem> _policyItems(
   required ValueChanged<bool> onDebitChanged,
 }) {
   final List<SheetFormItem> items = <SheetFormItem>[];
-  for (final AzFieldSpec f in policy.fields) {
-    if (!f.showsIn(mode)) continue;
+  // 备注是次要内容，统一放最后，与账户侧表单「先主后次」同一口径；
+  // 策略里 note 的登记顺序不动，只在渲染时排到当前模式可见字段末尾。
+  final List<AzFieldSpec> visible = <AzFieldSpec>[
+    for (final AzFieldSpec f in policy.fields)
+      if (f.showsIn(mode) && f.column != 'note') f,
+    for (final AzFieldSpec f in policy.fields)
+      if (f.showsIn(mode) && f.column == 'note') f,
+  ];
+  for (final AzFieldSpec f in visible) {
     final AzRecord? r = f.onMain ? main : sub;
     final Object? initial = _initialOf(f, r, policy);
     final String label = f.required ? '${f.label} *' : f.label;
