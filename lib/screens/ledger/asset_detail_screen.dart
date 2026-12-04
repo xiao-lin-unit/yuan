@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:yuan/components/components.dart'
-    show AppEmpty, AppErrorText, AppFeedback, AppSceneryFrame;
+    show AppEmpty, AppErrorText, AppFeedback, AppFilterChip, AppSceneryFrame;
 
 import '../../database/ledger/az_math.dart';
 import '../../database/ledger/az_record.dart';
@@ -13,7 +13,6 @@ import 'package:yuan/components/function/app_detail_page.dart';
 import 'package:yuan/components/function/app_floating_actions.dart';
 import 'package:yuan/components/function/app_function_grid.dart';
 import 'package:yuan/components/function/app_function_layout.dart';
-import 'package:yuan/components/data/app_row_tile.dart';
 import 'package:yuan/components/icons/app_icons.dart';
 import '../../service/core/az_type_policy.dart';
 import '../../service/ledger/az_controller.dart';
@@ -30,14 +29,13 @@ const String _kNotFoundTitle = '资产不存在';
 const String _kNotFoundBody = '这条记录可能已被删除。';
 const String _kNoSub = '尚未录入次表。';
 const String _kSubSection = '专属信息';
-const String _kAttachSection = '关联记录';
 
 /// AssetDetailScreen：二级功能页，用公共 [AppDetailPage]，与 home 页
 /// [LedgerScreen] 的 [AppHomePage] 明确分开。布局与账户明细页同源：
 /// AppSummaryHero → AppFunctionGrid → AppInfoGrid → AppFunctionSection；
 /// 编辑 / 删除在 header 右上角（与账户明细页一致），其余动作留首屏横排功能格。
 /// 【所属模块】screens/ledger · 详情
-/// 【实现功能】按 assetId 从共享账本取主表行，展示主表 / 次表 / 全部关联附表，并提供编辑与删除。
+/// 【实现功能】按 assetId 从共享账本取主表行，展示主表 / 次表 / 股票交易历史，并提供编辑与删除。
 /// 【使用限制】页面不读库、不写库；编辑与删除走 AzWriteController；assetId 无效时展示空态。
 /// 【入参与结果】构造收 assetId（由路由 /ledger/asset/:id 传入）；build 返回 AppDetailPage。
 /// 【异常与调用方处理】写库异常由 AzWriteController 上抛，本页 try/catch 后用 SnackBar 提示；不吞异常后返回上一页。
@@ -195,7 +193,11 @@ class AssetDetailScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: AppSpacingSpec.gapXl),
-              _stockHistorySection(context, data, row.id),
+              _StockTradeHistory(
+                data: data,
+                assetId: row.id,
+                sub: sub,
+              ),
               const SizedBox(height: AppSpacingSpec.gapMd),
             ] else ...<Widget>[
               AppFunctionSection(
@@ -214,22 +216,6 @@ class AssetDetailScreen extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacingSpec.gapMd),
             ],
-            AppFunctionSection(
-              title: _kAttachSection,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisSize: MainAxisSize.min,
-                  children: azAttachedSections(
-                    data,
-                    row.id,
-                    'asset',
-                    spec.subTable,
-                  ),
-                ),
-              ),
-            ),
           ],
         ],
       ),
@@ -414,88 +400,262 @@ List<AppInfoItem> _stockOverviewItems(AzRecord sub) {
 }
 
 /// 历史交易记录：买入 / 卖出批次按时间倒序，区分类型与净额。
-Widget _stockHistorySection(BuildContext context, AzData data, int assetId) {
-  final List<_StockTradeRow> rows = <_StockTradeRow>[
-    for (final AzRecord r in data.rowsOf('az_asset_stock_buy'))
-      if (r.intOf('asset_id') == assetId)
-        _StockTradeRow(
-          at: r.intOf('created_at'),
-          buy: true,
-          price: r.money('buy_price'),
-          quantity: r.money('buy_quantity'),
-          fee: r.money('buy_fee'),
-        ),
-    for (final AzRecord r in data.rowsOf('az_asset_stock_sell'))
-      if (r.intOf('asset_id') == assetId)
-        _StockTradeRow(
-          at: r.intOf('created_at'),
-          buy: false,
-          price: r.money('sell_price'),
-          quantity: r.money('sell_quantity'),
-          fee: r.money('sell_fee'),
-        ),
-  ]..sort((_StockTradeRow a, _StockTradeRow b) => b.at.compareTo(a.at));
+/// 历史交易记录的三种业务类型；「新增录入」归入买入。
+enum _StockTradeKind { buy, sell, dividend }
 
-  return AppFunctionSection(
-    title: '历史交易记录',
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
-      child: rows.isEmpty
-          ? Text('暂无交易记录', style: context.appText.caption)
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                for (final _StockTradeRow r in rows)
-                  Padding(
-                    padding: const EdgeInsets.only(
-                        bottom: AppSpacingSpec.gapXs),
-                    child: AppRowTile(
-                      title: '${r.buy ? '买入' : '卖出'} · ${_qty(r.quantity)} 股',
-                      subtitle: '单价 ${MoneyFormat.yuan(r.price)} · '
-                          '手续费 ${MoneyFormat.yuan(r.fee)} · ${_date(r.at)}',
-                      leading: Icon(
-                        r.buy ? AppIcons.add : AppIcons.transfer,
-                        size: AppIconSize.medium,
-                      ),
-                      trailing: Text(
-                        '${r.buy ? '−' : '+'}${MoneyFormat.yuan(r.net)}',
-                        style: context.appText.amount.copyWith(
-                          color: r.buy ? context.tokens.expense : null,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-    ),
-  );
+/// 与账户明细页「出账 / 入账」同形态的筛选标签。
+enum _StockTradeFilter { all, buy, sell, dividend }
+
+String _stockFilterLabel(_StockTradeFilter f) => switch (f) {
+      _StockTradeFilter.all => '全部',
+      _StockTradeFilter.buy => '买入',
+      _StockTradeFilter.sell => '卖出',
+      _StockTradeFilter.dividend => '分红',
+    };
+
+IconData _stockFilterIcon(_StockTradeFilter f) => switch (f) {
+      _StockTradeFilter.all => AppIcons.ledger,
+      _StockTradeFilter.buy => AppIcons.add,
+      _StockTradeFilter.sell => AppIcons.transfer,
+      _StockTradeFilter.dividend => AppIcons.giftMoney,
+    };
+
+_StockTradeKind? _filterKind(_StockTradeFilter f) => switch (f) {
+      _StockTradeFilter.all => null,
+      _StockTradeFilter.buy => _StockTradeKind.buy,
+      _StockTradeFilter.sell => _StockTradeKind.sell,
+      _StockTradeFilter.dividend => _StockTradeKind.dividend,
+    };
+
+String _stockEmptyText(_StockTradeFilter f) => switch (f) {
+      _StockTradeFilter.all => '暂无交易记录',
+      _StockTradeFilter.buy => '暂无买入记录',
+      _StockTradeFilter.sell => '暂无卖出记录',
+      _StockTradeFilter.dividend => '暂无分红记录',
+    };
+
+/// 一条历史交易：已按业务类型归一化，供筛选与分组复用。
+class _StockTradeRow {
+  const _StockTradeRow({
+    required this.at,
+    required this.kind,
+    required this.title,
+    required this.subtitle,
+    required this.amountText,
+    required this.icon,
+    required this.positive,
+  });
+
+  final int at;
+  final _StockTradeKind kind;
+  final String title;
+  final String subtitle;
+  final String amountText;
+  final IconData icon;
+
+  /// true 取入账语义色，false 取出账语义色。
+  final bool positive;
 }
 
-String _qty(double v) => v.toStringAsFixed(v.truncateToDouble() == v ? 0 : 2);
+/// 汇总一只股票的全部交易：买入批次、卖出记录、分红记录，按时间倒序。
+/// 新增股票时写入的第一条买入批次就在这里出现；若旧数据没有批次行，
+/// 用次表本身补一条「新增录入」，保证新增动作始终有一条交易记录。
+/// 【所属模块】screens/ledger · 详情
+/// 【实现功能】从共享账本三张股票附表按 asset_id 收集并归一化交易行；无买入批次时用次表补一条。
+/// 【使用限制】只读；不写库；sell_fill 是 FIFO 内部分摊，不展示。
+/// 【入参与结果】收 data / assetId / 可选次表记录；返回按时间倒序的 List<_StockTradeRow>。
+/// 【异常与调用方处理】不抛异常；缺失列按 0 处理。
+List<_StockTradeRow> _collectStockTrades(
+  AzData data,
+  int assetId,
+  AzRecord? sub,
+) {
+  final List<_StockTradeRow> rows = <_StockTradeRow>[];
+  for (final AzRecord r in data.rowsOf('az_asset_stock_buy')) {
+    if (r.intOf('asset_id') != assetId) continue;
+    final double price = r.money('buy_price');
+    final double qty = r.money('buy_quantity');
+    final double fee = r.money('buy_fee');
+    rows.add(_StockTradeRow(
+      at: r.intOf('created_at'),
+      kind: _StockTradeKind.buy,
+      title: '买入 · ${_qty(qty)} 股',
+      subtitle: '单价 ${MoneyFormat.yuan(price)} · '
+          '手续费 ${MoneyFormat.yuan(fee)}',
+      amountText: '−${MoneyFormat.yuan(price * qty + fee)}',
+      icon: AppIcons.add,
+      positive: false,
+    ));
+  }
+  for (final AzRecord r in data.rowsOf('az_asset_stock_sell')) {
+    if (r.intOf('asset_id') != assetId) continue;
+    final double price = r.money('sell_price');
+    final double qty = r.money('sell_quantity');
+    final double fee = r.money('sell_fee');
+    rows.add(_StockTradeRow(
+      at: r.intOf('created_at'),
+      kind: _StockTradeKind.sell,
+      title: '卖出 · ${_qty(qty)} 股',
+      subtitle: '单价 ${MoneyFormat.yuan(price)} · '
+          '手续费 ${MoneyFormat.yuan(fee)}',
+      amountText: '+${MoneyFormat.yuan(price * qty - fee)}',
+      icon: AppIcons.transfer,
+      positive: true,
+    ));
+  }
+  for (final AzRecord r in data.rowsOf('az_asset_stock_dividend')) {
+    if (r.intOf('asset_id') != assetId) continue;
+    final String method = r.text('dividend_method');
+    final double cash = r.money('dividend_cash');
+    rows.add(_StockTradeRow(
+      at: r.intOf('created_at'),
+      kind: _StockTradeKind.dividend,
+      title: '分红 · $method',
+      subtitle: cash > 0 ? '现金分红' : '送转 / 无现金',
+      amountText: cash > 0
+          ? '+${MoneyFormat.yuan(cash)}'
+          : MoneyFormat.yuan(0),
+      icon: AppIcons.giftMoney,
+      positive: true,
+    ));
+  }
+  // 旧版本新增股票没落买入批次，或数据从外部导入：用次表补一条，避免
+  // 「新增了一次却没有交易记录」。已有买入批次时不重复补。
+  if (sub != null &&
+      !rows.any((_StockTradeRow r) => r.kind == _StockTradeKind.buy)) {
+    rows.add(_StockTradeRow(
+      at: sub.intOf('created_at'),
+      kind: _StockTradeKind.buy,
+      title: '新增录入 · ${_qty(sub.money('total_quantity'))} 股',
+      subtitle: '成本单价 ${MoneyFormat.yuan(sub.money('cost_price'))} · '
+          '手续费 ${MoneyFormat.yuan(sub.money('total_commission'))}',
+      amountText: '−${MoneyFormat.yuan(sub.money('total_cost'))}',
+      icon: AppIcons.add,
+      positive: false,
+    ));
+  }
+  rows.sort((_StockTradeRow a, _StockTradeRow b) => b.at.compareTo(a.at));
+  return rows;
+}
+
+int _stockCount(List<_StockTradeRow> rows, _StockTradeFilter f) {
+  final _StockTradeKind? kind = _filterKind(f);
+  if (kind == null) return rows.length;
+  return rows
+      .where((_StockTradeRow r) => r.kind == kind)
+      .length;
+}
+
+/// 按交易日期分组，复用账户明细页的 AppLedgerList 形态。
+List<AppLedgerGroupData> _stockGroups(List<_StockTradeRow> rows) {
+  final Map<String, List<AppLedgerRowData>> grouped =
+      <String, List<AppLedgerRowData>>{};
+  for (final _StockTradeRow r in rows) {
+    final String label = _date(r.at).isEmpty ? '未标日期' : _date(r.at);
+    grouped.putIfAbsent(label, () => <AppLedgerRowData>[]).add(
+          AppLedgerRowData(
+            title: r.title,
+            subtitle: r.subtitle,
+            amountText: r.amountText,
+            icon: r.icon,
+            positive: r.positive,
+          ),
+        );
+  }
+  return <AppLedgerGroupData>[
+    for (final MapEntry<String, List<AppLedgerRowData>> e in grouped.entries)
+      AppLedgerGroupData(dateLabel: e.key, rows: e.value),
+  ];
+}
+
+/// 历史交易记录：四枚筛选标签 + 与账户页同款的分组流水列表。
+/// 【所属模块】screens/ledger · 详情
+/// 【实现功能】按 全部 / 买入 / 卖出 / 分红 筛选，标签带条数；选中后只展示对应类型，空态按类型给文案。
+/// 【使用限制】纯展示；筛选状态只在本组件内，不写库、不改变共享账本。
+/// 【入参与结果】构造收 data / assetId / 可选次表记录；build 返回 AppFunctionSection。
+/// 【异常与调用方处理】不抛异常。
+class _StockTradeHistory extends StatefulWidget {
+  const _StockTradeHistory({
+    required this.data,
+    required this.assetId,
+    required this.sub,
+  });
+
+  final AzData data;
+  final int assetId;
+  final AzRecord? sub;
+
+  @override
+  State<_StockTradeHistory> createState() => _StockTradeHistoryState();
+}
+
+class _StockTradeHistoryState extends State<_StockTradeHistory> {
+  _StockTradeFilter _filter = _StockTradeFilter.all;
+
+  @override
+  Widget build(BuildContext context) {
+    final List<_StockTradeRow> rows =
+        _collectStockTrades(widget.data, widget.assetId, widget.sub);
+    final _StockTradeKind? kind = _filterKind(_filter);
+    final List<_StockTradeRow> visible = kind == null
+        ? rows
+        : rows
+            .where((_StockTradeRow r) => r.kind == kind)
+            .toList(growable: false);
+    return AppFunctionSection(
+      title: '历史交易记录',
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  for (var i = 0; i < _StockTradeFilter.values.length; i++) ...<Widget>[
+                    if (i > 0) const SizedBox(width: AppSpacingSpec.gapXs),
+                    AppFilterChip(
+                      icon: _stockFilterIcon(_StockTradeFilter.values[i]),
+                      label: _stockFilterLabel(_StockTradeFilter.values[i]),
+                      count: _stockCount(rows, _StockTradeFilter.values[i]),
+                      selected: _filter == _StockTradeFilter.values[i],
+                      onSelected: () => setState(
+                        () => _filter = _StockTradeFilter.values[i],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacingSpec.gapMd),
+            if (visible.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                    vertical: AppSpacingSpec.gapLg),
+                child: Text(
+                  _stockEmptyText(_filter),
+                  style: context.appText.caption,
+                  textAlign: TextAlign.center,
+                ),
+              )
+            else
+              AppLedgerList(groups: _stockGroups(visible)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+String _qty(double v) =>
+    v.toStringAsFixed(v.truncateToDouble() == v ? 0 : 2);
 
 String _date(int ms) {
   if (ms <= 0) return '';
   final DateTime d = DateTime.fromMillisecondsSinceEpoch(ms);
   String two(int n) => n.toString().padLeft(2, '0');
   return '${d.year}-${two(d.month)}-${two(d.day)}';
-}
-
-class _StockTradeRow {
-  const _StockTradeRow({
-    required this.at,
-    required this.buy,
-    required this.price,
-    required this.quantity,
-    required this.fee,
-  });
-
-  final int at;
-  final bool buy;
-  final double price;
-  final double quantity;
-  final double fee;
-
-  /// 买入支出＝价×量＋手续费；卖出到手＝价×量−手续费。
-  double get net => price * quantity + (buy ? fee : -fee);
 }

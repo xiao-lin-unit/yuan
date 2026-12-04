@@ -30,14 +30,13 @@ const String _kNotFoundTitle = '负债不存在';
 const String _kNotFoundBody = '这条记录可能已被删除。';
 const String _kNoSub = '尚未录入次表。';
 const String _kSubSection = '专属信息';
-const String _kAttachSection = '关联记录';
 
 /// LiabilityDetailScreen：二级功能页，用公共 [AppDetailPage]，与 home 页
 /// [LedgerScreen] 的 [AppHomePage] 明确分开。布局与账户明细页同源：
 /// AppSummaryHero → AppFunctionGrid → AppInfoGrid → AppFunctionSection；
 /// 编辑 / 删除在 header 右上角（与账户明细页一致），其余动作留首屏横排功能格。
 /// 【所属模块】screens/ledger · 详情
-/// 【实现功能】按 debtId 从共享账本取主表行，展示主表 / 次表 / 全部关联附表，并提供编辑与删除。
+/// 【实现功能】按 debtId 从共享账本取主表行，展示主表 / 次表 / 当期应还，并提供编辑与删除。
 /// 【使用限制】页面不读库、不写库；编辑与删除走 AzWriteController；debtId 无效时展示空态。
 /// 【入参与结果】构造收 debtId（由路由 /ledger/debt/:id 传入）；build 返回 AppDetailPage。
 /// 【异常与调用方处理】写库异常由 AzWriteController 上抛，本页 try/catch 后用 SnackBar 提示；不吞异常后返回上一页。
@@ -235,23 +234,6 @@ class LiabilityDetailScreen extends StatelessWidget {
                             ? azInfoItems(sub)
                             : azPolicyInfoItems(sub, policy),
                       ),
-              ),
-            ),
-            const SizedBox(height: AppSpacingSpec.gapMd),
-            AppFunctionSection(
-              title: _kAttachSection,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisSize: MainAxisSize.min,
-                  children: azAttachedSections(
-                    data,
-                    row.id,
-                    'liability',
-                    spec.subTable,
-                  ),
-                ),
               ),
             ),
           ],

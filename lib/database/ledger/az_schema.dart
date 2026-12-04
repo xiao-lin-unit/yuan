@@ -593,49 +593,6 @@ class AzSchema {
     ],
   };
 
-  /// 附属表 → 中文标题。
-  /// 【所属模块】database/ledger · 资债元数据
-  /// 【实现功能】详情页「关联记录」按表分块时用它取中文标题，不再把 DDL 表名直接摆给用户。
-  /// 【使用限制】只读常量；键必须来自 allTables；未登记时 tableLabel 原样返回表名。
-  /// 【入参与结果】静态常量 tableLabels；tableLabel 收表名返回中文标题。
-  /// 【异常与调用方处理】不抛异常；未登记表名由调用方按原表名兜底，不得渲染成空标题。
-  static const Map<String, String> tableLabels = <String, String>{
-    'az_assets': '资产',
-    'az_asset_loan': '借出的钱',
-    'az_asset_loan_interest': '借出利息记录',
-    'az_asset_loan_repay': '借出还款记录',
-    'az_asset_stock': '股票',
-    'az_asset_stock_buy': '股票买入批次',
-    'az_asset_stock_sell': '股票卖出记录',
-    'az_asset_stock_sell_fill': '股票卖出分摊',
-    'az_asset_stock_dividend': '股票分红记录',
-    'az_asset_fund': '基金',
-    'az_asset_fund_buy': '基金买入记录',
-    'az_asset_fund_sell': '基金卖出记录',
-    'az_asset_fund_sell_fill': '基金卖出分摊',
-    'az_asset_fund_dividend': '基金分红记录',
-    'az_asset_other_invest': '其他投资',
-    'az_asset_property': '房产',
-    'az_asset_property_rent_record': '房产出租记录',
-    'az_asset_property_income_record': '房产收入记录',
-    'az_asset_vehicle': '车辆',
-    'az_asset_vehicle_rent_record': '车辆出租记录',
-    'az_asset_valuable': '贵重物',
-    'az_asset_valuable_buy': '贵重物买入记录',
-    'az_asset_valuable_sell': '贵重物卖出记录',
-    'az_asset_business': '生意',
-    'az_asset_business_income_record': '生意收入记录',
-    'az_asset_misc': '其他资产',
-    'az_liabilities': '负债',
-    'az_liability_loan': '贷款',
-    'az_liability_loan_repay': '贷款还款记录',
-    'az_liability_loan_draw': '贷款支取记录',
-    'az_liability_installment': '分期',
-    'az_liability_installment_repay': '分期还款记录',
-  };
-
-  static String tableLabel(String table) => tableLabels[table] ?? table;
-
   /// 【所属模块】database/ledger · 资债元数据
   /// 【实现功能】按类型编码反查 AzTypeSpec（A3~A11 / 贷款 / 分期）。
   /// 【使用限制】只读；未登记编码返回 null，不得强转。

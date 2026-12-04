@@ -6,7 +6,6 @@ import '../../../service/core/az_type_policy.dart';
 import 'package:yuan/components/components.dart' as kit;
 import 'package:yuan/components/function/app_function_layout.dart';
 import '../../../styles/app_fixed_colors.dart';
-import 'package:yuan/components/sheet/parts/sheet_primitives.dart';
 import 'package:yuan/components/icons/app_icons.dart';
 import '../../../styles/theme_tokens.dart';
 import '../../../utils/money_format.dart';
@@ -284,51 +283,4 @@ String _detailDate(Object? raw) {
   final String m = d.month.toString().padLeft(2, '0');
   final String day = d.day.toString().padLeft(2, '0');
   return '${d.year}-$m-$day';
-}
-
-/// 与主表行关联的附属表记录，按表分块渲染（SheetSectionLabel + AppInfoGrid）。
-/// 【所属模块】screens/ledger/widgets · 资债卡片
-/// 【实现功能】遍历该侧所有附属表，按外键筛出属于本条主表记录的行，按表分块展示。
-/// 【使用限制】纯展示；不做金额计算；次表由调用方单独展示，本函数跳过它。
-/// 【入参与结果】收 data / mainId / side / subTable；返回 List<Widget>（可直接塞进 Column）。
-/// 【异常与调用方处理】不抛异常；无附属记录时返回一段「暂无附属记录」文案。
-List<Widget> azAttachedSections(
-  AzData data,
-  int mainId,
-  String side,
-  String subTable,
-) {
-  final String fk = side == 'asset' ? 'asset_id' : 'liability_id';
-  final String prefix = side == 'asset' ? 'az_asset_' : 'az_liability_';
-  final List<Widget> out = <Widget>[];
-  // 股票批次表由详情页「历史交易记录」按时间倒序专门展示（含买入/卖出
-  // 净额与 FIFO 归属），这里不再铺一遍原始列。
-  const Set<String> stockTradeTables = <String>{
-    'az_asset_stock_buy',
-    'az_asset_stock_sell',
-    'az_asset_stock_sell_fill',
-    'az_asset_stock_dividend',
-  };
-  for (final String table in AzSchema.allTables) {
-    if (!table.startsWith(prefix) || table == subTable) continue;
-    if (stockTradeTables.contains(table)) continue;
-    if (AzSchema.bySubTable(table) != null) continue;
-    final List<AzRecord> rows = data.rowsOf(table)
-        .where((AzRecord r) => r.intOf(fk) == mainId)
-        .toList(growable: false);
-    if (rows.isEmpty) continue;
-    out.add(SheetSectionLabel(
-        label: AzSchema.tableLabel(table), count: '${rows.length} 条'));
-    // 这里是函数体里的语句级 for（out 已建好），不是列表字面量内的
-    // collection-for，不能写 `for (...) ...<Widget>[...]`：那种语法只出现在
-    // `[ ... ]` 里，放语句位置会报 Expected an identifier。直接 out.add 两次。
-    for (final AzRecord r in rows) {
-      out.add(AppInfoGrid(items: azInfoItems(r)));
-      out.add(const SizedBox(height: AppSpacingSpec.gapXs));
-    }
-  }
-  if (out.isEmpty) {
-    out.add(const SheetCaption(text: '暂无附属记录'));
-  }
-  return out;
 }
