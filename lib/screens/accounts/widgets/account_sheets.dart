@@ -130,6 +130,7 @@ Future<void> showAccountEditorSheet(
         SheetFormSingleLineTextItem(
           key: 'name',
           label: '账户名称',
+          isRequired: true,
           initialValue: editing?.name ?? '',
           maxLength: _kNameMaxLength,
           showClearButton: true,
@@ -150,6 +151,7 @@ Future<void> showAccountEditorSheet(
         SheetFormCustomItem(
           key: 'type',
           label: '具体类型',
+          isRequired: true,
           builder: (BuildContext ctx, ValueChanged<Object?> onChanged) =>
               _TypeField(
             kind: kind,
@@ -222,6 +224,7 @@ Future<void> showAccountEditorSheet(
           SheetFormSingleLineTextItem(
             key: 'limit',
             label: '总额度',
+            isRequired: true,
             initialValue: editing?.creditLimit?.toStringAsFixed(0) ?? '',
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             validator: (String v) =>
@@ -230,6 +233,7 @@ Future<void> showAccountEditorSheet(
           SheetFormSingleLineTextItem(
             key: 'statementDay',
             label: '账单日（1 ~ 31）',
+            isRequired: true,
             initialValue: '${editing?.statementDay ?? 5}',
             keyboardType: TextInputType.number,
             validator: (String v) => _dayError(v, '账单日'),
@@ -237,6 +241,7 @@ Future<void> showAccountEditorSheet(
           SheetFormSingleLineTextItem(
             key: 'dueDay',
             label: '还款日（1 ~ 31）',
+            isRequired: true,
             initialValue: '${editing?.dueDay ?? 25}',
             keyboardType: TextInputType.number,
             validator: (String v) => _dayError(v, '还款日'),
@@ -345,6 +350,7 @@ Future<void> showAccountTransferSheet(
         SheetFormCustomItem(
           key: isOutwards ? 'to' : 'from',
           label: isOutwards ? '转入账户' : '转出账户',
+          isRequired: true,
           builder: (BuildContext ctx, ValueChanged<Object?> onChanged) =>
               _AccountPickerField(
             accounts: candidates,
@@ -355,6 +361,7 @@ Future<void> showAccountTransferSheet(
         SheetFormSingleLineTextItem(
           key: 'amount',
           label: isOutwards ? '$actionLabel金额' : '转入金额',
+          isRequired: true,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           validator: (String v) =>
               (double.tryParse(v.trim()) ?? 0) <= 0 ? _kNumberError : null,
@@ -438,6 +445,7 @@ Future<void> showAccountRepaySheet(
         SheetFormCustomItem(
           key: 'from',
           label: '还款来源',
+          isRequired: true,
           builder: (BuildContext ctx, ValueChanged<Object?> onChanged) =>
               _AccountPickerField(
             accounts: sources,
@@ -452,6 +460,7 @@ Future<void> showAccountRepaySheet(
         SheetFormSingleLineTextItem(
           key: 'amount',
           label: '还款金额',
+          isRequired: true,
           initialValue: suggestedAmount > 0
               ? suggestedAmount.toStringAsFixed(2)
               : '',
@@ -516,6 +525,7 @@ Future<void> showAccountCreditSpendSheet(
         SheetFormSingleLineTextItem(
           key: 'amount',
           label: '消费金额',
+          isRequired: true,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           validator: (String v) =>
               (double.tryParse(v.trim()) ?? 0) <= 0 ? _kNumberError : null,
@@ -569,6 +579,7 @@ Future<void> showAccountAdjustSheet(
         SheetFormSingleLineTextItem(
           key: 'actual',
           label: '实际余额',
+          isRequired: true,
           initialValue: account.balance.toStringAsFixed(0),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           validator: (String v) =>
@@ -577,6 +588,7 @@ Future<void> showAccountAdjustSheet(
         SheetFormMultiLineTextItem(
           key: 'reason',
           label: '调整原因',
+          isRequired: true,
           minLines: 2,
           maxLines: 2,
           showCounter: false,
@@ -625,6 +637,7 @@ Future<void> showAccountCreditAdjustSheet(
         SheetFormSingleLineTextItem(
           key: 'actual',
           label: '实际已用额度',
+          isRequired: true,
           initialValue: account.balance.toStringAsFixed(0),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           validator: (String v) =>
@@ -633,6 +646,7 @@ Future<void> showAccountCreditAdjustSheet(
         SheetFormMultiLineTextItem(
           key: 'reason',
           label: '校准原因',
+          isRequired: true,
           minLines: 2,
           maxLines: 2,
           showCounter: false,
@@ -673,6 +687,7 @@ Future<void> showAccountCreditLimitSheet(
         SheetFormSingleLineTextItem(
           key: 'limit',
           label: '信用额度',
+          isRequired: true,
           initialValue: account.creditLimit?.toStringAsFixed(0) ?? '',
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           validator: (String v) =>

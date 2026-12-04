@@ -87,6 +87,7 @@ export 'data/app_menu_group.dart';
 export 'data/app_choice_tabs.dart';
 export 'data/app_search_input.dart';
 export 'data/app_filter_chip.dart';
+export 'data/app_required_mark.dart';
 export 'data/app_group_header.dart';
 export 'data/app_note_card.dart';
 export 'data/app_identity_card.dart';

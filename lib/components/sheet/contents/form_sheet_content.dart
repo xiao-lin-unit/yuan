@@ -266,6 +266,7 @@ class _FormSheetContentState extends State<FormSheetContent> {
       SheetFormSingleLineTextItem() => SheetSingleLineFormField(
           label: item.label ?? '',
           controller: _controllers[item.key]!,
+          isRequired: item.isRequired,
           hintText: item.hint,
           maxLength: item.maxLength,
           showClearButton: item.showClearButton,
@@ -279,6 +280,7 @@ class _FormSheetContentState extends State<FormSheetContent> {
       SheetFormMultiLineTextItem() => SheetMultiLineFormField(
           label: item.label ?? '',
           controller: _controllers[item.key]!,
+          isRequired: item.isRequired,
           hintText: item.hint,
           maxLength: item.maxLength,
           maxLines: item.maxLines,
@@ -303,6 +305,7 @@ class _FormSheetContentState extends State<FormSheetContent> {
         ),
       SheetFormTagsItem() => SheetFormLabeledRow(
           label: item.label,
+          isRequired: item.isRequired,
           child: SheetTagGroup<Object>(
             tags: item.options,
             selected: (_values[item.key] is Set<Object>)
@@ -322,6 +325,7 @@ class _FormSheetContentState extends State<FormSheetContent> {
       SheetFormToggleItem() => _buildToggle(item),
       SheetFormCustomItem() => SheetFormLabeledRow(
           label: item.label,
+          isRequired: item.isRequired,
           child: item.builder(context, (v) => _setValue(item.key, v)),
         ),
       SheetFormNoteItem() => SheetCaption(
@@ -349,6 +353,7 @@ class _FormSheetContentState extends State<FormSheetContent> {
         label: item.label ?? '',
         value: value,
         onChanged: onChanged,
+        isRequired: item.isRequired,
       );
     }
     return SizedBox(
@@ -360,9 +365,10 @@ class _FormSheetContentState extends State<FormSheetContent> {
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 Flexible(
-                  child: Text(
-                    item.label ?? '',
+                  child: SheetFormLabel(
+                    label: item.label ?? '',
                     style: SheetText.of(context).formLabel,
+                    isRequired: item.isRequired,
                   ),
                 ),
                 AppInfoTip(message: info),

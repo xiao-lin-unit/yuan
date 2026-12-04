@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:yuan/components/data/app_required_mark.dart';
 import 'package:yuan/components/icons/app_icons.dart';
 import 'package:yuan/styles/app_decorations.dart';
 import 'package:yuan/styles/sheet_tokens.dart';
@@ -31,6 +32,49 @@ double _keyboardScrollPadding(BuildContext context) {
       : AppSheetSize.keyboardScrollPadding;
 }
 
+/// 表单 label 行：文字 + 可选必填星号。
+///
+/// 单行 / 多行 / 标签组 / 自定义项 / 开关行全部复用这一处，保证星号颜色、
+/// 间距、省略行为只有一个真源。不需要标注时 [isRequired] 为 false，
+/// 不渲染 [AppRequiredMark]、也不产生额外留白。
+/// 【所属模块】components/sheet/parts · 表单零件
+/// 【实现功能】按 label 样式渲染文字，长文案单行省略；必填时紧跟红色星号。
+/// 【使用限制】[style] 由调用方传当前场景的 label 样式；组件不自行取色。
+/// 【入参与结果】收 label / isRequired / style；返回一行 Row。
+/// 【异常与调用方处理】不抛异常。
+class SheetFormLabel extends StatelessWidget {
+  const SheetFormLabel({
+    super.key,
+    required this.label,
+    required this.style,
+    this.isRequired = false,
+  });
+
+  final String label;
+  final TextStyle style;
+  final bool isRequired;
+
+  @override
+  Widget build(BuildContext context) => Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: <Widget>[
+          Flexible(
+            child: Text(
+              label,
+              style: style,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          if (isRequired) ...<Widget>[
+            const SizedBox(width: AppSpacingSpec.gapXxs / 2),
+            AppRequiredMark(style: style),
+          ],
+        ],
+      );
+}
+
 /// 两种文本行共用的**字段骨架**（不画背景）。
 ///
 /// 【本轮 A 标准】label 从「左侧固定 68dp 列」移到**输入框上方**：
@@ -49,11 +93,13 @@ class _FormFieldShell extends StatelessWidget {
     required this.label,
     required this.child,
     required this.singleLine,
+    this.isRequired = false,
   });
 
   final String label;
   final Widget child;
   final bool singleLine;
+  final bool isRequired;
 
   @override
   Widget build(BuildContext context) {
@@ -64,7 +110,11 @@ class _FormFieldShell extends StatelessWidget {
       children: <Widget>[
         Padding(
           padding: const EdgeInsets.only(bottom: AppSpacingSpec.gapXs),
-          child: Text(label, style: sheetText.fieldLabel),
+          child: SheetFormLabel(
+            label: label,
+            style: sheetText.fieldLabel,
+            isRequired: isRequired,
+          ),
         ),
         _FieldBox(singleLine: singleLine, child: child),
       ],
@@ -147,6 +197,7 @@ class SheetSingleLineFormField extends StatelessWidget {
     super.key,
     required this.label,
     required this.controller,
+    this.isRequired = false,
     this.hintText,
     this.maxLength,
     this.showClearButton = false,
@@ -158,6 +209,7 @@ class SheetSingleLineFormField extends StatelessWidget {
 
   final String label;
   final TextEditingController controller;
+  final bool isRequired;
   final String? hintText;
   final int? maxLength;
   final bool showClearButton;
@@ -175,6 +227,7 @@ class SheetSingleLineFormField extends StatelessWidget {
     return _FormFieldShell(
       label: label,
       singleLine: true,
+      isRequired: isRequired,
       // child 参数不会随文本变化重建，保证 FormFieldState / validator
       // 注册稳定；只有「清除按钮」这一个随输入变化的部分在 builder 里。
       child: ValueListenableBuilder<TextEditingValue>(
@@ -257,6 +310,7 @@ class SheetMultiLineFormField extends StatelessWidget {
     super.key,
     required this.label,
     required this.controller,
+    this.isRequired = false,
     this.hintText,
     this.maxLength,
     this.maxLines = 3,
@@ -271,6 +325,7 @@ class SheetMultiLineFormField extends StatelessWidget {
 
   final String label;
   final TextEditingController controller;
+  final bool isRequired;
   final String? hintText;
   final int? maxLength;
   final int maxLines;
@@ -291,6 +346,7 @@ class SheetMultiLineFormField extends StatelessWidget {
     return _FormFieldShell(
       label: label,
       singleLine: false,
+      isRequired: isRequired,
       child: ValueListenableBuilder<TextEditingValue>(
         valueListenable: controller,
         child: TextFormField(
@@ -419,11 +475,13 @@ class SheetFormLabeledRow extends StatelessWidget {
     this.label,
     required this.child,
     this.alignTop = false,
+    this.isRequired = false,
   });
 
   final String? label;
   final Widget child;
   final bool alignTop;
+  final bool isRequired;
 
   @override
   Widget build(BuildContext context) {
@@ -434,7 +492,11 @@ class SheetFormLabeledRow extends StatelessWidget {
       children: <Widget>[
         Padding(
           padding: const EdgeInsets.only(bottom: AppSpacingSpec.gapXs),
-          child: Text(label!, style: SheetText.of(context).formLabel),
+          child: SheetFormLabel(
+            label: label!,
+            style: SheetText.of(context).formLabel,
+            isRequired: isRequired,
+          ),
         ),
         child,
       ],
@@ -452,11 +514,13 @@ class SheetSwitchRow extends StatelessWidget {
     required this.label,
     required this.value,
     required this.onChanged,
+    this.isRequired = false,
   });
 
   final String label;
   final bool value;
   final ValueChanged<bool> onChanged;
+  final bool isRequired;
 
   @override
   Widget build(BuildContext context) {
@@ -465,9 +529,10 @@ class SheetSwitchRow extends StatelessWidget {
       child: Row(
         children: <Widget>[
           Expanded(
-            child: Text(
-              label,
+            child: SheetFormLabel(
+              label: label,
               style: SheetText.of(context).formLabel,
+              isRequired: isRequired,
             ),
           ),
           Switch(value: value, onChanged: onChanged),

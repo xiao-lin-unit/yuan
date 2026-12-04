@@ -148,6 +148,7 @@ class SheetCatalogScreen extends StatelessWidget {
                     const SheetFormSingleLineTextItem(
                       key: 'name',
                       label: '昵称',
+                      isRequired: true,
                       initialValue: '林小满',
                       hint: '怎么称呼你？',
                       maxLength: 12,

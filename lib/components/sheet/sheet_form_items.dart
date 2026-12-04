@@ -17,6 +17,7 @@ sealed class SheetFormItem {
   const SheetFormItem({
     required this.key,
     this.label,
+    this.isRequired = false,
     this.dividerAbove = false,
   });
 
@@ -25,6 +26,11 @@ sealed class SheetFormItem {
 
   /// 左侧标签。头像这类居中控件通常传 null（由组件自行决定不渲染标签行）。
   final String? label;
+
+  /// 是否必填。true 时公共渲染层在 label 后挂 [AppRequiredMark]（红色 `*`）；
+  /// 默认 false = 不渲染、不占留白。与 validator 解耦：展示标记由本字段决定，
+  /// 校验逻辑仍由各控件自己的 validator 负责。
+  final bool isRequired;
 
   /// 该项上方是否插入一条全局分隔线（原型里「标签」与「设为公开」之间）。
   final bool dividerAbove;
@@ -41,6 +47,7 @@ sealed class SheetFormItem {
 /// 错误文案样式全部由公共组件与全局令牌负责。
 final class SheetFormSingleLineTextItem extends SheetFormItem {
   const SheetFormSingleLineTextItem({
+    super.isRequired,
     required super.key,
     required super.label,
     this.initialValue = '',
@@ -70,6 +77,7 @@ final class SheetFormSingleLineTextItem extends SheetFormItem {
 /// 字数统计默认开启（多行需要给用户长度反馈）。
 final class SheetFormMultiLineTextItem extends SheetFormItem {
   const SheetFormMultiLineTextItem({
+    super.isRequired,
     required super.key,
     required super.label,
     this.initialValue = '',
@@ -112,6 +120,7 @@ final class SheetFormMultiLineTextItem extends SheetFormItem {
 /// 不解释其含义。
 final class SheetFormAvatarItem extends SheetFormItem {
   const SheetFormAvatarItem({
+    super.isRequired,
     required super.key,
     required this.initialValue,
     required this.builder,
@@ -136,6 +145,7 @@ final class SheetFormAvatarItem extends SheetFormItem {
 /// 标签值统一用 [Object]（String / enum 均可），避免把泛型参数渗到公共组件。
 final class SheetFormTagsItem extends SheetFormItem {
   const SheetFormTagsItem({
+    super.isRequired,
     required super.key,
     required super.label,
     required this.options,
@@ -150,6 +160,7 @@ final class SheetFormTagsItem extends SheetFormItem {
 /// 开关行。
 final class SheetFormToggleItem extends SheetFormItem {
   const SheetFormToggleItem({
+    super.isRequired,
     required super.key,
     required super.label,
     this.initialValue = false,
@@ -173,6 +184,7 @@ final class SheetFormToggleItem extends SheetFormItem {
 /// 用于日期选择、金额输入等尚未纳入标准控件类型的情况。
 final class SheetFormCustomItem extends SheetFormItem {
   const SheetFormCustomItem({
+    super.isRequired,
     required super.key,
     required this.builder,
     this.initialValue,

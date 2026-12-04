@@ -459,13 +459,15 @@ Future<AzStockActionDraft?> showAzStockBuySheet(
     items: <SheetFormItem>[
       const SheetFormSingleLineTextItem(
         key: _kStockPriceKey,
-        label: '买入单价 *',
+        label: '买入单价',
+        isRequired: true,
         keyboardType: TextInputType.numberWithOptions(decimal: true),
         validator: _positive,
       ),
       const SheetFormSingleLineTextItem(
         key: _kStockQtyKey,
-        label: '本次买入数量 *',
+        label: '本次买入数量',
+        isRequired: true,
         keyboardType: TextInputType.numberWithOptions(decimal: true),
         validator: _positive,
       ),
@@ -516,13 +518,17 @@ Future<AzStockActionDraft?> showAzStockSellSheet(
     items: <SheetFormItem>[
       const SheetFormSingleLineTextItem(
         key: _kStockPriceKey,
-        label: '卖出单价 *',
+        label: '卖出单价',
+        isRequired: true,
         keyboardType: TextInputType.numberWithOptions(decimal: true),
         validator: _positive,
       ),
       SheetFormSingleLineTextItem(
         key: _kStockQtyKey,
-        label: maxQuantity > 0 ? '卖出数量 *（最多 ${_qtyText(maxQuantity)}）' : '卖出数量 *',
+        label: maxQuantity > 0
+            ? '卖出数量（最多 ${_qtyText(maxQuantity)}）'
+            : '卖出数量',
+        isRequired: true,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         validator: (String s) => _maxQty(s, maxQuantity),
       ),
@@ -646,7 +652,8 @@ Future<AzRepaySheetResult?> showAzRepaySheet(
       items: <SheetFormItem>[
         SheetFormCustomItem(
           key: 'repayAccountId',
-          label: '付款账户 *',
+          label: '付款账户',
+          isRequired: true,
           builder: (BuildContext ctx, ValueChanged<Object?> onChanged) =>
               AzAccountField(
             accounts: accounts,
@@ -657,7 +664,8 @@ Future<AzRepaySheetResult?> showAzRepaySheet(
         ),
         SheetFormSingleLineTextItem(
           key: 'amount',
-          label: '本次实还金额 *',
+          label: '本次实还金额',
+          isRequired: true,
           initialValue: suggestedAmount.toStringAsFixed(2),
           hint: '0.00',
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -783,7 +791,7 @@ List<SheetFormItem> _policyItems(
   for (final AzFieldSpec f in visible) {
     final AzRecord? r = f.onMain ? main : sub;
     final Object? initial = _initialOf(f, r, policy);
-    final String label = f.required ? '${f.label} *' : f.label;
+    final String label = f.label;
     switch (f.kind) {
       case AzFieldKind.text:
       case AzFieldKind.money:
@@ -792,6 +800,7 @@ List<SheetFormItem> _policyItems(
         items.add(SheetFormSingleLineTextItem(
           key: f.column,
           label: label,
+          isRequired: f.required,
           initialValue: initial is String ? initial : '',
           showClearButton: true,
           keyboardType: f.kind == AzFieldKind.text
@@ -804,6 +813,7 @@ List<SheetFormItem> _policyItems(
         items.add(SheetFormMultiLineTextItem(
           key: f.column,
           label: label,
+          isRequired: f.required,
           initialValue: initial is String ? initial : '',
           minLines: 2,
           maxLines: 3,
@@ -814,6 +824,7 @@ List<SheetFormItem> _policyItems(
         items.add(SheetFormToggleItem(
           key: f.column,
           label: label,
+          isRequired: f.required,
           initialValue: initial == true,
         ));
         break;
@@ -825,6 +836,7 @@ List<SheetFormItem> _policyItems(
           items.add(SheetFormCustomItem(
             key: f.column,
             label: label,
+            isRequired: f.required,
             initialValue: choiceInitial,
             builder: (BuildContext ctx, ValueChanged<Object?> onChanged) =>
                 AzChoiceField(
@@ -841,6 +853,7 @@ List<SheetFormItem> _policyItems(
           items.add(SheetFormCustomItem(
             key: f.column,
             label: label,
+            isRequired: f.required,
             initialValue: dateInitial,
             builder: (BuildContext ctx, ValueChanged<Object?> onChanged) =>
                 AzDateField(initial: dateInitial, onChanged: onChanged),
@@ -859,6 +872,7 @@ List<SheetFormItem> _policyItems(
           items.add(SheetFormCustomItem(
             key: f.column,
             label: label,
+            isRequired: f.required,
             initialValue: accountInitial,
             builder: (BuildContext ctx, ValueChanged<Object?> onChanged) =>
                 AzAccountField(
@@ -882,6 +896,7 @@ List<SheetFormItem> _policyItems(
           items.add(SheetFormCustomItem(
             key: f.column,
             label: label,
+            isRequired: f.required,
             initialValue: assetInitial,
             builder: (BuildContext ctx, ValueChanged<Object?> onChanged) =>
                 AzAssetField(
@@ -899,6 +914,7 @@ List<SheetFormItem> _policyItems(
           items.add(SheetFormCustomItem(
             key: f.column,
             label: label,
+            isRequired: f.required,
             initialValue: iconInitial,
             builder: (BuildContext ctx, ValueChanged<Object?> onChanged) =>
                 AzIconField(initial: iconInitial, onChanged: onChanged),

@@ -85,6 +85,7 @@ Future<void> showEditProfileSheet(
         SheetFormSingleLineTextItem(
           key: 'name',
           label: '名称',
+          isRequired: true,
           initialValue: initialName,
           hint: _kNameHint,
           maxLength: _kNameMaxLength,

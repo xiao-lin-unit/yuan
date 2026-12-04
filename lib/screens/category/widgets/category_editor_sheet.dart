@@ -92,6 +92,7 @@ Future<void> showCategoryEditorSheet(
         SheetFormSingleLineTextItem(
           key: 'name',
           label: '分类名称',
+          isRequired: true,
           initialValue: editing?.name ?? '',
           hint: _kNameHint,
           maxLength: _kNameMaxLength,

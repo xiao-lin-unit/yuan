@@ -104,6 +104,7 @@ class AppComponentColors {
     required this.onPrimaryContainer,
     required this.divider,
     required this.outline,
+    required this.requiredMark,
   });
 
   final Color card, onCard;
@@ -111,6 +112,10 @@ class AppComponentColors {
   final Color chipIdle, onChipIdle;
   final Color primaryContainer, onPrimaryContainer;
   final Color divider, outline;
+
+  /// 表单必填星号：取 M3 error 角色（红色，不随主题种子变化），
+  /// 与 label 的 onSurface / onSurfaceVariant 形成明确区分。
+  final Color requiredMark;
 }
 
 /// 【所属模块】styles/spec · ⑥ 反馈浮层色 · 单档色对
@@ -260,6 +265,7 @@ abstract final class AppColorSpec {
       onPrimaryContainer: cs.onPrimaryContainer,
       divider: AppStroke.colorFor(cs),
       outline: cs.outlineVariant,
+      requiredMark: cs.error,
     );
   }
 
