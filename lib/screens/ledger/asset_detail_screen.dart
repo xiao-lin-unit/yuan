@@ -36,7 +36,7 @@ const String _kSubSection = '专属信息';
 /// AppSummaryHero → AppFunctionGrid → AppInfoGrid → AppFunctionSection；
 /// 编辑 / 删除在 header 右上角（与账户明细页一致），其余动作留首屏横排功能格。
 /// 【所属模块】screens/ledger · 详情
-/// 【实现功能】按 assetId 从共享账本取主表行，展示主表 / 次表 / 股票交易历史，并提供编辑与删除。
+/// 【实现功能】按 assetId 从共享账本取主表行；Hero 主内容按类型展示当前值（待还本金 / 当前市值 / 当前估值），并展示主表 / 次表 / 股票交易历史与编辑删除。
 /// 【使用限制】页面不读库、不写库；编辑与删除走 AzWriteController；assetId 无效时展示空态。
 /// 【入参与结果】构造收 assetId（由路由 /ledger/asset/:id 传入）；build 返回 AppDetailPage。
 /// 【异常与调用方处理】写库异常由 AzWriteController 上抛，本页 try/catch 后用 SnackBar 提示；不吞异常后返回上一页。
@@ -70,9 +70,9 @@ class AssetDetailScreen extends StatelessWidget {
     final AzRecord row = found;
     final AzTypeSpec? spec = data.typOf(row);
     final AzRecord? sub = spec == null ? null : data.subFor(row.id, spec.subTable);
-    final double amount = spec == null
-        ? 0
-        : AzMath.valueOf(data, row, spec);
+    final double? currentValue = spec == null
+        ? null
+        : AzMath.assetCurrentValueOf(data, row, spec);
     final String status = row.text('status');
 
     // 功能入口按类型策略给：只摆已实现的动作，不摆点不动的空按钮。
@@ -159,8 +159,10 @@ class AssetDetailScreen extends StatelessWidget {
               asset: HeroBackgrounds.of('assetDetail'),
               child: AppSummaryHero(
                 emphasized: true,
-                label: policy?.amountLabel ?? '当前估值 / 成本',
-                value: MoneyFormat.yuan0(amount),
+                label: policy?.currentValueLabel ?? '当前值',
+                value: currentValue == null
+                    ? '—'
+                    : MoneyFormat.yuan0(currentValue!),
                 caption: '',
                 accent: null,
                 // 资产页单独定主角：次要指标放与主角同源的「总收益」，

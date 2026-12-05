@@ -53,7 +53,7 @@ enum _AzTab { asset, liability }
 /// 一行列表项所需的全部展示数据（主表行 + 所属类型 + 展示金额）。
 /// 【所属模块】screens/ledger · 资债 Home
 /// 【实现功能】把三级结构（类型组 → 类型 → 记录）展平成一段可拖拽列表，类型信息留在卡片副标题。
-/// 【使用限制】不可变；amount 只用于展示，不写库。
+/// 【使用限制】不可变；amount 只用于展示，不写库；null 表示当前值尚不可算（如股票未填实时价）。
 /// 【入参与结果】构造收 row / spec / amount；消费方只读。
 /// 【异常与调用方处理】不抛异常；调用方需保证 spec 来自 AzSchema 已登记类型。
 class _AzRow {
@@ -61,13 +61,13 @@ class _AzRow {
 
   final AzRecord row;
   final AzTypeSpec spec;
-  final double amount;
+  final double? amount;
 }
 
 /// 一个可折叠段：与账户页 `_group` 的一对一等价物。
 /// 【所属模块】screens/ledger · 资债 Home
 /// 【实现功能】承载段键、段名、展平后的行与段内合计，供 AppGroupHeader 与 ReorderableListView 消费。
-/// 【使用限制】不可变；total 由 AzMath.valueOf 累加，不含归档行。
+/// 【使用限制】不可变；total 由资产当前值 / 负债剩余待还本金累加，不含归档行，null 行按 0 计。
 /// 【入参与结果】构造收 key / label / rows / total；派生 sum。
 /// 【异常与调用方处理】不抛异常；rows 为空时调用方跳过渲染。
 class _AzSection {
@@ -430,9 +430,11 @@ class _LedgerScreenState extends State<LedgerScreen> {
       for (final AzTypeBlock b in g.typeBlocks) {
         for (final AzRecord r in b.rows) {
           if (!_matches(r, kw)) continue;
-          final double v = AzMath.valueOf(activeData, r, b.spec);
+          final double? v = b.spec.side == 'asset'
+              ? AzMath.assetCurrentValueOf(activeData, r, b.spec)
+              : AzMath.valueOf(activeData, r, b.spec);
           rows.add(_AzRow(r, b.spec, v));
-          sum += v;
+          sum += v ?? 0;
         }
       }
       if (searching) {
@@ -453,7 +455,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
         rows: matched,
         total: matched.fold<double>(
           0,
-          (double p, _AzRow e) => p + e.amount,
+          (double p, _AzRow e) => p + (e.amount ?? 0),
         ),
       ));
     }
@@ -464,9 +466,9 @@ class _LedgerScreenState extends State<LedgerScreen> {
         if (!r.boolOf('archived') || !_matches(r, kw)) continue;
         final AzTypeSpec? spec = raw.typOf(r);
         if (spec == null) continue;
-        final double v = AzMath.valueOf(raw, r, spec);
+        final double? v = AzMath.assetCurrentValueOf(raw, r, spec);
         archivedRows.add(_AzRow(r, spec, v));
-        archivedSum += v;
+        archivedSum += v ?? 0;
       }
       if (archivedRows.isNotEmpty) {
         out.add(_AzSection(

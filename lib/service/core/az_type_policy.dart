@@ -145,6 +145,7 @@ class AzTypePolicy {
     required this.iconKey,
     required this.fields,
     required this.amountLabel,
+    this.currentValueLabel = '当前值',
     this.infoColumns = const <String>[],
     this.actions = const <String>[],
     this.subDefaults = const <String, Object?>{},
@@ -161,6 +162,14 @@ class AzTypePolicy {
   final String iconKey;
   final List<AzFieldSpec> fields;
   final String amountLabel;
+
+  /// 详情页 Hero 主内容的标签：写「这一类当前值是什么」，与计算口径一一对应。
+  /// 【所属模块】service/core · 资债类型策略
+  /// 【实现功能】登记资产侧当前值的中文标签（待还本金 / 当前市值 / 当前估值…），负债侧不用。
+  /// 【使用限制】纯展示文案；计算真源在 AzMath.assetCurrentValueOf，改标签不换公式。
+  /// 【入参与结果】构造默认「当前值」；消费方只读。
+  /// 【异常与调用方处理】不抛异常。
+  final String currentValueLabel;
   final List<String> infoColumns;
   final List<String> actions;
 
@@ -220,6 +229,7 @@ class AzTypePolicies {
     label: '借出的钱',
     iconKey: 'finance',
     amountLabel: '借出金额',
+    currentValueLabel: '待还本金',
     infoColumns: <String>[
       'amount',
       'repaid_amount',
@@ -298,6 +308,7 @@ class AzTypePolicies {
     label: '股票',
     iconKey: 'finance',
     amountLabel: '持仓成本',
+    currentValueLabel: '当前市值',
     // 两种模式共用一套写入口，公式由 buyMode 声明：
     //  · 新买入  cost_price = (买入单价 × 本次买入数量 + 佣金) / 数量
     //            total_cost = 买入单价 × 数量 + 佣金
@@ -420,6 +431,7 @@ class AzTypePolicies {
     label: '基金',
     iconKey: 'finance',
     amountLabel: '持仓成本',
+    currentValueLabel: '当前市值',
     // 与股票同源的问题：quantity / cost_nav 原先被 subDefaults 写成 '0'，
     // 违反 CHECK (> 0)；current_nav / quantity / cost_nav 三列都是
     // NOT NULL 且 > 0，必须让用户填，不能靠 0 兜底。
@@ -527,6 +539,7 @@ class AzTypePolicies {
     label: '别的投资',
     iconKey: 'finance',
     amountLabel: '投入金额',
+    currentValueLabel: '当前投入',
     infoColumns: <String>['code', 'invest_amount', 'due_at', 'annual_rate', 'income_amount'],
     // 「是否扣款」是新增动作开关，不是数据库列；
     // 选了才走账户侧 asset_buy 出账，与资产主次表同事务。
@@ -609,6 +622,7 @@ class AzTypePolicies {
     label: '房产',
     iconKey: 'property',
     amountLabel: '当前估值',
+    currentValueLabel: '当前估值',
     infoColumns: <String>['purchase_amount', 'current_value', 'bought_at', 'use_mode', 'monthly_rent'],
     // 「是否扣款」是新增动作开关，不是数据库列；
     // 选了才走账户侧 asset_buy 出账，与资产主次表同事务。
@@ -688,6 +702,7 @@ class AzTypePolicies {
     label: '车辆',
     iconKey: 'car',
     amountLabel: '当前估值',
+    currentValueLabel: '当前估值',
     infoColumns: <String>['purchase_amount', 'current_value', 'bought_at'],
     // 「是否扣款」是新增动作开关，不是数据库列；
     // 选了才走账户侧 asset_buy 出账，与资产主次表同事务。
@@ -746,6 +761,7 @@ class AzTypePolicies {
     label: '贵重物',
     iconKey: 'gift',
     amountLabel: '持仓成本',
+    currentValueLabel: '当前价值',
     infoColumns: <String>['total_cost', 'current_quantity', 'current_unit_price'],
     // 「是否扣款」是新增动作开关，不是数据库列；
     // 选了才走账户侧 asset_buy 出账，与资产主次表同事务。
@@ -809,6 +825,7 @@ class AzTypePolicies {
     label: '生意和股份',
     iconKey: 'finance',
     amountLabel: '当前估值',
+    currentValueLabel: '当前估值',
     infoColumns: <String>['invest_amount', 'share_ratio', 'current_value'],
     // 「是否扣款」是新增动作开关，不是数据库列；
     // 选了才走账户侧 asset_buy 出账，与资产主次表同事务。
@@ -870,6 +887,7 @@ class AzTypePolicies {
     label: '其他',
     iconKey: 'other',
     amountLabel: '当前估值',
+    currentValueLabel: '当前估值',
     infoColumns: <String>['cost', 'current_value'],
     // 「是否扣款」是新增动作开关，不是数据库列；
     // 选了才走账户侧 asset_buy 出账，与资产主次表同事务。

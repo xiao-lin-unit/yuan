@@ -61,7 +61,9 @@ class AzEntryCard extends StatelessWidget {
 
   final AzRecord row;
   final AzTypeSpec spec;
-  final double amount;
+
+  /// 当前值；null 表示尚未录入实时价 / 净值，显示「—」不拿成本冒充市值。
+  final double? amount;
   final int index;
   final VoidCallback onTap;
   final int? dragIndex;
@@ -100,7 +102,7 @@ class AzEntryCard extends StatelessWidget {
           ),
         ),
         trailing: Text(
-          MoneyFormat.yuan0(amount),
+          amount == null ? '—' : MoneyFormat.yuan0(amount!),
           style: context.appText.amount.copyWith(
             color: liability ? tokens.expense : null,
           ),
