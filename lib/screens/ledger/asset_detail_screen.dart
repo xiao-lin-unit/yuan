@@ -242,8 +242,8 @@ class AssetDetailScreen extends StatelessWidget {
                   child: AppInfoGrid(items: _fundOverviewItems(sub)),
                 ),
               ),
-              const SizedBox(height: AppSpacingSpec.gapXl),
-              _FundCostSection(sub: sub),
+              // const SizedBox(height: AppSpacingSpec.gapXl),
+              // _FundCostSection(sub: sub),
               const SizedBox(height: AppSpacingSpec.gapXl),
               _FundTradeHistory(
                 data: data,
@@ -910,57 +910,57 @@ List<AppInfoItem> _fundOverviewItems(AzRecord sub) {
     ),
   ];
 }
-
-/// 成本净值怎么算：把软件里全部会写 cost_nav 的入口与当前代入值摊开。
-/// 【所属模块】screens/ledger · 详情
-/// 【实现功能】只读展示四条口径（补录 / 首次买入 / 再次买入 / 卖出与改净值不重算）与当前等式。
-/// 【使用限制】纯展示，不写库、不推演未来收益；文案与 AzFundTradeService 的公式一一对应。
-/// 【入参与结果】构造收次表记录；build 返回 AppFunctionSection。
-/// 【异常与调用方处理】不抛异常。
-class _FundCostSection extends StatelessWidget {
-  const _FundCostSection({required this.sub});
-
-  final AzRecord sub;
-
-  @override
-  Widget build(BuildContext context) {
-    final double qty = sub.money('quantity');
-    final double cost = sub.money('cost_nav');
-    final double total = sub.money('total_cost');
-    final List<String> lines = <String>[
-      '当前：总成本 ${MoneyFormat.yuan(total)} ÷ 持有份额 ${_qty(qty)} 份'
-          ' = 成本净值 ${MoneyFormat.yuan(cost)}',
-      '历史补录：成本净值 = 填写的成本净值；总成本 = 成本净值 × 份额。',
-      '首次买入：份额 =（买入金额 − 买入金额 × 费率）÷ 买入净值；'
-          '成本净值 = 买入金额 ÷ 份额（手续费摊进成本）。',
-      '再次买入：成本净值 =（原总成本 + 买入金额）÷（原份额 + 本次份额）。',
-      '卖出 / 更新当前净值：成本净值不重算；'
-          '卖出只按它结转总成本，当前净值由「更新当前净值」单独改。',
-    ];
-    if (qty <= 1e-9) {
-      lines.insert(1, '已清仓：份额为 0，成本净值保留为最后一次买入的'
-          '加权成本，不代表仍有持仓。');
-    }
-    return AppFunctionSection(
-      title: '成本净值怎么算',
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            for (final String line in lines) ...<Widget>[
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacingSpec.gapXs),
-                child: Text(line, style: context.appText.caption),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
+//
+// /// 成本净值怎么算：把软件里全部会写 cost_nav 的入口与当前代入值摊开。
+// /// 【所属模块】screens/ledger · 详情
+// /// 【实现功能】只读展示四条口径（补录 / 首次买入 / 再次买入 / 卖出与改净值不重算）与当前等式。
+// /// 【使用限制】纯展示，不写库、不推演未来收益；文案与 AzFundTradeService 的公式一一对应。
+// /// 【入参与结果】构造收次表记录；build 返回 AppFunctionSection。
+// /// 【异常与调用方处理】不抛异常。
+// class _FundCostSection extends StatelessWidget {
+//   const _FundCostSection({required this.sub});
+//
+//   final AzRecord sub;
+//
+//   @override
+//   Widget build(BuildContext context) {
+//     final double qty = sub.money('quantity');
+//     final double cost = sub.money('cost_nav');
+//     final double total = sub.money('total_cost');
+//     final List<String> lines = <String>[
+//       '当前：总成本 ${MoneyFormat.yuan(total)} ÷ 持有份额 ${_qty(qty)} 份'
+//           ' = 成本净值 ${MoneyFormat.yuan(cost)}',
+//       '历史补录：成本净值 = 填写的成本净值；总成本 = 成本净值 × 份额。',
+//       '首次买入：份额 =（买入金额 − 买入金额 × 费率）÷ 买入净值；'
+//           '成本净值 = 买入金额 ÷ 份额（手续费摊进成本）。',
+//       '再次买入：成本净值 =（原总成本 + 买入金额）÷（原份额 + 本次份额）。',
+//       '卖出 / 更新当前净值：成本净值不重算；'
+//           '卖出只按它结转总成本，当前净值由「更新当前净值」单独改。',
+//     ];
+//     if (qty <= 1e-9) {
+//       lines.insert(1, '已清仓：份额为 0，成本净值保留为最后一次买入的'
+//           '加权成本，不代表仍有持仓。');
+//     }
+//     return AppFunctionSection(
+//       title: '成本净值怎么算',
+//       child: Padding(
+//         padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
+//         child: Column(
+//           crossAxisAlignment: CrossAxisAlignment.start,
+//           mainAxisSize: MainAxisSize.min,
+//           children: <Widget>[
+//             for (final String line in lines) ...<Widget>[
+//               Padding(
+//                 padding: const EdgeInsets.only(bottom: AppSpacingSpec.gapXs),
+//                 child: Text(line, style: context.appText.caption),
+//               ),
+//             ],
+//           ],
+//         ),
+//       ),
+//     );
+//   }
+// }
 
 /// 从内存快照算「本次最多可卖多少份」：与事务内服务用同一个纯函数。
 /// 老数据没有买入批次时补一条虚拟批次（不写库），让可卖份额 = 持有份额。
