@@ -27,11 +27,6 @@ const String _kDeleteDesc = '删除后进入回收站，主表与次表记录都
 /// 不进 AzFieldSpec、也不出现在 _collectPolicy 的写库 Map 里。
 const String _kDebitKey = '_debitFromAccount';
 
-/// 「是否扣款」两种取值的业务含义。历史补录不写账户流水，首次买入才扣款。
-const String _kStockDebitTip =
-    '关＝历史买入补录：只登记已有持仓，不从股票账户扣款，也不写账户流水。'
-    '开＝首次买入：按买入单价、数量、手续费算出成本价，并从绑定的投资账户扣款。';
-
 /// 再次买入弹层用短文案：这一动作本身不是「新增一只股票」。
 const String _kStockBuyAgainTip =
     '关＝只补登一条历史买入批次，不从账户扣款；'
@@ -180,22 +175,29 @@ Future<AzEntryDraft?> showAzEntrySheet(
   final List<AzRecord> assets =
       context.read<AzController>().data.assets.toList(growable: false);
 
+  final AzData data = context.read<AzController>().data;
   final FormSheetController controller = FormSheetController();
-  // 跨字段校验：选了扣款就必须绑定账户；买入类还要保证单价/数量 > 0。
+  // 跨字段校验：代码唯一（股票 / 基金）、扣款必选账户、买入类数值合法。
   // onSubmit 抛错时 FormSheetContent 保留弹窗并提示，用户不用重填一遍。
   final Future<void> Function(SheetFormValues)? onSubmit = allowDebit
       ? (SheetFormValues v) async {
+          if (policy.codeUnique) {
+            final String code = v.text('code').trim();
+            if (code.isEmpty) throw ArgumentError('请填写代码');
+            _assertCodeUniqueInMemory(data, spec, code);
+          }
           final AzBuyModeSpec? buy = policy.buyMode;
-          final double? qty = buy == null
-              ? null
-              : double.tryParse(v.text(buy.quantityColumn).trim());
           if (!v.flag(_kDebitKey)) {
-            // 历史买入补录：成本单价与持股数量必填，累计税费/收入非负。
+            // 历史持有补录：成本单价 / 成本净值与数量必填，累计税费、收入非负。
             if (buy != null) {
               final double? cost =
                   double.tryParse(v.text(buy.costPriceColumn).trim());
+              final double? qty =
+                  double.tryParse(v.text(buy.quantityColumn).trim());
               if ((cost ?? 0) <= 0 || (qty ?? 0) <= 0) {
-                throw ArgumentError('请填写大于 0 的成本单价与持股数量');
+                throw ArgumentError(buy.kind == AzBuyKind.fund
+                    ? '请填写大于 0 的成本净值与持有份额'
+                    : '请填写大于 0 的成本单价与持股数量');
               }
               for (final String col in <String>[
                 'total_stamp_tax',
@@ -217,27 +219,43 @@ Future<AzEntryDraft?> showAzEntrySheet(
             throw ArgumentError('选择扣款时请先绑定扣款账户');
           }
           if (buy != null) {
+            if (buy.kind == AzBuyKind.fund) {
+              // 基金新买入：份额由软件算，表单只校验三个输入。
+              final double? nav =
+                  double.tryParse(v.text(buy.priceColumn).trim());
+              final double? amount =
+                  double.tryParse(v.text(buy.amountColumn!).trim());
+              final double? ratePct =
+                  double.tryParse(v.text(buy.rateColumn!).trim());
+              if ((nav ?? 0) <= 0 || (amount ?? 0) <= 0) {
+                throw ArgumentError('请填写大于 0 的买入净值与买入金额');
+              }
+              if (ratePct == null || ratePct < 0 || ratePct >= 100) {
+                throw ArgumentError('买入费率须在 0 到 100% 之间');
+              }
+              return;
+            }
+            // 股票新买入：单价与数量必填，佣金非负。
             final double? price =
                 double.tryParse(v.text(buy.priceColumn).trim());
+            final double? qty =
+                double.tryParse(v.text(buy.quantityColumn).trim());
             if ((price ?? 0) <= 0 || (qty ?? 0) <= 0) {
               throw ArgumentError('请填写大于 0 的买入单价与买入数量');
             }
             final double? fee =
-                double.tryParse(v.text(buy.feeColumn).trim());
+                double.tryParse(v.text(buy.feeColumn!).trim());
             if (fee != null && fee < 0) {
               throw ArgumentError('佣金不能为负');
             }
             return;
           }
-          // 汇总列（A5 的 total_cost）由写入口按策略算，表单不重复问；
-          // 其余类型直接看录入金额，避免「开了开关但金额是 0」到 SQL 层才炸。
-          if (policy.subComputed.isEmpty) {
-            final double? d = double.tryParse(
-                v.text(policy.debitAmountColumn).trim());
-            if (d == null || d <= 0) {
-              throw ArgumentError(
-                  '选择扣款时请先填写大于 0 的${_debitAmountLabel(policy)}');
-            }
+          // 其余支持扣款的类型：直接看录入金额，避免到 SQL 层才炸。
+          final double? d =
+              double.tryParse(v.text(policy.debitAmountColumn).trim());
+          if (d == null || d <= 0) {
+            throw ArgumentError(
+                '选择扣款时请先填写大于 0 的${_debitAmountLabel(policy)}');
           }
         }
       : null;
@@ -699,6 +717,140 @@ Future<void> showAzLoanBadDebtSheet(
   );
 }
 
+/// 一次基金「再次买入」的用户输入；份额与成本净值由服务算，不在这里问。
+/// 【所属模块】screens/ledger · 基金交易弹层
+/// 【实现功能】承载买入净值、买入金额、费率与是否扣款，交给 AzFundTradeService 算份额。
+/// 【使用限制】不可变；feeRate 已是小数（5% → 0.05）；不写库。
+/// 【入参与结果】构造收 nav / amount / feeRate / debit / accountId；消费方只读。
+/// 【异常与调用方处理】不抛异常；合法性由弹层 onSubmit 与服务双重校验。
+class AzFundBuyDraft {
+  const AzFundBuyDraft({
+    required this.nav,
+    required this.amount,
+    required this.feeRate,
+    required this.debit,
+    required this.accountId,
+  });
+
+  final double nav;
+  final double amount;
+  final double feeRate;
+  final bool debit;
+  final int? accountId;
+}
+
+const String _kFundNavKey = 'nav';
+const String _kFundAmountKey = 'amount';
+const String _kFundRateKey = 'rate';
+const String _kFundAccountKey = 'accountId';
+const String _kFundDebitKey = 'debit';
+
+/// 基金再次买入：净值、金额、费率、扣款账户与「是否扣款」开关。
+/// 【所属模块】screens/ledger · 基金交易弹层
+/// 【实现功能】收集一次申购参数；默认扣款，关掉则只补登历史买入批次。
+/// 【使用限制】账户候选只给流动资金账户；不写库。
+/// 【入参与结果】收 context / 默认账户 id；取消返回 null。
+/// 【异常与调用方处理】写库异常由 AzFundTradeService 上抛，本弹层只做字段校验。
+Future<AzFundBuyDraft?> showAzFundBuySheet(
+  BuildContext context, {
+  int defaultAccountId = 0,
+}) async {
+  final List<AccountRecord> accounts = context
+      .read<AccountController>()
+      .all
+      .where((AccountRecord a) =>
+          a.deletedAt == null &&
+          !a.archived &&
+          a.kind.dbValue == 'liquid')
+      .toList(growable: false);
+  final FormSheetController controller = FormSheetController();
+  final SheetFormValues? v = await AppSheetShell.show<SheetFormValues>(
+    context,
+    header: SheetHeader(
+      title: '再次买入',
+      centered: true,
+      leading: const SheetCancelAction(),
+      trailing: SheetTextAction(
+        label: '保存',
+        emphasized: true,
+        onTap: controller.submit,
+      ),
+    ),
+    child: FormSheetContent(
+      controller: controller,
+      items: <SheetFormItem>[
+        const SheetFormSingleLineTextItem(
+          key: _kFundNavKey,
+          label: '买入净值',
+          isRequired: true,
+          keyboardType: TextInputType.numberWithOptions(decimal: true),
+          validator: _positive,
+        ),
+        const SheetFormSingleLineTextItem(
+          key: _kFundAmountKey,
+          label: '买入金额',
+          isRequired: true,
+          keyboardType: TextInputType.numberWithOptions(decimal: true),
+          validator: _positive,
+        ),
+        SheetFormSingleLineTextItem(
+          key: _kFundRateKey,
+          label: '买入费率（%）',
+          isRequired: true,
+          initialValue: '0',
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          validator: (String s) {
+            final double? d = double.tryParse(s.trim());
+            if (d == null || d < 0) return '请填不小于 0 的数字';
+            if (d >= 100) return '买入费率须小于 100%';
+            return null;
+          },
+        ),
+        SheetFormCustomItem(
+          key: _kFundAccountKey,
+          label: '扣款账户',
+          initialValue: defaultAccountId > 0 ? defaultAccountId : null,
+          builder: (BuildContext ctx, ValueChanged<Object?> onChanged) =>
+              AzAccountField(
+            accounts: accounts,
+            initial: defaultAccountId > 0 ? defaultAccountId : null,
+            onChanged: onChanged,
+            allowEmpty: true,
+          ),
+        ),
+        const SheetFormToggleItem(
+          key: _kFundDebitKey,
+          label: '从扣款账户扣款',
+          initialValue: true,
+          infoMessage:
+              '关＝只补登一条历史买入批次，不从账户扣款；'
+              '开＝按买入金额从扣款账户出账，成本净值按加权平均重算。',
+        ),
+      ],
+      onSubmit: (SheetFormValues values) async {
+        if (values.flag(_kFundDebitKey) &&
+            values.raw(_kFundAccountKey) is! int) {
+          throw ArgumentError('扣款时请先选择账户');
+        }
+      },
+    ),
+  );
+  if (v == null) return null;
+  final double nav = double.tryParse(v.text(_kFundNavKey).trim()) ?? 0;
+  final double amount = double.tryParse(v.text(_kFundAmountKey).trim()) ?? 0;
+  final double pct = double.tryParse(v.text(_kFundRateKey).trim()) ?? 0;
+  if (nav <= 0 || amount <= 0) return null;
+  return AzFundBuyDraft(
+    nav: nav,
+    amount: amount,
+    feeRate: pct / 100.0,
+    debit: v.flag(_kFundDebitKey),
+    accountId: v.raw(_kFundAccountKey) is int
+        ? v.raw(_kFundAccountKey) as int
+        : null,
+  );
+}
+
 /// 实时价：用户自己填，不联网查询；清空表示暂不估值。
 Future<AzStockActionDraft?> showAzStockPriceSheet(BuildContext context) async {
   final FormSheetController controller = FormSheetController();
@@ -1076,7 +1228,7 @@ List<SheetFormItem> _policyItems(
         label: debitLabel,
         initialValue: debitModeOn,
         onChanged: onDebitChanged,
-        infoMessage: policy.buyMode == null ? null : _kStockDebitTip,
+        infoMessage: policy.buyMode?.debitTip,
       ));
     }
   }
@@ -1091,6 +1243,8 @@ List<SheetFormItem> _policyItems(
 /// 【入参与结果】收策略；返回 String。
 /// 【异常与调用方处理】不抛异常；无匹配字段时返回 amountLabel。
 String _debitAmountLabel(AzTypePolicy policy) {
+  final String? fromBuy = policy.buyMode?.debitAmountLabel;
+  if (fromBuy != null) return fromBuy;
   for (final AzFieldSpec f in policy.fields) {
     if (f.column == policy.debitAmountColumn) return f.label;
   }
@@ -1157,6 +1311,38 @@ String _percentText(double v) {
 }
 
 /// 必填与格式校验：名称非空、必填金额大于 0、百分数不小于 0、整数为非负整数。
+/// 表单即时查重：同类型 + 同代码已存在就拒绝新增（软删行已被 loadAll 过滤）。
+/// 归档行给恢复路径，未归档行引导到该资产下再次买入；写入口另有事务内断言兜底。
+/// 【所属模块】screens/ledger · 新增表单
+/// 【实现功能】从内存快照查重，只做即时提示，不写库。
+/// 【使用限制】只对 codeUnique=true 的类型调用；编辑态不做这一步（写入口排除自身后校验）。
+/// 【入参与结果】收 data / spec / 已 trim 的 code；无返回值，命中即抛 ArgumentError。
+/// 【异常与调用方处理】命中抛 ArgumentError，FormSheetContent 保留弹窗并提示。
+void _assertCodeUniqueInMemory(AzData data, AzTypeSpec spec, String code) {
+  for (final AzRecord r in data.rowsOf(spec.subTable)) {
+    if (r.text('code').trim() != code) continue;
+    final int id = r.intOf('asset_id');
+    if (id <= 0) continue;
+    AzRecord? main;
+    for (final AzRecord m in data.assets) {
+      if (m.id == id && m.text('asset_class') == spec.code) {
+        main = m;
+        break;
+      }
+    }
+    // 主表已软删 / 不属于本类型：不占位。
+    if (main == null) continue;
+    final String name =
+        main.text('name').isEmpty ? '该记录' : main.text('name');
+    if (main.boolOf('archived')) {
+      throw ArgumentError('代码 $code 对应的「$name」已归档，'
+          '可在首页「已归档资产」恢复后继续买入，不需要新增');
+    }
+    throw ArgumentError(
+        '代码 $code 已有「$name」，请到该资产下再次买入，不能用新增');
+  }
+}
+
 String? Function(String)? _validatorOf(AzFieldSpec f) {
   return (String v) {
     final String s = v.trim();

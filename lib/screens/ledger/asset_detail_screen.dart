@@ -17,6 +17,7 @@ import 'package:yuan/components/icons/app_icons.dart';
 import '../../service/core/az_type_policy.dart';
 import '../../service/ledger/az_asset_loan_service.dart';
 import '../../service/ledger/az_controller.dart';
+import '../../service/ledger/az_fund_trade_service.dart';
 import '../../service/ledger/az_stock_trade_service.dart';
 import '../../styles/hero_backgrounds.dart';
 import '../../styles/theme_tokens.dart';
@@ -108,7 +109,9 @@ class AssetDetailScreen extends StatelessWidget {
           actions.add(AppFloatingAction(
             label: '再次买入',
             icon: AppIcons.add,
-            onPressed: () => unawaited(_buyAgain(context, row)),
+            onPressed: () => unawaited(policy?.code == 'A5'
+                ? _buyAgainFund(context, row, sub)
+                : _buyAgain(context, row)),
           ));
           break;
         case 'sell':
@@ -308,6 +311,33 @@ class AssetDetailScreen extends StatelessWidget {
             price: draft.price,
             quantity: draft.quantity,
             fee: draft.fee,
+            debit: draft.debit,
+            accountId: draft.accountId,
+          );
+    } catch (e) {
+      if (context.mounted) {
+        AppFeedback.of(context).error('买入失败：${AppErrorText.of(e)}');
+      }
+    }
+  }
+
+  /// 基金再次买入：弹层收净值 / 金额 / 费率，份额与加权成本由服务算。
+  Future<void> _buyAgainFund(
+    BuildContext context,
+    AzRecord row,
+    AzRecord? sub,
+  ) async {
+    final AzFundBuyDraft? draft = await showAzFundBuySheet(
+      context,
+      defaultAccountId: sub?.intOf('default_account_id') ?? 0,
+    );
+    if (draft == null || !context.mounted) return;
+    try {
+      await context.read<AzFundTradeService>().buyAgain(
+            assetId: row.id,
+            nav: draft.nav,
+            amount: draft.amount,
+            feeRate: draft.feeRate,
             debit: draft.debit,
             accountId: draft.accountId,
           );

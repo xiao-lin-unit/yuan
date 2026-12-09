@@ -67,6 +67,7 @@ class AzFieldSpec {
     this.accountKinds = const <String>{},
     this.assetKinds = const <String>{},
     this.emptyAsNull = false,
+    this.virtual = false,
     this.modes,
   });
 
@@ -83,6 +84,15 @@ class AzFieldSpec {
   /// 金额留空时写 NULL 而不是 '0'。仅用于 DDL「可空但必须 > 0」的列；
   /// 这类列写 '0' 会被 CHECK 约束拒绝，是新增报错的隐蔽来源。
   final bool emptyAsNull;
+
+  /// 动作参数，不是数据库列：表单照常收集进次表 Map，由写入口消费后删除，
+  /// 绝不出现在 INSERT / UPDATE 里。用于「买入金额」这类只参与公式的输入。
+  /// 【所属模块】service/core · 资债类型策略
+  /// 【实现功能】标记虚拟列，使写入口能区分「要落库的列」与「只用来算别的列的动作参数」。
+  /// 【使用限制】column 不得与任何真实 DDL 列同名；必须由 buyMode 消费并移除。
+  /// 【入参与结果】构造默认 false；消费方只读。
+  /// 【异常与调用方处理】不抛异常。
+  final bool virtual;
 
   /// 只在列出的模式下出现；null 表示两种模式都显示（也是编辑时的行为）。
   final Set<AzEntryMode>? modes;
@@ -109,27 +119,55 @@ class AzComputedSpec {
   final List<String> add;
 }
 
-/// 「新买入 / 历史补录」两种模式的成本价计算声明。
+/// 买入公式种类：股票按「单价 × 股数 + 佣金」，基金按「买入金额 − 手续费」反算份额。
 /// 【所属模块】service/core · 资债类型策略
-/// 【实现功能】声明买入单价、成本单价、数量、佣金、总成本各取哪一列；写入口据此按模式算 cost_price 与 total_cost，公式不散在页面里。
-/// 【使用限制】纯数据；列名必须都在同一次表；只有 A4 股票登记。
-/// 【入参与结果】构造收 5 个列名；消费方只读。
-/// 【异常与调用方处理】不抛异常；调用方需自行校验数值 > 0。
+/// 【实现功能】区分两种新买入公式，补录分支（当前价空则回落成本价）两者共用。
+/// 【使用限制】不可变；新增公式必须同步改 AzWriteController._applyBuyMode 的分派。
+/// 【入参与结果】无入参；消费方按枚举分派。
+/// 【异常与调用方处理】不抛异常。
+enum AzBuyKind { stock, fund }
+
+/// 「新买入 / 历史补录」两种模式的计算声明。
+/// 【所属模块】service/core · 资债类型策略
+/// 【实现功能】声明股票 / 基金各自取哪一列算成本单价、数量与总成本；公式集中在 AzWriteController._applyBuyMode，页面不重算。
+/// 【使用限制】纯数据；列名必须在同一次表；只有 A4 股票 / A5 基金登记。
+/// 【入参与结果】构造收列名、公式种类与可选文案；消费方只读。
+/// 【异常与调用方处理】不抛异常；调用方需自行校验数值 > 0 与费率 < 1。
 class AzBuyModeSpec {
   const AzBuyModeSpec({
     required this.priceColumn,
     required this.costPriceColumn,
     required this.quantityColumn,
-    required this.feeColumn,
+    this.feeColumn,
     required this.totalCostColumn,
+    this.kind = AzBuyKind.stock,
+    this.amountColumn,
+    this.rateColumn,
+    this.debitAmountLabel,
+    this.debitTip,
   });
 
-  /// 新买入时用户填的「买入单价」；补录时是「当前单价」（空则回落成本单价）。
+  /// 新买入时用户填的「买入单价 / 当前净值」；补录时是「当前单价 / 当前净值」（空则回落成本单价 / 成本净值）。
   final String priceColumn;
   final String costPriceColumn;
   final String quantityColumn;
-  final String feeColumn;
+
+  /// 股票佣金列（元）；基金按费率算手续费，不填。
+  final String? feeColumn;
   final String totalCostColumn;
+  final AzBuyKind kind;
+
+  /// 基金新买入的「买入金额」虚拟列（不是 DDL 列），写入口消费后删除。
+  final String? amountColumn;
+
+  /// 基金费率列（REAL，写 0.05 表示 5%）。
+  final String? rateColumn;
+
+  /// 「是否扣款」开关里的金额称呼；股票不传沿用类型的 amountLabel。
+  final String? debitAmountLabel;
+
+  /// 「是否扣款」开关的 ⓘ 说明：两种模式各代表什么业务动作。
+  final String? debitTip;
 }
 
 /// 一个具体类型的界面与写入策略。
@@ -151,6 +189,7 @@ class AzTypePolicy {
     this.subDefaults = const <String, Object?>{},
     this.subComputed = const <AzComputedSpec>[],
     this.buyMode,
+    this.codeUnique = false,
     this.chargeAccount = false,
     this.debitAccountColumn = 'link_account_id',
     this.debitAmountColumn = 'total_cost',
@@ -183,6 +222,14 @@ class AzTypePolicy {
   /// 「新买入 / 历史补录」的成本价计算声明；null 表示不区分模式。
   /// 登记后 subComputed 不再负责 total_cost，两者不会重复写同一列。
   final AzBuyModeSpec? buyMode;
+
+  /// 代码是否参与「同类型同码禁止二次新增」校验（股票 / 基金）。
+  /// 【所属模块】service/core · 资债类型策略
+  /// 【实现功能】声明该类型的 code 列必填且唯一；表单与写入口按此标记查重，软删不占位、归档提示恢复。
+  /// 【使用限制】纯标记；登记的类型次表必须有 code 列，且表单字段 required=true。
+  /// 【入参与结果】构造默认 false；消费方只读。
+  /// 【异常与调用方处理】不抛异常。
+  final bool codeUnique;
 
   /// 新增时是否允许「本次从绑定账户扣款」。只在新建表单出现，编辑不重扣。
   /// 打开后表单会在 [debitAccountColumn] 下方渲染一个开关，写入口按
@@ -315,13 +362,17 @@ class AzTypePolicies {
     //  · 补录    current_price 留空时回落 cost_price；
     //            total_cost = cost_price × 数量；不写账户流水。
     // 补录要问已缴税与已确认收入；首次买入还没有这些，不显示。
-    buyMode: AzBuyModeSpec(
+    buyMode: const AzBuyModeSpec(
       priceColumn: 'current_price',
       costPriceColumn: 'cost_price',
       quantityColumn: 'total_quantity',
       feeColumn: 'total_commission',
       totalCostColumn: 'total_cost',
+      debitTip:
+          '关＝历史买入补录：只登记已有持仓，不从股票账户扣款，也不写账户流水。'
+          '开＝首次买入：按买入单价、数量、手续费算出成本价，并从绑定的投资账户扣款。',
     ),
+    codeUnique: true,
     chargeAccount: true,
     debitAccountColumn: 'link_account_id',
     debitAmountColumn: 'total_cost',
@@ -360,7 +411,12 @@ class AzTypePolicies {
         kind: AzFieldKind.multiline,
         onMain: true,
       ),
-      AzFieldSpec(column: 'code', label: '证券代码', kind: AzFieldKind.text),
+      AzFieldSpec(
+        column: 'code',
+        label: '证券代码',
+        kind: AzFieldKind.text,
+        required: true,
+      ),
       // ── 历史买入补录（不扣款）：数量、成本、已缴税、已确认收入 ──
       AzFieldSpec(
         column: 'cost_price',
@@ -426,29 +482,45 @@ class AzTypePolicies {
   );
 
 
+  /// 基金新增两种模式（与股票同源，公式由 buyMode 声明，页面不重算）：
+  ///  · 补录：填成本净值 / 份额 / 确认收入；当前净值留空回落成本净值；
+  ///          total_cost = 成本净值 × 份额；不写账户流水。
+  ///  · 新买入：手续费 = 买入金额 × 费率；份额 =（买入金额 − 手续费）/ 当前净值；
+  ///          cost_nav = 买入金额 / 份额（手续费摊入成本净值）；total_cost = 买入金额。
+  ///  买入金额是虚拟列，只参与公式、不落库；费率写小数（5% → 0.05）。
   static const AzTypePolicy _a5 = AzTypePolicy(
     code: 'A5',
     label: '基金',
     iconKey: 'finance',
     amountLabel: '持仓成本',
     currentValueLabel: '当前市值',
-    // 与股票同源的问题：quantity / cost_nav 原先被 subDefaults 写成 '0'，
-    // 违反 CHECK (> 0)；current_nav / quantity / cost_nav 三列都是
-    // NOT NULL 且 > 0，必须让用户填，不能靠 0 兜底。
-    subComputed: <AzComputedSpec>[
-      AzComputedSpec('total_cost', <String>['cost_nav', 'quantity']),
-    ],
+    // 不再用 subComputed 算 total_cost：两种模式统一由 buyMode 算，
+    // 避免「补录用乘法、新买入用金额」两套公式互相覆盖。
+    buyMode: const AzBuyModeSpec(
+      kind: AzBuyKind.fund,
+      priceColumn: 'current_nav',
+      costPriceColumn: 'cost_nav',
+      quantityColumn: 'quantity',
+      totalCostColumn: 'total_cost',
+      amountColumn: '_fundBuyAmount',
+      rateColumn: 'fee_rate',
+      debitAmountLabel: '买入金额',
+      debitTip:
+          '关＝历史持有补录：填成本净值、份额与确认收入，不从账户扣款，也不写账户流水。'
+          '开＝首次买入：按买入金额、当前净值与买入费率算出份额和成本净值，'
+          '并从默认扣款账户扣款。',
+    ),
+    codeUnique: true,
     infoColumns: <String>[
       'code', 'current_nav', 'quantity', 'cost_nav', 'total_cost',
-      'has_lock_period',
+      'confirmed_income', 'fee_rate', 'has_lock_period',
     ],
-    // 「是否扣款」是新增动作开关，不是数据库列；
-    // 选了才走账户侧 asset_buy 出账，与资产主次表同事务。
+    // 「是否扣款」是新增动作开关，不是数据库列；选了才同事务写账户 asset_buy。
     chargeAccount: true,
     debitAccountColumn: 'default_account_id',
     debitAmountColumn: 'total_cost',
     debitDefaultOn: true,
-    actions: <String>['edit', 'archive', 'delete'],
+    actions: <String>['edit', 'buyAgain', 'archive', 'delete'],
     fields: <AzFieldSpec>[
       AzFieldSpec(
         column: 'name',
@@ -478,41 +550,71 @@ class AzTypePolicies {
         kind: AzFieldKind.multiline,
         onMain: true,
       ),
-      AzFieldSpec(column: 'code', label: '基金代码', kind: AzFieldKind.text),
+      AzFieldSpec(
+        column: 'code',
+        label: '基金代码',
+        kind: AzFieldKind.text,
+        required: true,
+      ),
       AzFieldSpec(
         column: 'default_account_id',
         label: '默认扣款账户',
         kind: AzFieldKind.account,
         accountKinds: <String>{'liquid'},
       ),
+      // ── 历史持有补录（不扣款）：成本净值、份额、当前净值、确认收入 ──
       AzFieldSpec(
-        column: 'current_nav',
-        label: '当前净值',
+        column: 'cost_nav',
+        label: '成本净值',
         kind: AzFieldKind.money,
         required: true,
+        modes: <AzEntryMode>{AzEntryMode.backfill},
       ),
       AzFieldSpec(
         column: 'quantity',
         label: '持有份额',
         kind: AzFieldKind.money,
         required: true,
+        modes: <AzEntryMode>{AzEntryMode.backfill},
       ),
       AzFieldSpec(
-        column: 'cost_nav',
-        label: '成本净值',
+        column: 'current_nav',
+        label: '当前净值',
         kind: AzFieldKind.money,
-        required: true,
-      ),
-      AzFieldSpec(
-        column: 'total_redemption_fee',
-        label: '累计赎回费',
-        kind: AzFieldKind.money,
+        emptyAsNull: true,
+        modes: <AzEntryMode>{AzEntryMode.backfill},
       ),
       AzFieldSpec(
         column: 'confirmed_income',
         label: '确认收入',
         kind: AzFieldKind.money,
+        modes: <AzEntryMode>{AzEntryMode.backfill},
       ),
+      // ── 新买入（扣款）：净值、买入金额、费率；份额由软件算 ──────
+      AzFieldSpec(
+        column: 'current_nav',
+        label: '买入净值',
+        kind: AzFieldKind.money,
+        required: true,
+        modes: <AzEntryMode>{AzEntryMode.newBuy},
+      ),
+      AzFieldSpec(
+        column: '_fundBuyAmount',
+        label: '买入金额',
+        kind: AzFieldKind.money,
+        required: true,
+        virtual: true,
+        modes: <AzEntryMode>{AzEntryMode.newBuy},
+      ),
+      AzFieldSpec(
+        column: 'fee_rate',
+        label: '买入费率（%）',
+        kind: AzFieldKind.percent,
+        required: true,
+        defaultValue: '0',
+        modes: <AzEntryMode>{AzEntryMode.newBuy},
+      ),
+      // 封闭期是产品属性，与买入时点无关，两种模式都可选填。
       AzFieldSpec(
         column: 'has_lock_period',
         label: '是否有封闭期',

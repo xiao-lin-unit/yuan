@@ -278,7 +278,7 @@ class AzDb implements DbModule {
   id                INTEGER PRIMARY KEY AUTOINCREMENT,
   asset_id          INTEGER NOT NULL UNIQUE,
   -- 数据：新增录入
-  code              TEXT    NOT NULL DEFAULT '',  -- 同码禁止二次新增；与 A4（股票）/ A5（基金）一致
+  code              TEXT    NOT NULL DEFAULT '',  -- 产品代码，选填；不参与同码查重
   invest_amount     TEXT    NOT NULL CHECK (CAST(invest_amount AS REAL) > 0),  -- 投入金额
   due_at            INTEGER,  -- 到期日
   cycle_value       REAL    CHECK (cycle_value IS NULL OR cycle_value > 0),  -- 周期数值，如 6 / 1

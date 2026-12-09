@@ -123,12 +123,12 @@ class AzWriteController {
   /// 【异常与调用方处理】不抛异常。
   final AzAssetLoanService loanService;
 
-  /// 按「新买入 / 历史补录」模式算股票的成本单价与总成本。
+  /// 按「新买入 / 历史补录」模式算股票 / 基金的成本价、份额与总成本。
   /// 【所属模块】service/ledger · 资债写入口
-  /// 【实现功能】新买入：cost_price =（买入单价 × 数量 + 佣金）/ 数量，total_cost = 买入单价 × 数量 + 佣金；补录：current_price 留空回落 cost_price，total_cost = cost_price × 数量。
-  /// 【使用限制】只作用于登记了 buyMode 的类型；编辑时只重算 total_cost，不改当前单价；数值校验失败抛错让整个事务回滚。
+  /// 【实现功能】股票新买入 cost_price =（买入单价 × 数量 + 佣金）/ 数量；基金新买入份额 =（买入金额 − 买入金额 × 费率）/ 净值、cost_nav = 买入金额 / 份额；两者补录时当前价留空回落成本价，total_cost 按各自公式算；虚拟列在返回前删除。
+  /// 【使用限制】只作用于登记了 buyMode 的类型；编辑时只重算 total_cost，不改当前价；数值校验失败抛错让整个事务回滚。
   /// 【入参与结果】收 spec / subValues / newBuy / 可选 existing 与 forEdit；返回补齐后的新 Map。
-  /// 【异常与调用方处理】单价、数量、成本价 <= 0 或佣金为负抛 ArgumentError；不吞异常。
+  /// 【异常与调用方处理】单价、数量、成本价、净值、金额 <= 0，佣金为负，费率 >= 100% 均抛 ArgumentError；不吞异常。
   Map<String, Object?> _applyBuyMode(
     AzTypeSpec spec,
     Map<String, Object?> sub, {
@@ -136,15 +136,61 @@ class AzWriteController {
     AzRecord? existing,
     bool forEdit = false,
   }) {
-    final AzBuyModeSpec? buy = AzTypePolicies.maybeOf(spec.code)?.buyMode;
-    if (buy == null) return sub;
+    final AzTypePolicy? policy = AzTypePolicies.maybeOf(spec.code);
+    final AzBuyModeSpec? buy = policy?.buyMode;
+    // 虚拟列只参与公式，绝不能出现在 INSERT / UPDATE 里。
+    final Map<String, Object?> cleaned = <String, Object?>{...sub};
+    if (policy != null) {
+      for (final AzFieldSpec f in policy.fields) {
+        if (f.virtual) cleaned.remove(f.column);
+      }
+    }
+    if (buy == null) return cleaned;
+    // base 保留原始 sub（含虚拟列）供公式读取；写库用 cleaned。
     final Map<String, Object?> base = <String, Object?>{
       if (existing != null) ...existing.fields,
       ...sub,
     };
+    final Map<String, Object?> out = <String, Object?>{...cleaned};
+
+    if (buy.kind == AzBuyKind.fund) {
+      final double nav = _asNum(base[buy.priceColumn]);
+      if (nav <= 0) throw ArgumentError('买入净值必须大于 0');
+      if (newBuy) {
+        final double amount = _asNum(base[buy.amountColumn]);
+        final double rate = _asNum(base[buy.rateColumn]);
+        if (amount <= 0) throw ArgumentError('买入金额必须大于 0');
+        if (rate < 0 || rate >= 1) {
+          throw ArgumentError('买入费率须小于 100%');
+        }
+        // 手续费 = 买入金额 × 费率；份额 =（买入金额 − 手续费）/ 净值。
+        // 成本净值 = 买入金额 / 份额（手续费摊入成本），总成本 = 买入金额。
+        final double fee = amount * rate;
+        final double qty = (amount - fee) / nav;
+        if (qty <= 0) throw ArgumentError('买入金额扣完手续费后买不到份额');
+        out[buy.quantityColumn] = qty;
+        out[buy.costPriceColumn] = _numText(amount / qty, 6);
+        out[buy.totalCostColumn] = _numText(amount, 2);
+      } else {
+        final double cost = _asNum(base[buy.costPriceColumn]);
+        final double qty = _asNum(base[buy.quantityColumn]);
+        if (cost <= 0) throw ArgumentError('成本净值必须大于 0');
+        if (qty <= 0) throw ArgumentError('持有份额必须大于 0');
+        final Object? current = base[buy.priceColumn];
+        // 没填当前净值 → 用成本净值。基金 current_nav 是 NOT NULL，
+        // 编辑时清空也必须回落，否则 CHECK 会拒绝整笔保存。
+        if (current == null || current.toString().trim().isEmpty) {
+          out[buy.priceColumn] = _numText(cost, 6);
+        }
+        out[buy.totalCostColumn] = _numText(cost * qty, 2);
+      }
+      return out;
+    }
+
+    // 股票：新买入 cost_price =（买入单价 × 数量 + 佣金）/ 数量；
+    // 补录 current_price 留空回落 cost_price。
     final double qty = _asNum(base[buy.quantityColumn]);
     if (qty <= 0) throw ArgumentError('买入数量必须大于 0');
-    final Map<String, Object?> out = <String, Object?>{...sub};
     if (newBuy) {
       final double price = _asNum(base[buy.priceColumn]);
       final double fee = _asNum(base[buy.feeColumn]);
@@ -157,7 +203,6 @@ class AzWriteController {
       final double cost = _asNum(base[buy.costPriceColumn]);
       if (cost <= 0) throw ArgumentError('成本单价必须大于 0');
       final Object? current = base[buy.priceColumn];
-      // 补录时没填当前单价 → 用成本单价；编辑时不擅自补，保留 NULL 语义。
       if (!forEdit &&
           (current == null || current.toString().trim().isEmpty)) {
         out[buy.priceColumn] = _numText(cost, 6);
@@ -204,6 +249,48 @@ class AzWriteController {
       out[c.column] = v.toStringAsFixed(2);
     }
     return out;
+  }
+
+  /// 股票 / 基金：同类型 + 同代码只允许一条未删除记录（IF-Z10 / 要-14）。
+  /// 【所属模块】service/ledger · 资债写入口
+  /// 【实现功能】在事务内查该类型次表的 code，再回主表确认未软删；归档行提示可恢复，软删行不占位；excludeId 用于编辑排除自身。
+  /// 【使用限制】必须在 uow.run 事务内、真正写库之前调用；只作用于 A4 / A5；页面即时提示另有内存快照版本，不替代本断言。
+  /// 【入参与结果】收 txn / spec / 原始 code 值 / 可选 excludeId；返回 Future<void>，无异常即可写。
+  /// 【异常与调用方处理】代码为空抛 ArgumentError；命中未归档抛 StateError「到该资产下再次买入」；命中归档抛 StateError「恢复后继续买入」；SQL 异常上抛并整体回滚。
+  Future<void> _assertCodeUniqueIn(
+    DatabaseExecutor txn,
+    AzTypeSpec spec,
+    Object? rawCode, {
+    int? excludeId,
+  }) async {
+    if (AzTypePolicies.maybeOf(spec.code)?.codeUnique != true) return;
+    final String code = (rawCode ?? '').toString().trim();
+    if (code.isEmpty) throw ArgumentError('请填写代码');
+    final List<Map<String, Object?>> subs = await txn.query(
+      spec.subTable,
+      columns: <String>['asset_id'],
+      where: "TRIM(code) = ? AND code <> ''",
+      whereArgs: <Object?>[code],
+    );
+    for (final Map<String, Object?> s in subs) {
+      final int id = (s['asset_id'] as num?)?.toInt() ?? 0;
+      if (id <= 0 || id == excludeId) continue;
+      final List<Map<String, Object?>> mains = await txn.query(
+        'az_assets',
+        columns: <String>['name', 'archived'],
+        where: 'id = ? AND asset_class = ? AND deleted_at IS NULL',
+        whereArgs: <Object?>[id, spec.code],
+        limit: 1,
+      );
+      if (mains.isEmpty) continue;
+      final String name = (mains.first['name'] as String?) ?? '该记录';
+      if ((mains.first['archived'] as int? ?? 0) == 1) {
+        throw StateError(
+            '代码 $code 对应的「$name」已归档，可在首页「已归档资产」恢复后继续买入，不需要新增');
+      }
+      throw StateError(
+          '代码 $code 已有「$name」，请到该资产下再次买入，不能用新增');
+    }
   }
 
   static double _asNum(Object? v) {
@@ -269,6 +356,9 @@ class AzWriteController {
         // 落库前由策略声明算出；扣款金额读的就是这里算好的 total_cost。
         effSub = _applyComputed(spec, effSub);
         effSub = _applyBuyMode(spec, effSub, newBuy: debitFromAccount);
+        // 股票 / 基金：同类型 + 同代码只允许存在一条未删除记录。
+        // 归档行仍是有效记录，提示恢复；软删行不占位。
+        await _assertCodeUniqueIn(txn, spec, effSub['code']);
         final Map<String, Object?> mainInput = <String, Object?>{
           ...effMain,
           spec.discriminatorColumn: spec.code,
@@ -342,34 +432,61 @@ class AzWriteController {
           spec.subTable,
           _stamp(<String, Object?>{...effSub, fk: newId}, isMain: false),
         );
-        // 股票两种新增模式都落一条买入批次：FIFO 卖出与红利税归属才有
-        // 消耗对象。补录批次价＝成本单价、费用 0；首次买入批次价＝买入单价、
-        // 费用＝佣金。两者金额都等于刚算出的 total_cost。
+        // 股票 / 基金两种新增模式都落一条买入批次，作为日后卖出分摊与
+        // 红利税归属的消耗对象；补录批次费用为 0，新买入批次记实际费用。
         final AzTypePolicy? azPolicy = AzTypePolicies.maybeOf(spec.code);
         if (azPolicy?.buyMode != null) {
           final AzBuyModeSpec buy = azPolicy!.buyMode!;
           final bool isNewBuy = debitFromAccount;
           final int now = DateTime.now().millisecondsSinceEpoch;
-          await dao.insert(
-            txn,
-            'az_asset_stock_buy',
-            <String, Object?>{
-              'asset_id': newId,
-              'sub_asset_id': subId,
-              'buy_price': _numText(
-                  _asNum(effSub[isNewBuy
-                      ? buy.priceColumn
-                      : buy.costPriceColumn]),
-                  6),
-              'buy_quantity': effSub[buy.quantityColumn],
-              'remaining_quantity': effSub[buy.quantityColumn],
-              'buy_fee': isNewBuy ? (effSub[buy.feeColumn] ?? '0') : '0',
-              'sell_state': 'unsold',
-              'created_at': now,
-              'updated_at': now,
-              'revision': 1,
-            },
-          );
+          if (buy.kind == AzBuyKind.fund) {
+            await dao.insert(
+              txn,
+              'az_asset_fund_buy',
+              <String, Object?>{
+                'asset_id': newId,
+                'sub_asset_id': subId,
+                'buy_nav': _numText(
+                    _asNum(effSub[isNewBuy
+                        ? buy.priceColumn
+                        : buy.costPriceColumn]),
+                    6),
+                'buy_quantity': effSub[buy.quantityColumn],
+                'buy_fee_rate': isNewBuy
+                    ? (effSub[buy.rateColumn] ?? 0)
+                    : 0,
+                'debit_account_id': isNewBuy && debitAccountId > 0
+                    ? debitAccountId
+                    : null,
+                'created_at': now,
+                'updated_at': now,
+                'revision': 1,
+              },
+            );
+          } else {
+            await dao.insert(
+              txn,
+              'az_asset_stock_buy',
+              <String, Object?>{
+                'asset_id': newId,
+                'sub_asset_id': subId,
+                'buy_price': _numText(
+                    _asNum(effSub[isNewBuy
+                        ? buy.priceColumn
+                        : buy.costPriceColumn]),
+                    6),
+                'buy_quantity': effSub[buy.quantityColumn],
+                'remaining_quantity': effSub[buy.quantityColumn],
+                'buy_fee': isNewBuy
+                    ? (effSub[buy.feeColumn] ?? '0')
+                    : '0',
+                'sell_state': 'unsold',
+                'created_at': now,
+                'updated_at': now,
+                'revision': 1,
+              },
+            );
+          }
         }
         // A3 计息借款：G9 只允许在「新建」这一时机写第一条月息，
         // 之后的每一条都由还款动作触发，不按月定时生成、不预排整年。
@@ -437,6 +554,10 @@ class AzWriteController {
   ) async {
     await uow.run(
       (DatabaseExecutor txn) async {
+        if (subValues.containsKey('code')) {
+          await _assertCodeUniqueIn(txn, spec, subValues['code'],
+              excludeId: id);
+        }
         await dao.update(txn, spec.mainTable, id,
             <String, Object?>{...mainValues, 'updated_at': DateTime.now().millisecondsSinceEpoch});
         if (subValues.isNotEmpty) {

@@ -20,6 +20,7 @@ import 'package:yuan/service/core/uniqueness_service.dart';
 import 'package:yuan/service/core/unit_of_work.dart';
 import 'package:yuan/service/image/image_service.dart';
 import 'package:yuan/service/ledger/az_asset_loan_service.dart';
+import 'package:yuan/service/ledger/az_fund_trade_service.dart';
 import 'package:yuan/service/ledger/az_repayment_service.dart';
 import 'package:yuan/service/ledger/az_stock_trade_service.dart';
 
@@ -154,6 +155,14 @@ class Services {
       refreshAccounts: (int id) =>
           accountController.refresh(touched: <int>{id}),
     );
+    final azFundTrade = AzFundTradeService(
+      uow: uow,
+      dao: azDao,
+      catalog: azController,
+      ledger: accountLedger,
+      refreshAccounts: (int id) =>
+          accountController.refresh(touched: <int>{id}),
+    );
     final azRepayment = AzRepaymentService(
       uow: uow,
       azWrite: azWrite,
@@ -189,6 +198,7 @@ class Services {
       Provider<ImageTransaction>.value(value: imageTx),
       Provider<AzRepaymentService>.value(value: azRepayment),
       Provider<AzStockTradeService>.value(value: azStockTrade),
+      Provider<AzFundTradeService>.value(value: azFundTrade),
       Provider<AzAssetLoanService>.value(value: azLoan),
     ];
   }
