@@ -118,7 +118,9 @@ class AssetDetailScreen extends StatelessWidget {
           actions.add(AppFloatingAction(
             label: '卖出',
             icon: AppIcons.transfer,
-            onPressed: () => unawaited(_sell(context, row, sub)),
+            onPressed: () => unawaited(policy?.code == 'A5'
+                ? _sellFund(context, row, sub, data)
+                : _sell(context, row, sub)),
           ));
           break;
         case 'repay':
@@ -224,6 +226,26 @@ class AssetDetailScreen extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacingSpec.gapXl),
               _StockTradeHistory(
+                data: data,
+                assetId: row.id,
+                sub: sub,
+              ),
+              const SizedBox(height: AppSpacingSpec.gapMd),
+            ] else if (spec.code == 'A5' && sub != null) ...<Widget>[
+              AppFunctionSection(
+                title: '持仓概览',
+                actionLabel: '更新当前净值',
+                onAction: () => unawaited(_updateNav(context, row, sub)),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
+                  child: AppInfoGrid(items: _fundOverviewItems(sub)),
+                ),
+              ),
+              const SizedBox(height: AppSpacingSpec.gapXl),
+              _FundCostSection(sub: sub),
+              const SizedBox(height: AppSpacingSpec.gapXl),
+              _FundTradeHistory(
                 data: data,
                 assetId: row.id,
                 sub: sub,
@@ -388,6 +410,70 @@ class AssetDetailScreen extends StatelessWidget {
       await context.read<AzStockTradeService>().updateCurrentPrice(
             assetId: row.id,
             price: draft.price > 0 ? draft.price : null,
+          );
+    } catch (e) {
+      if (context.mounted) {
+        AppFeedback.of(context).error('保存失败：${AppErrorText.of(e)}');
+      }
+    }
+  }
+
+  /// 基金卖出：先按买入批次算好「本次最多可卖多少份」和封闭期提示，
+  /// 再把参数交给唯一交易服务；页面不碰 FIFO、事务与账户流水。
+  Future<void> _sellFund(
+    BuildContext context,
+    AzRecord row,
+    AzRecord? sub,
+    AzData data,
+  ) async {
+    if (sub == null) return;
+    final AzFundSellable sellable = _fundSellableOf(data, row.id, sub);
+    String lockHint = '';
+    if (sellable.locked > 0) {
+      final String when = sellable.nextUnlockAt == null
+          ? ''
+          : _date(sellable.nextUnlockAt!.millisecondsSinceEpoch);
+      lockHint = '还有 ${_qty(sellable.locked)} 份在封闭期内'
+          '${when.isEmpty ? '' : '，最近解锁日 $when'}；'
+          '先买先卖，本次最多可卖 ${_qty(sellable.quantity)} 份。';
+    }
+    final AzFundSellDraft? draft = await showAzFundSellSheet(
+      context,
+      defaultAccountId: sub.intOf('default_account_id'),
+      sellable: sellable.quantity,
+      lockHint: lockHint,
+    );
+    if (draft == null || !context.mounted) return;
+    try {
+      await context.read<AzFundTradeService>().sell(
+            assetId: row.id,
+            nav: draft.nav,
+            quantity: draft.quantity,
+            redemptionFee: draft.fee,
+            accountId: draft.accountId,
+          );
+    } catch (e) {
+      if (context.mounted) {
+        AppFeedback.of(context).error('卖出失败：${AppErrorText.of(e)}');
+      }
+    }
+  }
+
+  /// 当前净值由用户自己填，不联网查询；基金列不允许清空，必须大于 0。
+  Future<void> _updateNav(
+    BuildContext context,
+    AzRecord row,
+    AzRecord sub,
+  ) async {
+    final double? nav = await showAzFundNavSheet(
+      context,
+      currentNav: sub.money('current_nav'),
+    );
+    if (nav == null || !context.mounted) return;
+    try {
+      await context.read<AzFundTradeService>().updateCurrentNav(
+            assetId: row.id,
+            nav: nav,
           );
     } catch (e) {
       if (context.mounted) {
@@ -779,6 +865,314 @@ String _date(int ms) {
   final DateTime d = DateTime.fromMillisecondsSinceEpoch(ms);
   String two(int n) => n.toString().padLeft(2, '0');
   return '${d.year}-${two(d.month)}-${two(d.day)}';
+}
+
+// ── A5 基金专属展示 ────────────────────────────────────────────────
+//
+// 成本净值 cost_nav 只在买入（含补录）时重算，卖出与改当前净值都不动它；
+// 当前市值 = 当前净值 × 持有份额，浮动盈亏 =（当前净值 − 成本净值）× 份额。
+// 「成本净值怎么算」一节把软件里全部写 cost_nav 的入口逐条摊开给用户看。
+
+/// 基金持仓概览：成本净值 / 当前净值 / 份额 / 市值 / 浮盈 / 收益 / 费用。
+/// 【所属模块】screens/ledger · 详情
+/// 【实现功能】把基金次表换算成持仓概览，并带出成本净值的当前等式。
+/// 【使用限制】只读；清仓后份额为 0 时市值与浮盈按 0 展示。
+/// 【入参与结果】收次表记录；返回 List<AppInfoItem>。
+/// 【异常与调用方处理】不抛异常；非法数值按 0 处理。
+List<AppInfoItem> _fundOverviewItems(AzRecord sub) {
+  final double qty = sub.money('quantity');
+  final double cost = sub.money('cost_nav');
+  final double nav = sub.money('current_nav');
+  final double total = sub.money('total_cost');
+  return <AppInfoItem>[
+    AppInfoItem(label: '成本净值', value: MoneyFormat.yuan(cost)),
+    AppInfoItem(label: '当前净值', value: MoneyFormat.yuan(nav)),
+    AppInfoItem(label: '持有份额', value: _qty(qty)),
+    AppInfoItem(label: '当前市值', value: MoneyFormat.yuan(nav * qty)),
+    AppInfoItem(
+      label: '浮动盈亏',
+      value: MoneyFormat.yuan((nav - cost) * qty),
+    ),
+    AppInfoItem(
+      label: '成本净值计算',
+      value: qty <= 1e-9
+          ? '已清仓 · 成本净值保留 ${MoneyFormat.yuan(cost)}'
+          : '${MoneyFormat.yuan(total)} ÷ ${_qty(qty)} 份 = '
+              '${MoneyFormat.yuan(cost)}',
+    ),
+    AppInfoItem(
+      label: '确认收入',
+      value: MoneyFormat.yuan(sub.money('confirmed_income')),
+    ),
+    AppInfoItem(
+      label: '累计赎回费',
+      value: MoneyFormat.yuan(sub.money('total_redemption_fee')),
+    ),
+  ];
+}
+
+/// 成本净值怎么算：把软件里全部会写 cost_nav 的入口与当前代入值摊开。
+/// 【所属模块】screens/ledger · 详情
+/// 【实现功能】只读展示四条口径（补录 / 首次买入 / 再次买入 / 卖出与改净值不重算）与当前等式。
+/// 【使用限制】纯展示，不写库、不推演未来收益；文案与 AzFundTradeService 的公式一一对应。
+/// 【入参与结果】构造收次表记录；build 返回 AppFunctionSection。
+/// 【异常与调用方处理】不抛异常。
+class _FundCostSection extends StatelessWidget {
+  const _FundCostSection({required this.sub});
+
+  final AzRecord sub;
+
+  @override
+  Widget build(BuildContext context) {
+    final double qty = sub.money('quantity');
+    final double cost = sub.money('cost_nav');
+    final double total = sub.money('total_cost');
+    final List<String> lines = <String>[
+      '当前：总成本 ${MoneyFormat.yuan(total)} ÷ 持有份额 ${_qty(qty)} 份'
+          ' = 成本净值 ${MoneyFormat.yuan(cost)}',
+      '历史补录：成本净值 = 填写的成本净值；总成本 = 成本净值 × 份额。',
+      '首次买入：份额 =（买入金额 − 买入金额 × 费率）÷ 买入净值；'
+          '成本净值 = 买入金额 ÷ 份额（手续费摊进成本）。',
+      '再次买入：成本净值 =（原总成本 + 买入金额）÷（原份额 + 本次份额）。',
+      '卖出 / 更新当前净值：成本净值不重算；'
+          '卖出只按它结转总成本，当前净值由「更新当前净值」单独改。',
+    ];
+    if (qty <= 1e-9) {
+      lines.insert(1, '已清仓：份额为 0，成本净值保留为最后一次买入的'
+          '加权成本，不代表仍有持仓。');
+    }
+    return AppFunctionSection(
+      title: '成本净值怎么算',
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            for (final String line in lines) ...<Widget>[
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacingSpec.gapXs),
+                child: Text(line, style: context.appText.caption),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 从内存快照算「本次最多可卖多少份」：与事务内服务用同一个纯函数。
+/// 老数据没有买入批次时补一条虚拟批次（不写库），让可卖份额 = 持有份额。
+/// 【所属模块】screens/ledger · 详情
+/// 【实现功能】组装 AzFundBatchView 列表并调用 azFundSellableOf，供卖出弹层提示上限。
+/// 【使用限制】只读；不写库；批次按 id 升序。
+/// 【入参与结果】收 data / assetId / 次表记录；返回 AzFundSellable。
+/// 【异常与调用方处理】不抛异常；缺列按 0 处理。
+AzFundSellable _fundSellableOf(AzData data, int assetId, AzRecord sub) {
+  final Map<int, double> soldByBuy = <int, double>{};
+  for (final AzRecord r in data.rowsOf('az_asset_fund_sell_fill')) {
+    if (r.intOf('asset_id') != assetId) continue;
+    final int buyId = r.intOf('buy_id');
+    soldByBuy[buyId] = (soldByBuy[buyId] ?? 0) + r.money('quantity');
+  }
+  final List<AzFundBatchView> batches = <AzFundBatchView>[];
+  for (final AzRecord r in data.rowsOf('az_asset_fund_buy')) {
+    if (r.intOf('asset_id') != assetId) continue;
+    batches.add(AzFundBatchView(
+      id: r.id,
+      nav: r.money('buy_nav'),
+      quantity: r.money('buy_quantity'),
+      feeRate: r.money('buy_fee_rate'),
+      createdAt: r.intOf('created_at'),
+      sold: soldByBuy[r.id] ?? 0,
+    ));
+  }
+  batches.sort((AzFundBatchView a, AzFundBatchView b) => a.id.compareTo(b.id));
+  if (batches.isEmpty && sub.money('quantity') > 0) {
+    batches.add(AzFundBatchView(
+      id: -1,
+      nav: sub.money('cost_nav'),
+      quantity: sub.money('quantity'),
+      feeRate: 0,
+      createdAt: sub.intOf('created_at'),
+      sold: 0,
+    ));
+  }
+  return azFundSellableOf(
+    batches: batches,
+    hasLock: sub.intOf('has_lock_period') == 1,
+    lockValue: sub.money('lock_value'),
+    lockUnit: sub.text('lock_unit'),
+    now: DateTime.now(),
+  );
+}
+
+/// 汇总一只基金的全部交易：买入批次、卖出记录、分红记录，按时间倒序。
+/// 新增基金时写入的第一条买入批次就在这里出现；旧数据无批次时补一条「新增录入」。
+/// 【所属模块】screens/ledger · 详情
+/// 【实现功能】从共享账本三张基金附表按 asset_id 收集并归一化交易行；sell_fill 是 FIFO 内部分摊，不展示。
+/// 【使用限制】只读；不写库；买入金额按「净值 × 份额 ÷（1 − 费率）」还原。
+/// 【入参与结果】收 data / assetId / 可选次表记录；返回按时间倒序的 List<_StockTradeRow>。
+/// 【异常与调用方处理】不抛异常；缺失列按 0 处理。
+List<_StockTradeRow> _collectFundTrades(
+  AzData data,
+  int assetId,
+  AzRecord? sub,
+) {
+  final List<_StockTradeRow> rows = <_StockTradeRow>[];
+  for (final AzRecord r in data.rowsOf('az_asset_fund_buy')) {
+    if (r.intOf('asset_id') != assetId) continue;
+    final double nav = r.money('buy_nav');
+    final double qty = r.money('buy_quantity');
+    final double rate = r.money('buy_fee_rate');
+    final double amount =
+        rate > 0 && rate < 1 ? nav * qty / (1 - rate) : nav * qty;
+    rows.add(_StockTradeRow(
+      at: r.intOf('created_at'),
+      kind: _StockTradeKind.buy,
+      title: '买入 · ${_qty(qty)} 份',
+      subtitle: '净值 ${MoneyFormat.yuan(nav)} · '
+          '费率 ${_percentText(rate)}',
+      amountText: '−${MoneyFormat.yuan(amount)}',
+      icon: AppIcons.add,
+      positive: false,
+    ));
+  }
+  for (final AzRecord r in data.rowsOf('az_asset_fund_sell')) {
+    if (r.intOf('asset_id') != assetId) continue;
+    final double nav = r.money('sell_nav');
+    final double qty = r.money('sell_quantity');
+    final double fee = r.money('redemption_fee');
+    rows.add(_StockTradeRow(
+      at: r.intOf('created_at'),
+      kind: _StockTradeKind.sell,
+      title: '卖出 · ${_qty(qty)} 份',
+      subtitle: '净值 ${MoneyFormat.yuan(nav)} · '
+          '赎回费 ${MoneyFormat.yuan(fee)}',
+      amountText: '+${MoneyFormat.yuan(nav * qty - fee)}',
+      icon: AppIcons.transfer,
+      positive: true,
+    ));
+  }
+  for (final AzRecord r in data.rowsOf('az_asset_fund_dividend')) {
+    if (r.intOf('asset_id') != assetId) continue;
+    final double cash = r.money('dividend_amount');
+    rows.add(_StockTradeRow(
+      at: r.intOf('created_at'),
+      kind: _StockTradeKind.dividend,
+      title: '分红 · ${MoneyFormat.yuan(cash)}',
+      subtitle: '净值 ${MoneyFormat.yuan(r.money('nav_before'))} → '
+          '${MoneyFormat.yuan(r.money('nav_after'))}',
+      amountText: '+${MoneyFormat.yuan(cash)}',
+      icon: AppIcons.giftMoney,
+      positive: true,
+    ));
+  }
+  if (sub != null &&
+      !rows.any((_StockTradeRow r) => r.kind == _StockTradeKind.buy)) {
+    rows.add(_StockTradeRow(
+      at: sub.intOf('created_at'),
+      kind: _StockTradeKind.buy,
+      title: '新增录入 · ${_qty(sub.money('quantity'))} 份',
+      subtitle: '成本净值 ${MoneyFormat.yuan(sub.money('cost_nav'))}',
+      amountText: '−${MoneyFormat.yuan(sub.money('total_cost'))}',
+      icon: AppIcons.add,
+      positive: false,
+    ));
+  }
+  rows.sort((_StockTradeRow a, _StockTradeRow b) => b.at.compareTo(a.at));
+  return rows;
+}
+
+String _percentText(double v) {
+  final String s = (v * 100).toStringAsFixed(2);
+  final String trimmed = s.contains('.')
+      ? s.replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '')
+      : s;
+  return '$trimmed%';
+}
+
+/// 基金历史交易记录：与股票同形态的四枚筛选标签 + 分组流水列表。
+/// 【所属模块】screens/ledger · 详情
+/// 【实现功能】按 全部 / 买入 / 卖出 / 分红 筛选，标签带条数；选中后只展示对应类型，空态按类型给文案。
+/// 【使用限制】纯展示；筛选状态只在本组件内，不写库、不改变共享账本。
+/// 【入参与结果】构造收 data / assetId / 次表记录；build 返回 AppFunctionSection。
+/// 【异常与调用方处理】不抛异常。
+class _FundTradeHistory extends StatefulWidget {
+  const _FundTradeHistory({
+    required this.data,
+    required this.assetId,
+    required this.sub,
+  });
+
+  final AzData data;
+  final int assetId;
+  final AzRecord sub;
+
+  @override
+  State<_FundTradeHistory> createState() => _FundTradeHistoryState();
+}
+
+class _FundTradeHistoryState extends State<_FundTradeHistory> {
+  _StockTradeFilter _filter = _StockTradeFilter.all;
+
+  @override
+  Widget build(BuildContext context) {
+    final List<_StockTradeRow> rows =
+        _collectFundTrades(widget.data, widget.assetId, widget.sub);
+    final _StockTradeKind? kind = _filterKind(_filter);
+    final List<_StockTradeRow> visible = kind == null
+        ? rows
+        : rows
+            .where((_StockTradeRow r) => r.kind == kind)
+            .toList(growable: false);
+    return AppFunctionSection(
+      title: '历史交易记录',
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  for (var i = 0; i < _StockTradeFilter.values.length; i++) ...<Widget>[
+                    if (i > 0) const SizedBox(width: AppSpacingSpec.gapXs),
+                    AppFilterChip(
+                      icon: _stockFilterIcon(_StockTradeFilter.values[i]),
+                      label: _stockFilterLabel(_StockTradeFilter.values[i]),
+                      count: _stockCount(rows, _StockTradeFilter.values[i]),
+                      selected: _filter == _StockTradeFilter.values[i],
+                      onSelected: () => setState(
+                        () => _filter = _StockTradeFilter.values[i],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacingSpec.gapMd),
+            if (visible.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                    vertical: AppSpacingSpec.gapLg),
+                child: Text(
+                  _stockEmptyText(_filter),
+                  style: context.appText.caption,
+                  textAlign: TextAlign.center,
+                ),
+              )
+            else
+              AppLedgerList(groups: _stockGroups(visible)),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 // ── A3 借出的钱专属展示 ─────────────────────────────────────────────

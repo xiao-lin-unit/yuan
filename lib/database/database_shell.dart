@@ -25,10 +25,10 @@ import 'package:yuan/database/user/user_db.dart';
 ///     需要追加的真实数据迁移脚本（当前为空）；
 ///   · 新增表只登记进对应模块的 `onCreate`，不再往 `_onUpgrade` 补分支。
 ///
-/// 【发布基线】`_dbVersion = 1`。开发机上 v1~v9 的旧库没有真实用户数据，
-/// 通过 `onDowngrade: onDatabaseDowngradeDelete` 自动删库重建，重建走的
-/// 依旧是完整的 `_onCreate`。两份草案都要求「旧表全删、不做迁移、
-/// 全库一次性重建」，所以这里不再保留逐版本迁移链。
+/// 【发布基线】`_dbVersion = 2`。全新安装走完整 `_onCreate`；v1 旧库
+/// 通过 v1→v2 迁移脚本把 `az_asset_fund.quantity` 的 CHECK 从 `>0` 放宽到
+/// `>=0`，让基金卖出清仓能写出 0 份额，数据逐列搬运、不删库。开发机上
+/// 版本号高于基线的库仍由 `onDowngrade` 删库重建。
 ///
 /// 【硬约束】`az_assets.link_account_id` / `az_liabilities.link_account_id`
 /// 单向指向 `accounts.id`，资债侧现按《资产表结构草案.md》共 32 张表一次建齐，
@@ -41,7 +41,7 @@ class DatabaseService {
   static const _dbName = 'yuan.db';
 
   /// 发布基线：所有表由 `_onCreate` 一次建齐，之后每个版本只追加迁移。
-  static const _dbVersion = 1;
+  static const _dbVersion = 2;
   Database? _db;
 
   /// 全新安装的**唯一 Schema 清单**。新增模块只需登记在这里，
@@ -92,12 +92,23 @@ class DatabaseService {
     }
   }
 
-  /// 升级：**不建表、不补建、不灌种子**。
-  /// 当前发布基线为 v1，尚无需要保留的真实用户数据，故为空。
-  /// 发布之后若需要 `ALTER` / 重建 / 数据订正，只在这里按版本追加脚本，
-  /// 并且永远不要调用任何 `DbModule.onCreate`。
+  /// 升级：只按版本追加「改结构 / 订正数据」脚本，不建新表、不灌种子。
+  /// v1→v2：基金次表 quantity 允许 0（清仓）。SQLite 无法就地改 CHECK，
+  /// 按「建临时表 → 逐列搬运 → 删旧表 → 改名」重建，建表 SQL 复用
+  /// AzDb.fundCreateSql，与 _onCreate 同一份列定义。
   Future<void> _onUpgrade(Database db, int oldV, int newV) async {
-    // 逐版本迁移脚本在此追加（只做 ALTER / 重建 / 数据订正，绝不建表）。
+    if (oldV < 2) {
+      await db.transaction((Transaction txn) async {
+        const String tmp = 'az_asset_fund_v2';
+        final String cols = AzDb.fundColumns.join(', ');
+        await txn.execute(
+            AzDb.fundCreateSql(table: tmp, ifNotExists: false));
+        await txn.execute(
+            'INSERT INTO $tmp ($cols) SELECT $cols FROM ${AzDb.az_asset_fund}');
+        await txn.execute('DROP TABLE ${AzDb.az_asset_fund}');
+        await txn.execute('ALTER TABLE $tmp RENAME TO ${AzDb.az_asset_fund}');
+      });
+    }
   }
 
   Future<void> close() async {

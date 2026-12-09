@@ -513,14 +513,15 @@ class AzTypePolicies {
     codeUnique: true,
     infoColumns: <String>[
       'code', 'current_nav', 'quantity', 'cost_nav', 'total_cost',
-      'confirmed_income', 'fee_rate', 'has_lock_period',
+      'confirmed_income', 'fee_rate', 'total_redemption_fee',
+      'has_lock_period', 'lock_value', 'lock_unit',
     ],
     // 「是否扣款」是新增动作开关，不是数据库列；选了才同事务写账户 asset_buy。
     chargeAccount: true,
     debitAccountColumn: 'default_account_id',
     debitAmountColumn: 'total_cost',
     debitDefaultOn: true,
-    actions: <String>['edit', 'buyAgain', 'archive', 'delete'],
+    actions: <String>['edit', 'buyAgain', 'sell', 'archive', 'delete'],
     fields: <AzFieldSpec>[
       AzFieldSpec(
         column: 'name',

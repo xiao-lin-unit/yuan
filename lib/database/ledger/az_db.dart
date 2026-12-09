@@ -48,6 +48,46 @@ class AzDb implements DbModule {
   static const String assetsTable = 'az_assets';
   static const String liabilitiesTable = 'az_liabilities';
 
+  /// A5 基金次表列定义：建表与 v1→v2 迁移共用这一份，避免两条真源漂移。
+  /// v2 把 quantity 的 CHECK 从 >0 放宽到 >=0，让「清仓」能写出 0 份额。
+  static const String _fundColumnDefs = '''
+  id                    INTEGER PRIMARY KEY AUTOINCREMENT,
+  asset_id              INTEGER NOT NULL UNIQUE,
+  -- 数据：新增录入
+  code                  TEXT    NOT NULL DEFAULT '',  -- 同码禁止二次新增
+  default_account_id    INTEGER,  -- 默认交易账户，买卖记录里可覆盖
+  current_nav           TEXT    NOT NULL CHECK (CAST(current_nav AS REAL) > 0),  -- 当前净值
+  quantity              REAL    NOT NULL CHECK (quantity >= 0),  -- 持有份额，清仓后为 0
+  cost_nav              TEXT    NOT NULL CHECK (CAST(cost_nav AS REAL) > 0),  -- 成本净值
+  fee_rate              REAL    NOT NULL DEFAULT 0 CHECK (fee_rate >= 0),  -- 费率，5% 写 0.05
+  total_redemption_fee  TEXT    NOT NULL DEFAULT '0' CHECK (CAST(total_redemption_fee AS REAL) >= 0),  -- 总赎回费
+  has_lock_period       INTEGER NOT NULL DEFAULT 0,  -- 是否有锁定期；允许值：0/1（0=否，1=是）
+  lock_value            REAL    CHECK (lock_value IS NULL OR lock_value > 0),  -- 锁定期数值
+  lock_unit             TEXT,  -- 单位：天/月/年；允许值：day/month/year（可空）
+  confirmed_income      TEXT    NOT NULL DEFAULT '0' CHECK (CAST(confirmed_income AS REAL) >= 0),  -- 确认收入
+  total_cost            TEXT    NOT NULL DEFAULT '0' CHECK (CAST(total_cost AS REAL) >= 0),  -- 总成本
+  created_at            INTEGER NOT NULL,
+  updated_at            INTEGER NOT NULL,
+  revision              INTEGER NOT NULL DEFAULT 1
+''';
+
+  /// 基金次表全部列（按 DDL 顺序），供迁移 INSERT SELECT 逐列搬运。
+  static const List<String> fundColumns = <String>[
+    'id', 'asset_id', 'code', 'default_account_id', 'current_nav',
+    'quantity', 'cost_nav', 'fee_rate', 'total_redemption_fee',
+    'has_lock_period', 'lock_value', 'lock_unit', 'confirmed_income',
+    'total_cost', 'created_at', 'updated_at', 'revision',
+  ];
+
+  /// 生成基金次表 CREATE 语句；默认带 IF NOT EXISTS 走全新安装，
+  /// 迁移时传临时表名且关掉 IF NOT EXISTS。
+  static String fundCreateSql({
+    String table = az_asset_fund,
+    bool ifNotExists = true,
+  }) =>
+      'CREATE TABLE ${ifNotExists ? 'IF NOT EXISTS ' : ''}$table ('
+      '$_fundColumnDefs)';
+
   @override
   String get name => 'ledger';
 
@@ -199,26 +239,7 @@ class AzDb implements DbModule {
   ON az_asset_stock_buy (asset_id, created_at);''');
     await db.execute('''CREATE INDEX IF NOT EXISTS idx_az_stock_sell_fill
   ON az_asset_stock_sell_fill (sell_id, buy_id);''');
-    await db.execute('''CREATE TABLE IF NOT EXISTS az_asset_fund (
-  id                    INTEGER PRIMARY KEY AUTOINCREMENT,
-  asset_id              INTEGER NOT NULL UNIQUE,
-  -- 数据：新增录入
-  code                  TEXT    NOT NULL DEFAULT '',  -- 同码禁止二次新增
-  default_account_id    INTEGER,  -- 默认交易账户，买卖记录里可覆盖
-  current_nav           TEXT    NOT NULL CHECK (CAST(current_nav AS REAL) > 0),  -- 当前净值
-  quantity              REAL    NOT NULL CHECK (quantity > 0),  -- 数量，份额可小数
-  cost_nav              TEXT    NOT NULL CHECK (CAST(cost_nav AS REAL) > 0),  -- 成本净值
-  fee_rate              REAL    NOT NULL DEFAULT 0 CHECK (fee_rate >= 0),  -- 费率，5% 写 0.05
-  total_redemption_fee  TEXT    NOT NULL DEFAULT '0' CHECK (CAST(total_redemption_fee AS REAL) >= 0),  -- 总赎回费
-  has_lock_period       INTEGER NOT NULL DEFAULT 0,  -- 是否有锁定期；允许值：0/1（0=否，1=是）
-  lock_value            REAL    CHECK (lock_value IS NULL OR lock_value > 0),  -- 锁定期数值
-  lock_unit             TEXT,  -- 单位：天/月/年；允许值：day/month/year（可空）
-  confirmed_income      TEXT    NOT NULL DEFAULT '0' CHECK (CAST(confirmed_income AS REAL) >= 0),  -- 确认收入
-  total_cost            TEXT    NOT NULL DEFAULT '0' CHECK (CAST(total_cost AS REAL) >= 0),  -- 总成本
-  created_at            INTEGER NOT NULL,
-  updated_at            INTEGER NOT NULL,
-  revision              INTEGER NOT NULL DEFAULT 1
-);''');
+    await db.execute(fundCreateSql());
     await db.execute('''CREATE TABLE IF NOT EXISTS az_asset_fund_buy (
   id                INTEGER PRIMARY KEY AUTOINCREMENT,
   asset_id          INTEGER NOT NULL,  -- → az_assets.id（主表主键）

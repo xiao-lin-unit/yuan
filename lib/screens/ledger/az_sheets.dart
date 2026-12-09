@@ -851,6 +851,207 @@ Future<AzFundBuyDraft?> showAzFundBuySheet(
   );
 }
 
+/// 一次基金「卖出」的用户输入；净额与 FIFO 分摊由服务算，不在这里问。
+/// 【所属模块】screens/ledger · 基金交易弹层
+/// 【实现功能】承载卖出净值、卖出份额、赎回费与到账账户，交给 AzFundTradeService.sell。
+/// 【使用限制】不可变；quantity 不得超过已解锁可卖份额；不写库。
+/// 【入参与结果】构造收 nav / quantity / fee / accountId；消费方只读。
+/// 【异常与调用方处理】不抛异常；合法性由弹层 onSubmit 与服务双重校验。
+class AzFundSellDraft {
+  const AzFundSellDraft({
+    required this.nav,
+    required this.quantity,
+    required this.fee,
+    required this.accountId,
+  });
+
+  final double nav;
+  final double quantity;
+  final double fee;
+  final int accountId;
+}
+
+const String _kFundSellNavKey = 'sellNav';
+const String _kFundSellQtyKey = 'sellQuantity';
+const String _kFundSellFeeKey = 'redemptionFee';
+const String _kFundSellAccountKey = 'creditAccountId';
+
+/// 基金卖出：净值、份额、赎回费、到账账户；封闭期未解锁的份额提前提示。
+/// 【所属模块】screens/ledger · 基金交易弹层
+/// 【实现功能】收集一次赎回参数，弹层里就给出「本次最多可卖 X 份」与最近解锁日；提交时二次校验，表单保留已填内容。
+/// 【使用限制】账户候选只给流动资金账户；sellable / lockHint 由详情页从共享账本算出；不写库。
+/// 【入参与结果】收 context / 默认账户 / 可卖份额 / 封闭期提示；取消返回 null。
+/// 【异常与调用方处理】超出可卖份额、账户未选、净额 <= 0 均抛 ArgumentError 保留弹窗；写库异常由服务上抛。
+Future<AzFundSellDraft?> showAzFundSellSheet(
+  BuildContext context, {
+  int defaultAccountId = 0,
+  double sellable = 0,
+  String lockHint = '',
+}) async {
+  final List<AccountRecord> accounts = context
+      .read<AccountController>()
+      .all
+      .where((AccountRecord a) =>
+          a.deletedAt == null && !a.archived && a.kind.dbValue == 'liquid')
+      .toList(growable: false);
+  final FormSheetController controller = FormSheetController();
+  final SheetFormValues? v = await AppSheetShell.show<SheetFormValues>(
+    context,
+    header: SheetHeader(
+      title: '卖出',
+      centered: true,
+      leading: const SheetCancelAction(),
+      trailing: SheetTextAction(
+        label: '保存',
+        emphasized: true,
+        onTap: controller.submit,
+      ),
+    ),
+    child: FormSheetContent(
+      controller: controller,
+      items: <SheetFormItem>[
+        const SheetFormSingleLineTextItem(
+          key: _kFundSellNavKey,
+          label: '卖出净值',
+          isRequired: true,
+          keyboardType: TextInputType.numberWithOptions(decimal: true),
+          validator: _positive,
+        ),
+        SheetFormSingleLineTextItem(
+          key: _kFundSellQtyKey,
+          label: sellable > 0
+              ? '卖出份额（最多 ${_qtyText2(sellable)} 份）'
+              : '卖出份额',
+          isRequired: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          validator: (String s) {
+            final String? base = _positive(s);
+            if (base != null) return base;
+            if (sellable > 0 && double.parse(s.trim()) > sellable) {
+              return '不能超过可卖份额';
+            }
+            return null;
+          },
+        ),
+        if (lockHint.isNotEmpty)
+          SheetFormNoteItem(
+            key: '_fundLockHint',
+            text: lockHint,
+            align: TextAlign.start,
+          ),
+        SheetFormSingleLineTextItem(
+          key: _kFundSellFeeKey,
+          label: '赎回费',
+          initialValue: '0',
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          validator: (String s) {
+            final double? d = double.tryParse(s.trim());
+            if (s.trim().isNotEmpty && (d == null || d < 0)) {
+              return '请填不小于 0 的数字';
+            }
+            return null;
+          },
+        ),
+        SheetFormCustomItem(
+          key: _kFundSellAccountKey,
+          label: '到账账户',
+          isRequired: true,
+          initialValue: defaultAccountId > 0 ? defaultAccountId : null,
+          builder: (BuildContext ctx, ValueChanged<Object?> onChanged) =>
+              AzAccountField(
+            accounts: accounts,
+            initial: defaultAccountId > 0 ? defaultAccountId : null,
+            onChanged: onChanged,
+            allowEmpty: false,
+          ),
+        ),
+      ],
+      onSubmit: (SheetFormValues values) async {
+        if (sellable <= 0) {
+          throw ArgumentError('当前没有可卖份额，封闭期内的份额不能卖');
+        }
+        final Object? raw = values.raw(_kFundSellAccountKey);
+        if (raw is! int || raw <= 0) {
+          throw ArgumentError('请选择到账账户');
+        }
+        final double nav =
+            double.tryParse(values.text(_kFundSellNavKey).trim()) ?? 0;
+        final double qty =
+            double.tryParse(values.text(_kFundSellQtyKey).trim()) ?? 0;
+        final double fee =
+            double.tryParse(values.text(_kFundSellFeeKey).trim()) ?? 0;
+        if (nav <= 0 || qty <= 0) {
+          throw ArgumentError('请填写大于 0 的卖出净值与份额');
+        }
+        if (qty > sellable) {
+          throw ArgumentError('不能超过可卖份额');
+        }
+        if (nav * qty - fee <= 0) {
+          throw ArgumentError('赎回费不能大于等于赎回金额');
+        }
+      },
+    ),
+  );
+  if (v == null) return null;
+  final Object? raw = v.raw(_kFundSellAccountKey);
+  if (raw is! int || raw <= 0) return null;
+  return AzFundSellDraft(
+    nav: double.tryParse(v.text(_kFundSellNavKey).trim()) ?? 0,
+    quantity: double.tryParse(v.text(_kFundSellQtyKey).trim()) ?? 0,
+    fee: double.tryParse(v.text(_kFundSellFeeKey).trim()) ?? 0,
+    accountId: raw,
+  );
+}
+
+/// 当前净值由用户自己填，不联网查询；基金列是 NOT NULL，必须大于 0。
+/// 【所属模块】screens/ledger · 基金交易弹层
+/// 【实现功能】带出旧净值，收一个新净值交给 AzFundTradeService.updateCurrentNav。
+/// 【使用限制】不允许清空；不写库。
+/// 【入参与结果】收 context / 当前净值；取消返回 null，确认返回 double。
+/// 【异常与调用方处理】非法数值由 validator 与 onSubmit 拦截；写库异常由服务上抛。
+Future<double?> showAzFundNavSheet(
+  BuildContext context, {
+  required double currentNav,
+}) async {
+  final FormSheetController controller = FormSheetController();
+  final SheetFormValues? v = await AppSheetShell.show<SheetFormValues>(
+    context,
+    header: SheetHeader(
+      title: '更新当前净值',
+      centered: true,
+      leading: const SheetCancelAction(),
+      trailing: SheetTextAction(
+        label: '保存',
+        emphasized: true,
+        onTap: controller.submit,
+      ),
+    ),
+    child: FormSheetContent(
+      controller: controller,
+      items: <SheetFormItem>[
+        SheetFormSingleLineTextItem(
+          key: _kFundNavKey,
+          label: '当前净值',
+          isRequired: true,
+          initialValue: currentNav > 0
+              ? currentNav.toStringAsFixed(4).replaceAll(RegExp(r'0+$'), '')
+                  .replaceAll(RegExp(r'\.$'), '')
+              : '',
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          validator: _positive,
+        ),
+      ],
+      onSubmit: null,
+    ),
+  );
+  if (v == null) return null;
+  final double nav = double.tryParse(v.text(_kFundNavKey).trim()) ?? 0;
+  return nav > 0 ? nav : null;
+}
+
+String _qtyText2(double v) =>
+    v.toStringAsFixed(v.truncateToDouble() == v ? 0 : 2);
+
 /// 实时价：用户自己填，不联网查询；清空表示暂不估值。
 Future<AzStockActionDraft?> showAzStockPriceSheet(BuildContext context) async {
   final FormSheetController controller = FormSheetController();
