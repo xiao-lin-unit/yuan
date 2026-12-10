@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'app_content_status.dart';
+import 'package:yuan/components/contracts/app_content_status.dart';
 
 /// 【所属模块】components/contracts · 统一契约（数据族）
 /// 【实现功能】AppSelect / AppCascader / AppTree / AppTable / AppSegmented / AppRadio / AppCheckbox 等共用的选项与集合结构，含四态与分页。

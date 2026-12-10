@@ -2,16 +2,16 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:yuan/components/icons/app_icons.dart';
-import '../screens/entry/entry_screen.dart';
-import '../screens/ledger/asset_detail_screen.dart';
-import '../screens/ledger/ledger_screen.dart';
-import '../screens/ledger/liability_detail_screen.dart';
-import '../screens/accounts/account_detail_screen.dart';
-import '../screens/accounts/accounts_screen.dart';
-import '../screens/analysis/analysis_screen.dart';
-import '../screens/category/category_management_screen.dart';
-import '../screens/profile/profile_screen.dart';
-import '../styles/theme_tokens.dart';
+import 'package:yuan/screens/entry/entry_screen.dart';
+import 'package:yuan/screens/ledger/asset_detail_screen.dart';
+import 'package:yuan/screens/ledger/ledger_screen.dart';
+import 'package:yuan/screens/ledger/liability_detail_screen.dart';
+import 'package:yuan/screens/accounts/account_detail_screen.dart';
+import 'package:yuan/screens/accounts/accounts_screen.dart';
+import 'package:yuan/screens/analysis/analysis_screen.dart';
+import 'package:yuan/screens/category/category_management_screen.dart';
+import 'package:yuan/screens/profile/profile_screen.dart';
+import 'package:yuan/styles/theme_tokens.dart';
 import 'package:yuan/styles/spec/app_spec.dart';
 
 class RouteNavigation {

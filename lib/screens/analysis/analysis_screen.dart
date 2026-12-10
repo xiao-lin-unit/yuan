@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:yuan/components/components.dart' show AppEmpty, AppPageHeader;
 
-import '../../styles/theme_tokens.dart';
+import 'package:yuan/styles/theme_tokens.dart';
 import 'package:yuan/components/icons/app_icons.dart';
 import 'package:yuan/components/scaffold/app_page_scaffold.dart';
 import 'package:yuan/styles/spec/app_spec.dart';

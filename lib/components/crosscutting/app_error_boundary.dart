@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
-import '../contracts/app_content_status.dart';
-import '../feedback/app_result.dart';
-import 'app_l10n.dart';
+import 'package:yuan/components/contracts/app_content_status.dart';
+import 'package:yuan/components/feedback/app_result.dart';
+import 'package:yuan/components/crosscutting/app_l10n.dart';
 
 /// 【所属模块】components/crosscutting · 横切能力（异常兜底）
 /// 【实现功能】页面级构建期异常兜底，对应 ErrorWidget.builder；提供统一错误页与上报钩子，异步错误不在本层捕获。

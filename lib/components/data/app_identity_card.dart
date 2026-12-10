@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'app_surface.dart';
+import 'package:yuan/components/data/app_surface.dart';
 import 'package:yuan/styles/spec/app_spec.dart';
 /// 【所属模块】components/data · 业务展示族
 /// 【实现功能】身份卡：头像位（Widget 由调用方给，组件不认识图片类型）+ 姓名 + 副标题 + 右侧动作。

@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
-import 'app_metrics.dart';
-import 'app_palette.dart';
-import 'app_spacing.dart';
+import 'package:yuan/components/tokens/app_metrics.dart';
+import 'package:yuan/components/tokens/app_palette.dart';
+import 'package:yuan/components/tokens/app_spacing.dart';
 
 /// 【所属模块】components/tokens · 设计令牌（ThemeExtension）
 /// 【实现功能】把控件高度、圆角、边框、语义色、输入框装饰、三种文本样式收进一个 ThemeExtension；`of(context)` 未注册扩展时从当前 ColorScheme 现场派生，因此不改 main.dart 也能吃到项目现有的 8 种子 × 日夜主题。

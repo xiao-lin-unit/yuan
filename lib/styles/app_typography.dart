@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'theme_tokens.dart';
+import 'package:yuan/styles/theme_tokens.dart';
 
 /// 全局排版的**唯一来源**。
 ///

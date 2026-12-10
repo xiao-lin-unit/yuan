@@ -1,5 +1,5 @@
 
-import '../tokens/app_metrics.dart';
+import 'package:yuan/components/tokens/app_metrics.dart';
 
 /// 【所属模块】components/layout · 布局族
 /// 【实现功能】响应式断点的唯一判定处：窗口宽度 → compact / medium / expanded，导航与内容读同一个数，避免「导航判 expanded、内容判 medium」的错位。

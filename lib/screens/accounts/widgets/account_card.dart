@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../database/account/account_record.dart';
+import 'package:yuan/database/account/account_record.dart';
 import 'package:yuan/components/components.dart' as kit;
 
-import '../../../styles/app_fixed_colors.dart';
-import '../../../utils/money_format.dart';
+import 'package:yuan/styles/app_fixed_colors.dart';
+import 'package:yuan/utils/money_format.dart';
 import 'package:yuan/components/icons/app_icons.dart';
 import 'package:yuan/styles/spec/app_spec.dart';
 

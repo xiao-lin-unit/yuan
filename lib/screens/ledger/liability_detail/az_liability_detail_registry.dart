@@ -1,6 +1,6 @@
-import 'az_liability_detail_sections.dart';
-import 'installment_sections.dart';
-import 'loan_sections.dart';
+import 'package:yuan/screens/ledger/liability_detail/az_liability_detail_sections.dart';
+import 'package:yuan/screens/ledger/liability_detail/installment_sections.dart';
+import 'package:yuan/screens/ledger/liability_detail/loan_sections.dart';
 
 /// 负债详情页按类型分派的唯一真源。
 /// 【所属模块】screens/ledger/liability_detail · 分派

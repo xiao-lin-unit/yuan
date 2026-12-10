@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
-import '../tokens/app_theme.dart';
-import '../tokens/app_theme_variant.dart';
+import 'package:yuan/components/tokens/app_theme.dart';
+import 'package:yuan/components/tokens/app_theme_variant.dart';
 
 /// 【所属模块】components/state · 全局元组件（主题）
 /// 【实现功能】8 主题 × 日/夜/跟随系统 × 3 档对比度的全局状态；按 `variant × brightness × contrastLevel` 缓存 ThemeData，新增主题零改组件。

@@ -1,10 +1,10 @@
 import 'package:sqflite/sqflite.dart';
 
-import '../../database/account/account_dao.dart';
-import '../../database/account/account_record.dart';
-import '../../database/category/category_dao.dart';
-import '../../database/ledger/az_dao.dart';
-import 'entity_registry.dart';
+import 'package:yuan/database/account/account_dao.dart';
+import 'package:yuan/database/account/account_record.dart';
+import 'package:yuan/database/category/category_dao.dart';
+import 'package:yuan/database/ledger/az_dao.dart';
+import 'package:yuan/service/core/entity_registry.dart';
 
 /// 软删 / 恢复 / 归档 / 过期清理 / 排序的**唯一功能接口**。
 ///

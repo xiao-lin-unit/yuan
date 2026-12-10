@@ -1,8 +1,8 @@
 import 'package:sqflite/sqflite.dart';
 
-import '../../database/account/account_db.dart';
-import '../../database/account/account_entry_dao.dart';
-import '../../database/account/account_record.dart';
+import 'package:yuan/database/account/account_db.dart';
+import 'package:yuan/database/account/account_entry_dao.dart';
+import 'package:yuan/database/account/account_record.dart';
 
 /// 账户资金变动的**唯一功能门面**。
 ///

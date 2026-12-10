@@ -1,13 +1,13 @@
 import 'package:material_ui/material_ui.dart';
-import '../contracts/app_date_time.dart';
-import '../contracts/app_option.dart';
-import '../form/field_config.dart';
-import 'app_date_picker.dart';
-import 'app_input.dart';
-import 'app_number.dart';
-import 'app_search_bar.dart';
-import 'app_select.dart';
-import 'app_switch.dart';
+import 'package:yuan/components/contracts/app_date_time.dart';
+import 'package:yuan/components/contracts/app_option.dart';
+import 'package:yuan/components/form/field_config.dart';
+import 'package:yuan/components/fields/app_date_picker.dart';
+import 'package:yuan/components/fields/app_input.dart';
+import 'package:yuan/components/fields/app_number.dart';
+import 'package:yuan/components/fields/app_search_bar.dart';
+import 'package:yuan/components/fields/app_select.dart';
+import 'package:yuan/components/fields/app_switch.dart';
 
 /// 【所属模块】components/fields · 字段配置
 /// 【实现功能】6 类 P0 字段配置（文本 / 数字 / 单选 / 开关 / 日期 / 搜索），每个配置自己 `build(ctx)` 渲染对应控件，容器零改动即可新增字段类型。

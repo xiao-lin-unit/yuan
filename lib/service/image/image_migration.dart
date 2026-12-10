@@ -2,12 +2,12 @@ import 'dart:convert';
 
 import 'package:sqflite/sqflite.dart';
 
-import 'image_category.dart';
-import 'image_policy.dart';
-import 'image_ref.dart';
-import 'image_service.dart';
-import 'image_storage.dart';
-import 'image_validator.dart';
+import 'package:yuan/service/image/image_category.dart';
+import 'package:yuan/service/image/image_policy.dart';
+import 'package:yuan/service/image/image_ref.dart';
+import 'package:yuan/service/image/image_service.dart';
+import 'package:yuan/service/image/image_storage.dart';
+import 'package:yuan/service/image/image_validator.dart';
 
 /// v1 → v2 统一迁移：把历史遗留图片收编成 [ImageRef]。
 ///

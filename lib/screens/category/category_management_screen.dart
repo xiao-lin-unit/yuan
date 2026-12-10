@@ -9,13 +9,13 @@ import 'package:yuan/components/components.dart'
 import 'package:yuan/components/function/app_function_layout.dart';
 import 'package:yuan/components/icons/app_icons.dart';
 import 'package:yuan/components/scaffold/app_page_scaffold.dart';
-import '../../database/category/category_record.dart';
+import 'package:yuan/database/category/category_record.dart';
 import 'package:yuan/service/category/category_controller.dart';
-import '../../styles/theme_tokens.dart';
-import 'widgets/category_editor_sheet.dart';
-import 'widgets/category_list_tile.dart';
+import 'package:yuan/styles/theme_tokens.dart';
+import 'package:yuan/screens/category/widgets/category_editor_sheet.dart';
+import 'package:yuan/screens/category/widgets/category_list_tile.dart';
 import 'package:yuan/styles/spec/app_spec.dart';
-import '../../styles/app_typography.dart';
+import 'package:yuan/styles/app_typography.dart';
 
 // ── 页面私有内容（只服务本页，样式一律走全局层）───────────────
 const String _kPageTitle = '分类管理';

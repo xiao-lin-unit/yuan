@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
-import '../crosscutting/app_l10n.dart';
-import '../tokens/app_tokens.dart';
+import 'package:yuan/components/crosscutting/app_l10n.dart';
+import 'package:yuan/components/tokens/app_tokens.dart';
 import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 【所属模块】components/form · 表单契约

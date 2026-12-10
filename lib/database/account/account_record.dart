@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-import '../../utils/money.dart';
+import 'package:yuan/utils/money.dart';
 
 /// 账户三大类（《软件设计想法》3.2）。
 ///

@@ -3,14 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:yuan/components/components.dart' show AppFilterChip;
 import 'package:yuan/components/function/app_function_layout.dart';
 import 'package:yuan/components/icons/app_icons.dart';
-import '../../../database/ledger/az_record.dart';
-import '../../../service/ledger/az_fund_trade_service.dart';
-import '../../../styles/app_typography.dart';
-import '../../../styles/spec/app_spec.dart';
-import '../../../utils/money_format.dart';
-import 'az_asset_detail_context.dart';
-import 'az_asset_detail_sections.dart';
-import 'az_asset_detail_shared.dart';
+import 'package:yuan/database/ledger/az_record.dart';
+import 'package:yuan/service/ledger/az_fund_trade_service.dart';
+import 'package:yuan/styles/app_typography.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
+import 'package:yuan/utils/money_format.dart';
+import 'package:yuan/screens/ledger/asset_detail/az_asset_detail_context.dart';
+import 'package:yuan/screens/ledger/asset_detail/az_asset_detail_sections.dart';
+import 'package:yuan/screens/ledger/asset_detail/az_asset_detail_shared.dart';
 
 // ── A4 股票专属展示 ────────────────────────────────────────────────
 //

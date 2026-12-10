@@ -1,13 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:yuan/components/function/app_function_layout.dart';
-import '../../../database/ledger/az_record.dart';
-import '../../../styles/app_typography.dart';
-import '../../../styles/spec/app_spec.dart';
-import '../../../utils/money_format.dart';
-import '../widgets/az_cards.dart';
-import 'az_liability_detail_context.dart';
-import 'az_liability_detail_sections.dart';
+import 'package:yuan/database/ledger/az_record.dart';
+import 'package:yuan/styles/app_typography.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
+import 'package:yuan/utils/money_format.dart';
+import 'package:yuan/screens/ledger/widgets/az_cards.dart';
+import 'package:yuan/screens/ledger/liability_detail/az_liability_detail_context.dart';
+import 'package:yuan/screens/ledger/liability_detail/az_liability_detail_sections.dart';
 
 const String _kNoSub = '尚未录入次表。';
 const String _kSubSection = '专属信息';

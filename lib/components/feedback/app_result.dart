@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
-import '../contracts/app_content_status.dart';
-import '../crosscutting/app_l10n.dart';
-import 'app_empty.dart';
+import 'package:yuan/components/contracts/app_content_status.dart';
+import 'package:yuan/components/crosscutting/app_l10n.dart';
+import 'package:yuan/components/feedback/app_empty.dart';
 import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 【所属模块】components/feedback · 反馈族

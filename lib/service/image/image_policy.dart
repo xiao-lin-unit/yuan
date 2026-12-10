@@ -1,4 +1,4 @@
-import 'image_category.dart';
+import 'package:yuan/service/image/image_category.dart';
 
 /// 一类图片的统一处理策略：压缩尺寸、画质、体积、格式、最小尺寸。
 ///

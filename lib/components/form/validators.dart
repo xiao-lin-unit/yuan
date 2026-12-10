@@ -1,4 +1,4 @@
-import '../crosscutting/app_l10n.dart';
+import 'package:yuan/components/crosscutting/app_l10n.dart';
 
 /// 【所属模块】components/form · 校验器集合
 /// 【实现功能】可组合的纯 Dart 校验器，供 `FieldConfig.validators` 使用；新增校验器不改 FormController。

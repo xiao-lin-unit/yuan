@@ -1,4 +1,4 @@
-import '../../database/account/account_record.dart';
+import 'package:yuan/database/account/account_record.dart';
 
 /// 账户类别策略（Strategy）文件级说明。
 ///

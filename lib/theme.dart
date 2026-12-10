@@ -2,9 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:yuan/components/components.dart' as kit;
 
-import 'settings.dart';
-import 'styles/color_math.dart';
-import 'styles/theme_tokens.dart';
+import 'package:yuan/settings.dart';
+import 'package:yuan/styles/color_math.dart';
+import 'package:yuan/styles/theme_tokens.dart';
 
 /// 主题装配。
 ///

@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 
-import '../../service/image/image_ref.dart';
-import '../../service/image/image_validator.dart';
+import 'package:yuan/service/image/image_ref.dart';
+import 'package:yuan/service/image/image_validator.dart';
 
 /// 收支类型。**一张表、用一个字段区分**，不再为收入/支出各建一张表。
 ///

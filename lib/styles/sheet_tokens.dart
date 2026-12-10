@@ -2,10 +2,10 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:material_ui/material_ui.dart';
 
-import 'app_typography.dart';
-import 'color_math.dart';
-import 'theme_tokens.dart';
-import 'spec/app_color_spec.dart';
+import 'package:yuan/styles/app_typography.dart';
+import 'package:yuan/styles/color_math.dart';
+import 'package:yuan/styles/theme_tokens.dart';
+import 'package:yuan/styles/spec/app_color_spec.dart';
 import 'package:yuan/styles/spec/app_spec.dart';
 
 /// Sheet 专用圆角档位。

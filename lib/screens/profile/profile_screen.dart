@@ -5,12 +5,12 @@ import 'package:go_router/go_router.dart';
 import 'package:yuan/components/components.dart'
     show AppFeedback, AppPageHeader, AppSectionTitle;
 
-import '../../styles/theme_tokens.dart';
+import 'package:yuan/styles/theme_tokens.dart';
 import 'package:yuan/components/scaffold/app_page_scaffold.dart';
-import 'widgets/user/profile_user_section.dart';
-import 'widgets/function/profile_function_section.dart';
-import 'widgets/manage/profile_manage_section.dart';
-import 'widgets/about/profile_about_section.dart';
+import 'package:yuan/screens/profile/widgets/user/profile_user_section.dart';
+import 'package:yuan/screens/profile/widgets/function/profile_function_section.dart';
+import 'package:yuan/screens/profile/widgets/manage/profile_manage_section.dart';
+import 'package:yuan/screens/profile/widgets/about/profile_about_section.dart';
 import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 当前已注册的二级页 key，与 router_shell.dart 里 ShellRoute 内部的

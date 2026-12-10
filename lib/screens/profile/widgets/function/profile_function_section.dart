@@ -5,8 +5,8 @@ import 'package:provider/provider.dart';
 import 'package:yuan/components/components.dart'
     show AppMenuEntry, AppMenuGroup;
 
-import '../../../../settings.dart';
-import '../../../../theme.dart';
+import 'package:yuan/settings.dart';
+import 'package:yuan/theme.dart';
 import 'package:yuan/components/icons/app_icons.dart';
 import 'package:yuan/components/sheet/app_sheet_shell.dart';
 import 'package:yuan/components/sheet/contents/select_sheet_content.dart';

@@ -2,8 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:yuan/components/function/app_floating_actions.dart';
 import 'package:yuan/components/function/app_function_layout.dart';
-import '../../../database/account/account_record.dart';
-import 'account_detail_context.dart';
+import 'package:yuan/database/account/account_record.dart';
+import 'package:yuan/screens/accounts/account_detail/account_detail_context.dart';
 
 /// 账户详情页按类别分派的内容契约。
 /// 【所属模块】screens/accounts/account_detail · 骨架契约

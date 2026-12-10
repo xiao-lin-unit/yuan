@@ -1,6 +1,6 @@
 import 'package:sqflite/sqflite.dart';
 
-import '../db_module.dart';
+import 'package:yuan/database/db_module.dart';
 
 /// 账户模块 5 张表（《账户表结构草案.md》定稿）。
 ///

@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'az_asset_detail_context.dart';
+import 'package:yuan/screens/ledger/asset_detail/az_asset_detail_context.dart';
 
 /// 资产详情页类型专属内容的唯一契约：骨架负责外壳与留白，类型文件只交区块序列。
 /// 【所属模块】screens/ledger/asset_detail · 骨架契约

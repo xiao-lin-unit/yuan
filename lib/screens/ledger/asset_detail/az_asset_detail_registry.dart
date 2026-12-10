@@ -1,8 +1,8 @@
-import 'a3_loan_sections.dart';
-import 'a4_stock_sections.dart';
-import 'a5_fund_sections.dart';
-import 'az_asset_detail_sections.dart';
-import 'default_sections.dart';
+import 'package:yuan/screens/ledger/asset_detail/a3_loan_sections.dart';
+import 'package:yuan/screens/ledger/asset_detail/a4_stock_sections.dart';
+import 'package:yuan/screens/ledger/asset_detail/a5_fund_sections.dart';
+import 'package:yuan/screens/ledger/asset_detail/az_asset_detail_sections.dart';
+import 'package:yuan/screens/ledger/asset_detail/default_sections.dart';
 
 /// 资产详情页按类型分派的唯一真源。
 /// 【所属模块】screens/ledger/asset_detail · 分派

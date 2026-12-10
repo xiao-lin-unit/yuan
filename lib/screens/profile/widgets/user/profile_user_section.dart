@@ -5,10 +5,10 @@ import 'package:provider/provider.dart';
 import 'package:yuan/components/components.dart' show AppIdentityCard;
 import 'package:yuan/screens/profile/widgets/user/user_avatar.dart';
 
-import '../../../../database/user/user_info.dart';
+import 'package:yuan/database/user/user_info.dart';
 import 'package:yuan/service/user/user_controller.dart';
-import '../../../../styles/theme_tokens.dart';
-import 'edit_profile_sheet.dart';
+import 'package:yuan/styles/theme_tokens.dart';
+import 'package:yuan/screens/profile/widgets/user/edit_profile_sheet.dart';
 import 'package:yuan/styles/spec/app_spec.dart';
 
 /// ① 用户分区：用组件库 [AppIdentityCard] 重做，去掉手写卡面装饰。

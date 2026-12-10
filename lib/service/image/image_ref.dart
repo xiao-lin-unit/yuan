@@ -1,5 +1,5 @@
-import 'image_category.dart';
-import 'image_validator.dart';
+import 'package:yuan/service/image/image_category.dart';
+import 'package:yuan/service/image/image_validator.dart';
 
 /// 语义哨兵：区分「没动过图片」与「清空图片（传 null）」。
 /// 替代原来头像专用的 avatarUndefined，全项目共用这一个。

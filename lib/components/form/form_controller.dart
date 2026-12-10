@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
-import 'field_config.dart';
+import 'package:yuan/components/form/field_config.dart';
 
 /// 【所属模块】components/form · 表单状态中心
 /// 【实现功能】纯 Dart 可单测；持有 values / errors / submitting，提供 patch / validate / setErrors / reset / snapshotFor，异步校验在控制器层统一 350ms 防抖。

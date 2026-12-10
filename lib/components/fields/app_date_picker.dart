@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 
-import '../contracts/app_date_time.dart';
-import '../form/field_config.dart';
-import 'configs.dart';
+import 'package:yuan/components/contracts/app_date_time.dart';
+import 'package:yuan/components/form/field_config.dart';
+import 'package:yuan/components/fields/configs.dart';
 
 /// 【所属模块】components/fields · 字段控件
 /// 【实现功能】日期 / 时间 / 日期时间统一入口，mode 取代 4 个独立组件；格式化走 intl，主题由系统选择器 builder 注入当前 ThemeData。

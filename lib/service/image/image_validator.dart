@@ -4,7 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'image_policy.dart';
+import 'package:yuan/service/image/image_policy.dart';
 
 /// 「刚选好、还没落盘」的图片。
 ///

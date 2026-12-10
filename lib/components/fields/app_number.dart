@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import '../form/field_config.dart';
-import 'configs.dart';
+import 'package:yuan/components/form/field_config.dart';
+import 'package:yuan/components/fields/configs.dart';
 
 /// 【所属模块】components/fields · 字段控件
 /// 【实现功能】数字输入；整数/小数位由 formatter 过滤，min/max 交给校验器；单位后缀与可选符号由配置推导。

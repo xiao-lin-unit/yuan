@@ -1,12 +1,12 @@
 import 'package:sqflite/sqflite.dart';
 
-import '../../database/account/account_db.dart';
-import '../../database/account/account_record.dart';
-import '../../database/ledger/az_dao.dart';
-import '../core/account_ledger.dart';
-import '../core/az_type_policy.dart';
-import '../core/unit_of_work.dart';
-import 'az_controller.dart';
+import 'package:yuan/database/account/account_db.dart';
+import 'package:yuan/database/account/account_record.dart';
+import 'package:yuan/database/ledger/az_dao.dart';
+import 'package:yuan/service/account/account_ledger.dart';
+import 'package:yuan/service/ledger/az_type_policy.dart';
+import 'package:yuan/service/core/unit_of_work.dart';
+import 'package:yuan/service/ledger/az_controller.dart';
 
 /// 一条基金买入批次的只读视图：剩余份额 = 买入份额 − 已分摊卖出份额。
 /// 【所属模块】service/ledger · 基金交易

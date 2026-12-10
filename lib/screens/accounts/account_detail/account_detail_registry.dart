@@ -1,9 +1,9 @@
-import '../../../database/account/account_record.dart';
-import 'account_detail_sections.dart';
-import 'k1_liquid_sections.dart';
-import 'k2_credit_sections.dart';
-import 'k3_restricted_sections.dart';
-import 'k4_investment_sections.dart';
+import 'package:yuan/database/account/account_record.dart';
+import 'package:yuan/screens/accounts/account_detail/account_detail_sections.dart';
+import 'package:yuan/screens/accounts/account_detail/k1_liquid_sections.dart';
+import 'package:yuan/screens/accounts/account_detail/k2_credit_sections.dart';
+import 'package:yuan/screens/accounts/account_detail/k3_restricted_sections.dart';
+import 'package:yuan/screens/accounts/account_detail/k4_investment_sections.dart';
 
 /// 账户详情页按类别分派的唯一真源。
 /// 【所属模块】screens/accounts/account_detail · 分派

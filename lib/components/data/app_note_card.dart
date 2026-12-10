@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
-import '../tokens/app_metrics.dart';
-import 'app_surface.dart';
+import 'package:yuan/components/tokens/app_metrics.dart';
+import 'package:yuan/components/data/app_surface.dart';
 import 'package:yuan/styles/spec/app_spec.dart';
 /// 【所属模块】components/data · 业务展示族
 /// 【实现功能】说明 / 提示卡：一张中性卡里列若干条「短标签 + 说明」，可带前导语义图标，去掉原来的 ⓘ 点开弹框与装饰线。

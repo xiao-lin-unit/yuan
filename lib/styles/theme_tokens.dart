@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:yuan/components/components.dart' as kit;
 
-import 'app_stroke.dart';
-import 'color_math.dart';
+import 'package:yuan/styles/app_stroke.dart';
+import 'package:yuan/styles/color_math.dart';
 
 /// 8pt 间距网格 —— **唯一源头已收编到组件库**。
 ///

@@ -1,6 +1,6 @@
 import 'package:sqflite/sqflite.dart';
 
-import '../../database/ledger/az_dao.dart';
+import 'package:yuan/database/ledger/az_dao.dart';
 
 /// 本文件私有：取查询结果首行，避免引入 package:collection 依赖。
 /// 【所属模块】service/ledger · 内部工具

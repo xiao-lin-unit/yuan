@@ -1,9 +1,9 @@
 import 'package:sqflite/sqflite.dart';
 
-import '../image/image_category.dart';
-import '../image/image_ref.dart';
-import '../image/image_service.dart';
-import 'unit_of_work.dart';
+import 'package:yuan/service/image/image_category.dart';
+import 'package:yuan/service/image/image_ref.dart';
+import 'package:yuan/service/image/image_service.dart';
+import 'package:yuan/service/core/unit_of_work.dart';
 
 /// 图片「文件落盘 + 数据库写入」的**唯一两阶段提交编排**。
 ///

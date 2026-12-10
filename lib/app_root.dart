@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'styles/app_typography.dart';
+import 'package:yuan/styles/app_typography.dart';
 
 /// 全软件**唯一**的全局装配点，挂在 `MaterialApp.router.builder`。
 ///

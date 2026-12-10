@@ -1,10 +1,10 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../app_typography.dart';
-import '../color_math.dart';
-import '../theme_tokens.dart';
-import '../spec/app_spec.dart';
+import 'package:yuan/styles/app_typography.dart';
+import 'package:yuan/styles/color_math.dart';
+import 'package:yuan/styles/theme_tokens.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 /// fl_chart 的**唯一**样式适配层。
 ///

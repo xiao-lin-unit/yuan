@@ -4,14 +4,14 @@ import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
 import 'package:sqflite/sqflite.dart';
 
-import 'app_error_handling.dart';
-import 'app_locale.dart';
-import 'app_root.dart';
-import 'components.dart';
-import 'database/database_shell.dart';
-import 'router/router_shell.dart';
-import 'styles/theme_tokens.dart';
-import 'theme.dart';
+import 'package:yuan/app_error_handling.dart';
+import 'package:yuan/app_locale.dart';
+import 'package:yuan/app_root.dart';
+import 'package:yuan/components.dart';
+import 'package:yuan/database/database_shell.dart';
+import 'package:yuan/router/router_shell.dart';
+import 'package:yuan/styles/theme_tokens.dart';
+import 'package:yuan/theme.dart';
 
 
 class YuanApp extends StatelessWidget {

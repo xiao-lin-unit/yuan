@@ -1,4 +1,4 @@
-import 'az_liability_detail_shared.dart';
+import 'package:yuan/screens/ledger/liability_detail/az_liability_detail_shared.dart';
 
 /// 贷款（subTable = az_liability_loan）的详情页区块。
 /// 【所属模块】screens/ledger/liability_detail · 贷款

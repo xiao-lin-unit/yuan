@@ -1,7 +1,7 @@
 import 'package:sqflite/sqflite.dart';
 import 'package:yuan/database/user/user_info.dart';
 
-import '../../components.dart';
+import 'package:yuan/components.dart';
 
 class UserInfoDao implements BaseDao {
   static const table = 'user_info';

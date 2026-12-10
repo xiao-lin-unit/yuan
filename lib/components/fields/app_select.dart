@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
-import '../crosscutting/app_l10n.dart';
-import '../contracts/app_overlay.dart';
-import '../form/field_config.dart';
-import 'configs.dart';
+import 'package:yuan/components/crosscutting/app_l10n.dart';
+import 'package:yuan/components/contracts/app_overlay.dart';
+import 'package:yuan/components/form/field_config.dart';
+import 'package:yuan/components/fields/configs.dart';
 import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 【所属模块】components/fields · 字段控件

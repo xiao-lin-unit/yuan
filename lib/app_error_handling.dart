@@ -3,12 +3,12 @@ import 'dart:ui' show PlatformDispatcher;
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:material_ui/material_ui.dart';
 
-import 'app_locale.dart';
+import 'package:yuan/app_locale.dart';
 import 'package:yuan/components/icons/app_icons.dart';
 import 'package:yuan/components/state/app_error_state.dart';
-import 'settings.dart';
-import 'styles/theme_tokens.dart';
-import 'theme.dart';
+import 'package:yuan/settings.dart';
+import 'package:yuan/styles/theme_tokens.dart';
+import 'package:yuan/theme.dart';
 import 'package:yuan/styles/spec/app_spec.dart';
 
 // ════════════════════════════════════════════════════════════════

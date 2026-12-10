@@ -5,19 +5,19 @@ import 'package:material_ui/material_ui.dart';
 import 'package:yuan/components/function/app_floating_actions.dart';
 import 'package:yuan/components/function/app_function_layout.dart';
 import 'package:yuan/components/icons/app_icons.dart';
-import '../../../database/account/account_record.dart';
+import 'package:yuan/database/account/account_record.dart';
 import 'package:yuan/service/account/account_controller.dart';
-import '../../../service/core/account_kind_policy.dart';
+import 'package:yuan/service/account/account_kind_policy.dart';
 import 'package:yuan/service/account/credit_card_account_controller.dart';
 import 'package:yuan/service/account/savings_account_controller.dart';
-import '../../../styles/app_typography.dart';
-import '../../../styles/spec/app_spec.dart';
-import '../../../styles/theme_tokens.dart';
-import '../../../utils/money_format.dart';
-import '../widgets/account_sheets.dart';
-import 'account_detail_context.dart';
-import 'account_detail_sections.dart';
-import 'account_detail_shared.dart';
+import 'package:yuan/styles/app_typography.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
+import 'package:yuan/styles/theme_tokens.dart';
+import 'package:yuan/utils/money_format.dart';
+import 'package:yuan/screens/accounts/widgets/account_sheets.dart';
+import 'package:yuan/screens/accounts/account_detail/account_detail_context.dart';
+import 'package:yuan/screens/accounts/account_detail/account_detail_sections.dart';
+import 'package:yuan/screens/accounts/account_detail/account_detail_shared.dart';
 
 /// 逐笔流水的图标：按流水类型取，不按账户类别分。
 /// 【所属模块】screens/accounts/account_detail · 共享

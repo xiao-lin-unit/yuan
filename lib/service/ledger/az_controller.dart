@@ -1,20 +1,20 @@
 import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
 
-import '../../database/account/account_db.dart';
-import '../../database/account/account_record.dart';
-import '../../database/ledger/az_dao.dart';
-import '../../database/ledger/az_math.dart';
-import '../../database/ledger/az_record.dart';
-import '../../database/ledger/az_schema.dart';
-import '../core/account_ledger.dart';
-import '../../service/core/az_type_policy.dart';
-import '../../service/core/entity_registry.dart';
-import '../../service/core/lifecycle_service.dart';
-import '../../service/core/uniqueness_service.dart';
-import '../../service/core/unit_of_work.dart';
-import 'az_asset_loan_service.dart';
-import 'az_liability_service.dart';
+import 'package:yuan/database/account/account_db.dart';
+import 'package:yuan/database/account/account_record.dart';
+import 'package:yuan/database/ledger/az_dao.dart';
+import 'package:yuan/database/ledger/az_math.dart';
+import 'package:yuan/database/ledger/az_record.dart';
+import 'package:yuan/database/ledger/az_schema.dart';
+import 'package:yuan/service/account/account_ledger.dart';
+import 'package:yuan/service/ledger/az_type_policy.dart';
+import 'package:yuan/service/core/entity_registry.dart';
+import 'package:yuan/service/core/lifecycle_service.dart';
+import 'package:yuan/service/core/uniqueness_service.dart';
+import 'package:yuan/service/core/unit_of_work.dart';
+import 'package:yuan/service/ledger/az_asset_loan_service.dart';
+import 'package:yuan/service/ledger/az_liability_service.dart';
 
 /// 资债共享账本：持有 AzData 快照，页面 watch 它自动重建。
 /// 【所属模块】service/ledger · 资债共享账本

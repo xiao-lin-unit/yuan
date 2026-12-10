@@ -1,6 +1,6 @@
 import 'package:sqflite/sqflite.dart';
 
-import 'entity_registry.dart';
+import 'package:yuan/service/core/entity_registry.dart';
 
 /// 名称 / 代码查重的**唯一功能接口**（写侧真源）。
 ///

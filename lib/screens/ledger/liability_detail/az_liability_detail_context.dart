@@ -1,6 +1,6 @@
-import '../../../database/ledger/az_record.dart';
-import '../../../database/ledger/az_schema.dart';
-import '../../../service/core/az_type_policy.dart';
+import 'package:yuan/database/ledger/az_record.dart';
+import 'package:yuan/database/ledger/az_schema.dart';
+import 'package:yuan/service/ledger/az_type_policy.dart';
 
 /// 负债详情页骨架传给类型专属 section 的只读入参。
 /// 【所属模块】screens/ledger/liability_detail · 骨架契约

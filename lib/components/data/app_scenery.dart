@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import '../tokens/app_metrics.dart';
+import 'package:yuan/components/tokens/app_metrics.dart';
 
 /// 【所属模块】components/data · Hero 风景图背景
 /// 【实现功能】把 Hero 卡包成「风景图 + 自上而下深色 scrim + 固定白字」的一层；未配图或资源缺失时自动回退，不抛异常、不改变布局。

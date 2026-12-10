@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
-import '../tokens/app_metrics.dart';
-import 'app_surface.dart';
+import 'package:yuan/components/tokens/app_metrics.dart';
+import 'package:yuan/components/data/app_surface.dart';
 import 'package:yuan/styles/spec/app_spec.dart';
 /// 【所属模块】components/data · 业务展示族
 /// 【实现功能】搜索输入框：中性填充面 + 前导搜索图标 + 可选清除，固定 48dp 高，键盘动作统一 search。

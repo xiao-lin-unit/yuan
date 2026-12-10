@@ -1,8 +1,8 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:sqflite/sqflite.dart';
 
-import '../db_module.dart';
-import 'category_record.dart';
+import 'package:yuan/database/db_module.dart';
+import 'package:yuan/database/category/category_record.dart';
 
 /// 一条系统预设分类（名字 + 内置图标语义 key + 顺序）。
 ///

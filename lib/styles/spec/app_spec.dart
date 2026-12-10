@@ -37,7 +37,7 @@
 ///      `components/data/app_scenery.dart`（被本层反向引用，避免自循环）。
 ///      组件库基础原子件与上述例外之外的一切文件，一律按 1~4 取配置。
 
-export 'app_border_spec.dart';
-export 'app_color_spec.dart';
-export 'app_radius_spec.dart';
-export 'app_spacing_spec.dart';
+export 'package:yuan/styles/spec/app_border_spec.dart';
+export 'package:yuan/styles/spec/app_color_spec.dart';
+export 'package:yuan/styles/spec/app_radius_spec.dart';
+export 'package:yuan/styles/spec/app_spacing_spec.dart';

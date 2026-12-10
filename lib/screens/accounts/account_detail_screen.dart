@@ -6,26 +6,26 @@ import 'package:provider/provider.dart';
 import 'package:yuan/components/components.dart'
     show AppEmpty, AppFilterChip, AppProgress, AppSceneryFrame;
 
-import '../../database/account/account_record.dart';
+import 'package:yuan/database/account/account_record.dart';
 import 'package:yuan/service/account/account_controller.dart';
 import 'package:yuan/service/account/credit_card_account_controller.dart';
-import 'account_detail/account_detail_context.dart';
-import 'account_detail/account_detail_registry.dart';
-import 'account_detail/account_detail_sections.dart';
-import 'account_detail/account_detail_shared.dart';
+import 'package:yuan/screens/accounts/account_detail/account_detail_context.dart';
+import 'package:yuan/screens/accounts/account_detail/account_detail_registry.dart';
+import 'package:yuan/screens/accounts/account_detail/account_detail_sections.dart';
+import 'package:yuan/screens/accounts/account_detail/account_detail_shared.dart';
 import 'package:yuan/service/account/savings_account_controller.dart';
-import '../../styles/hero_backgrounds.dart';
-import '../../styles/theme_tokens.dart' show AppLayout;
-import '../../utils/money_format.dart';
+import 'package:yuan/styles/hero_backgrounds.dart';
+import 'package:yuan/styles/theme_tokens.dart' show AppLayout;
+import 'package:yuan/utils/money_format.dart';
 import 'package:yuan/components/function/app_detail_page.dart';
 import 'package:yuan/components/function/app_floating_actions.dart';
 import 'package:yuan/components/function/app_function_grid.dart';
 import 'package:yuan/components/function/app_function_layout.dart';
 import 'package:yuan/components/function/app_paginator.dart';
 import 'package:yuan/components/icons/app_icons.dart';
-import 'widgets/account_sheets.dart';
+import 'package:yuan/screens/accounts/widgets/account_sheets.dart';
 import 'package:yuan/styles/spec/app_spec.dart';
-import '../../styles/app_typography.dart';
+import 'package:yuan/styles/app_typography.dart';
 
 // ── 页面私有内容 ─────────────────────────────────────────────────
 const String _kNotFoundTitle = '账户不存在';

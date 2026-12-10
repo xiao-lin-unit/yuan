@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../contracts/app_control_base.dart';
+import 'package:yuan/components/contracts/app_control_base.dart';
 
 /// 【所属模块】components/state · 全局元组件（配置）
 /// 【实现功能】对应 Ant Design ConfigProvider，统一管理 locale、默认尺寸、波纹、减少动效、文本缩放、一键禁用与方向；所有组件禁止自行决定这些默认值。

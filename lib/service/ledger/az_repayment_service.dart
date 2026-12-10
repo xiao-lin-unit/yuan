@@ -1,10 +1,10 @@
 import 'package:sqflite/sqflite.dart';
 
-import '../../database/account/account_record.dart';
-import '../core/account_ledger.dart';
-import '../core/unit_of_work.dart';
-import 'az_controller.dart';
-import 'az_liability_service.dart';
+import 'package:yuan/database/account/account_record.dart';
+import 'package:yuan/service/account/account_ledger.dart';
+import 'package:yuan/service/core/unit_of_work.dart';
+import 'package:yuan/service/ledger/az_controller.dart';
+import 'package:yuan/service/ledger/az_liability_service.dart';
 
 /// IF-10：跨模块编排「债务还款 + 账户出账」，两者同处一个 UnitOfWork.run。
 ///

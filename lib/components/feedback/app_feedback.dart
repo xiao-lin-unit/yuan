@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
-import '../contracts/app_content_status.dart';
-import '../crosscutting/app_error_text.dart';
-import '../crosscutting/app_l10n.dart';
+import 'package:yuan/components/contracts/app_content_status.dart';
+import 'package:yuan/components/crosscutting/app_error_text.dart';
+import 'package:yuan/components/crosscutting/app_l10n.dart';
 import 'package:yuan/components/icons/app_icons.dart';
 import 'package:yuan/styles/spec/app_spec.dart';
 import 'package:yuan/styles/theme_tokens.dart' show AppIconSize;

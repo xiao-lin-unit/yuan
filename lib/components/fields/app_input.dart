@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
-import '../form/field_config.dart';
-import 'configs.dart';
+import 'package:yuan/components/form/field_config.dart';
+import 'package:yuan/components/fields/configs.dart';
 
 /// 【所属模块】components/fields · 字段控件
 /// 【实现功能】单行文本 / 多行文本域 / 密码输入三合一（复用同一控件，不另起组件）；受控值同步、密码显隐是临时 UI 状态不写入 values。

@@ -1,10 +1,10 @@
 import 'package:sqflite/sqflite.dart';
 
-import '../../database/account/account_dao.dart';
-import '../../database/account/account_entry_dao.dart';
-import '../../database/account/account_record.dart';
-import 'entity_registry.dart';
-import 'uniqueness_service.dart';
+import 'package:yuan/database/account/account_dao.dart';
+import 'package:yuan/database/account/account_entry_dao.dart';
+import 'package:yuan/database/account/account_record.dart';
+import 'package:yuan/service/core/entity_registry.dart';
+import 'package:yuan/service/core/uniqueness_service.dart';
 
 /// 所有**需要读库**的查询的唯一功能门面。
 ///

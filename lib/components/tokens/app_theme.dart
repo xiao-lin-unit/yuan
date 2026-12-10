@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
-import 'app_metrics.dart';
-import 'app_palette.dart';
-import 'app_spacing.dart';
-import 'app_theme_variant.dart';
-import 'app_tokens.dart';
+import 'package:yuan/components/tokens/app_metrics.dart';
+import 'package:yuan/components/tokens/app_palette.dart';
+import 'package:yuan/components/tokens/app_spacing.dart';
+import 'package:yuan/components/tokens/app_theme_variant.dart';
+import 'package:yuan/components/tokens/app_tokens.dart';
 
 /// 【所属模块】components/tokens · 设计令牌（主题构建）
 /// 【实现功能】`f(seed, brightness)` 一个函数算出 16 套主题；新增第 9 个主题只加一行枚举，零改组件。

@@ -1,7 +1,7 @@
 import 'package:sqflite/sqflite.dart';
 
-import '../../database/ledger/az_dao.dart';
-import '../core/unit_of_work.dart';
+import 'package:yuan/database/ledger/az_dao.dart';
+import 'package:yuan/service/core/unit_of_work.dart';
 
 /// 一次收回的方式。「还本金」只冲本金、往期月息不动；「还本息」先清往期利息、剩下的还本金。
 /// 【所属模块】service/ledger · A3 收回

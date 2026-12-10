@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'az_liability_detail_context.dart';
+import 'package:yuan/screens/ledger/liability_detail/az_liability_detail_context.dart';
 
 /// 负债详情页类型专属内容的唯一契约。
 /// 【所属模块】screens/ledger/liability_detail · 骨架契约

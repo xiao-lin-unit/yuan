@@ -1,4 +1,4 @@
-import 'az_schema.dart';
+import 'package:yuan/database/ledger/az_schema.dart';
 
 /// 一行通用记录：32 张表统一用 Map 承载，不做 32 个强类型类。
 ///

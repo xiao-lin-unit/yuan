@@ -1,7 +1,7 @@
-import '../../database/account/account_db.dart' as account_db;
-import '../../database/category/category_db.dart' as category_db;
-import '../../database/ledger/az_db.dart' as az_db;
-import '../../database/user/user_db.dart' as user_db;
+import 'package:yuan/database/account/account_db.dart' as account_db;
+import 'package:yuan/database/category/category_db.dart' as category_db;
+import 'package:yuan/database/ledger/az_db.dart' as az_db;
+import 'package:yuan/database/user/user_db.dart' as user_db;
 
 /// 可维护的实体类型（全库唯一枚举）。
 ///

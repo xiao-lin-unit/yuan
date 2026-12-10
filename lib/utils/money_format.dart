@@ -1,6 +1,6 @@
 import 'package:intl/intl.dart';
 
-import '../database/account/account_record.dart';
+import 'package:yuan/database/account/account_record.dart';
 
 /// 全软件唯一的金额格式化入口（10.4「所有金额走统一的格式化…
 /// 界面上禁止出现裸数字拼接」）。

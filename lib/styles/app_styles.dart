@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'app_decorations.dart';
-import 'app_typography.dart';
-import 'theme_tokens.dart';
-import 'spec/app_spec.dart';
+import 'package:yuan/styles/app_decorations.dart';
+import 'package:yuan/styles/app_typography.dart';
+import 'package:yuan/styles/theme_tokens.dart';
+import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 全局样式门面（唯一允许业务层直接引用的样式入口）。
 ///

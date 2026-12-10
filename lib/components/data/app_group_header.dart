@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
-import '../tokens/app_metrics.dart';
-import 'app_row_tile.dart';
+import 'package:yuan/components/tokens/app_metrics.dart';
+import 'package:yuan/components/data/app_row_tile.dart';
 import 'package:yuan/styles/spec/app_spec.dart';
 /// 【所属模块】components/data · 业务展示族
 /// 【实现功能】可折叠分组标题：展开箭头 + 组名 + 数量徽章 + 组内合计，整行 48dp 可点。

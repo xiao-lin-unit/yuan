@@ -1,6 +1,6 @@
 import 'package:sqflite/sqflite.dart';
 
-import '../db_module.dart';
+import 'package:yuan/database/db_module.dart';
 
 /// 资产与负债模块建表（按《资产表结构草案.md》当前版本，共 32 张表 / 24 个 SQL 块）。
 ///

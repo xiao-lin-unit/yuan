@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
-import '../contracts/app_overlay.dart';
-import '../crosscutting/app_l10n.dart';
+import 'package:yuan/components/contracts/app_overlay.dart';
+import 'package:yuan/components/crosscutting/app_l10n.dart';
 import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 【所属模块】components/overlay · 浮层族

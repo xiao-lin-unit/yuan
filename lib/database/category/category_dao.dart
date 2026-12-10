@@ -1,8 +1,8 @@
 import 'package:sqflite/sqflite.dart';
 
-import '../../components.dart';
-import 'category_db.dart';
-import 'category_record.dart';
+import 'package:yuan/components.dart';
+import 'package:yuan/database/category/category_db.dart';
+import 'package:yuan/database/category/category_record.dart';
 
 /// 分类表的纯 SQL 层：**不含业务规则**（预设不可删、重名提示、30 天清理
 /// 都在 CategoryController），只负责把行搬进搬出。

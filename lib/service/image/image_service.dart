@@ -1,10 +1,10 @@
 import 'dart:io';
 
-import 'image_category.dart';
-import 'image_policy.dart';
-import 'image_ref.dart';
-import 'image_storage.dart';
-import 'image_validator.dart';
+import 'package:yuan/service/image/image_category.dart';
+import 'package:yuan/service/image/image_policy.dart';
+import 'package:yuan/service/image/image_ref.dart';
+import 'package:yuan/service/image/image_storage.dart';
+import 'package:yuan/service/image/image_validator.dart';
 
 /// 一次图片变更的「提交计划」。
 ///

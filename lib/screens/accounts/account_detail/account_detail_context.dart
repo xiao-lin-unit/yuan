@@ -1,4 +1,4 @@
-import '../../../database/account/account_record.dart';
+import 'package:yuan/database/account/account_record.dart';
 import 'package:yuan/service/account/account_controller.dart';
 import 'package:yuan/service/account/credit_card_account_controller.dart';
 import 'package:yuan/service/account/savings_account_controller.dart';

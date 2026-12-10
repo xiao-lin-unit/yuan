@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
-import '../contracts/app_content_status.dart';
-import '../feedback/app_result.dart';
-import '../feedback/app_skeleton.dart';
+import 'package:yuan/components/contracts/app_content_status.dart';
+import 'package:yuan/components/feedback/app_result.dart';
+import 'package:yuan/components/feedback/app_skeleton.dart';
 
 /// 【所属模块】components/scaffold · 页面骨架族
 /// 【实现功能】按 AppContentStatus 统一调度 loading / empty / error / noNetwork / content 五态，新页面不再手写 loading / empty / error。

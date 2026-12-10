@@ -1,4 +1,4 @@
-import '../db_module.dart';
+import 'package:yuan/database/db_module.dart';
 import 'package:sqflite/sqflite.dart';
 
 class UserDb implements DbModule {

@@ -4,8 +4,8 @@ import 'dart:typed_data';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-import 'image_category.dart';
-import 'image_ref.dart';
+import 'package:yuan/service/image/image_category.dart';
+import 'package:yuan/service/image/image_ref.dart';
 
 /// 唯一的图片落盘服务：按 [ImageCategory] 分子目录，
 /// 负责 写 / 读 / 删 / 旧目录兼容 / 孤儿文件回收。

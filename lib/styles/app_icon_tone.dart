@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'color_math.dart';
-import 'theme_tokens.dart';
+import 'package:yuan/styles/color_math.dart';
+import 'package:yuan/styles/theme_tokens.dart';
 import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 全软件图标浓度。

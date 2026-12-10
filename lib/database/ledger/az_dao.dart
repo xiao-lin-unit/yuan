@@ -1,7 +1,7 @@
 import 'package:sqflite/sqflite.dart';
 
-import 'az_record.dart';
-import 'az_schema.dart';
+import 'package:yuan/database/ledger/az_record.dart';
+import 'package:yuan/database/ledger/az_schema.dart';
 
 /// 资债模块唯一 DAO：32 张表统一走这里，页面与其它模块不得直连 db.query / db.insert。
 ///

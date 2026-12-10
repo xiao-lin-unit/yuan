@@ -8,140 +8,140 @@
 library;
 
 // tokens/
-export 'tokens/app_elevation.dart';
-export 'tokens/app_metrics.dart';
-export 'tokens/app_palette.dart';
-export 'tokens/app_spacing.dart';
-export 'tokens/app_theme.dart';
-export 'tokens/app_theme_variant.dart';
-export 'tokens/app_tokens.dart';
+export 'package:yuan/components/tokens/app_elevation.dart';
+export 'package:yuan/components/tokens/app_metrics.dart';
+export 'package:yuan/components/tokens/app_palette.dart';
+export 'package:yuan/components/tokens/app_spacing.dart';
+export 'package:yuan/components/tokens/app_theme.dart';
+export 'package:yuan/components/tokens/app_theme_variant.dart';
+export 'package:yuan/components/tokens/app_tokens.dart';
 
 // contracts/
-export 'contracts/app_content_status.dart';
-export 'contracts/app_control_base.dart';
-export 'contracts/app_date_time.dart';
-export 'contracts/app_disclosure.dart';
-export 'contracts/app_option.dart';
-export 'contracts/app_overlay.dart';
+export 'package:yuan/components/contracts/app_content_status.dart';
+export 'package:yuan/components/contracts/app_control_base.dart';
+export 'package:yuan/components/contracts/app_date_time.dart';
+export 'package:yuan/components/contracts/app_disclosure.dart';
+export 'package:yuan/components/contracts/app_option.dart';
+export 'package:yuan/components/contracts/app_overlay.dart';
 
 // state/
-export 'state/app_config.dart';
-export 'state/theme_provider.dart';
+export 'package:yuan/components/state/app_config.dart';
+export 'package:yuan/components/state/theme_provider.dart';
 
 // feedback/
-export 'feedback/app_empty.dart';
-export 'feedback/app_feedback.dart';
-export 'feedback/app_progress.dart';
-export 'feedback/app_result.dart';
-export 'feedback/app_skeleton.dart';
+export 'package:yuan/components/feedback/app_empty.dart';
+export 'package:yuan/components/feedback/app_feedback.dart';
+export 'package:yuan/components/feedback/app_progress.dart';
+export 'package:yuan/components/feedback/app_result.dart';
+export 'package:yuan/components/feedback/app_skeleton.dart';
 
 // crosscutting/
-export 'crosscutting/app_error_boundary.dart';
-export 'crosscutting/app_error_text.dart';
-export 'crosscutting/app_l10n.dart';
+export 'package:yuan/components/crosscutting/app_error_boundary.dart';
+export 'package:yuan/components/crosscutting/app_error_text.dart';
+export 'package:yuan/components/crosscutting/app_l10n.dart';
 
 // atoms/
-export 'atoms/app_button.dart';
-export 'atoms/app_card.dart';
-export 'atoms/app_float_button.dart';
-export 'atoms/app_icon.dart';
-export 'atoms/app_image.dart';
-export 'atoms/app_link.dart';
-export 'atoms/app_typography.dart';
+export 'package:yuan/components/atoms/app_button.dart';
+export 'package:yuan/components/atoms/app_card.dart';
+export 'package:yuan/components/atoms/app_float_button.dart';
+export 'package:yuan/components/atoms/app_icon.dart';
+export 'package:yuan/components/atoms/app_image.dart';
+export 'package:yuan/components/atoms/app_link.dart';
+export 'package:yuan/components/atoms/app_typography.dart';
 
 // layout/
-export 'layout/app_container.dart';
-export 'layout/app_divider.dart';
-export 'layout/app_layout.dart';
-export 'layout/app_space.dart';
+export 'package:yuan/components/layout/app_container.dart';
+export 'package:yuan/components/layout/app_divider.dart';
+export 'package:yuan/components/layout/app_layout.dart';
+export 'package:yuan/components/layout/app_space.dart';
 
 // form/
-export 'form/app_form.dart';
-export 'form/field_config.dart';
-export 'form/form_controller.dart';
-export 'form/form_item.dart';
-export 'form/validators.dart';
+export 'package:yuan/components/form/app_form.dart';
+export 'package:yuan/components/form/field_config.dart';
+export 'package:yuan/components/form/form_controller.dart';
+export 'package:yuan/components/form/form_item.dart';
+export 'package:yuan/components/form/validators.dart';
 
 // fields/
-export 'fields/app_date_picker.dart';
-export 'fields/app_input.dart';
-export 'fields/app_number.dart';
-export 'fields/app_search_bar.dart';
-export 'fields/app_select.dart';
-export 'fields/app_switch.dart';
-export 'fields/configs.dart';
+export 'package:yuan/components/fields/app_date_picker.dart';
+export 'package:yuan/components/fields/app_input.dart';
+export 'package:yuan/components/fields/app_number.dart';
+export 'package:yuan/components/fields/app_search_bar.dart';
+export 'package:yuan/components/fields/app_select.dart';
+export 'package:yuan/components/fields/app_switch.dart';
+export 'package:yuan/components/fields/configs.dart';
 
 // scaffold/
-export 'scaffold/app_page_state.dart';
-export 'scaffold/app_refresh_list.dart';
-export 'scaffold/app_scaffold.dart';
+export 'package:yuan/components/scaffold/app_page_state.dart';
+export 'package:yuan/components/scaffold/app_refresh_list.dart';
+export 'package:yuan/components/scaffold/app_scaffold.dart';
 
 // data/ —— 业务展示族（P0 补齐）
-export 'data/app_scenery.dart';
-export 'data/app_surface.dart';
-export 'data/app_section_title.dart';
-export 'data/app_page_header.dart';
-export 'data/app_metric_card.dart';
-export 'data/app_row_tile.dart';
-export 'data/app_menu_group.dart';
-export 'data/app_choice_tabs.dart';
-export 'data/app_search_input.dart';
-export 'data/app_filter_chip.dart';
-export 'data/app_required_mark.dart';
-export 'data/app_group_header.dart';
-export 'data/app_note_card.dart';
-export 'data/app_identity_card.dart';
+export 'package:yuan/components/data/app_scenery.dart';
+export 'package:yuan/components/data/app_surface.dart';
+export 'package:yuan/components/data/app_section_title.dart';
+export 'package:yuan/components/data/app_page_header.dart';
+export 'package:yuan/components/data/app_metric_card.dart';
+export 'package:yuan/components/data/app_row_tile.dart';
+export 'package:yuan/components/data/app_menu_group.dart';
+export 'package:yuan/components/data/app_choice_tabs.dart';
+export 'package:yuan/components/data/app_search_input.dart';
+export 'package:yuan/components/data/app_filter_chip.dart';
+export 'package:yuan/components/data/app_required_mark.dart';
+export 'package:yuan/components/data/app_group_header.dart';
+export 'package:yuan/components/data/app_note_card.dart';
+export 'package:yuan/components/data/app_identity_card.dart';
 
 // overlay/
-export 'overlay/app_dialog.dart';
-export 'overlay/app_loading_hud.dart';
+export 'package:yuan/components/overlay/app_dialog.dart';
+export 'package:yuan/components/overlay/app_loading_hud.dart';
 
 // function/ —— 由旧 commons 层迁入（旧层已删除）
-export 'function/app_detail_page.dart';
-export 'function/app_floating_actions.dart';
-export 'function/app_function_grid.dart';
-export 'function/app_function_layout.dart';
-export 'function/app_info_tip.dart';
-export 'function/app_paginator.dart';
+export 'package:yuan/components/function/app_detail_page.dart';
+export 'package:yuan/components/function/app_floating_actions.dart';
+export 'package:yuan/components/function/app_function_grid.dart';
+export 'package:yuan/components/function/app_function_layout.dart';
+export 'package:yuan/components/function/app_info_tip.dart';
+export 'package:yuan/components/function/app_paginator.dart';
 
 // home/ —— 由旧 commons 层迁入（旧层已删除）
-export 'home/app_home_page.dart';
+export 'package:yuan/components/home/app_home_page.dart';
 
 // icon/ —— 由旧 commons 层迁入（旧层已删除）
-export 'icon/app_icon_badge.dart';
+export 'package:yuan/components/icon/app_icon_badge.dart';
 
 // icons/ —— 由旧 commons 层迁入（旧层已删除）
-export 'icons/app_icons.dart';
-export 'icons/fa_brands_icons.g.dart';
-export 'icons/fa_regular_icons.g.dart';
-export 'icons/fa_solid_icons.g.dart';
+export 'package:yuan/components/icons/app_icons.dart';
+export 'package:yuan/components/icons/fa_brands_icons.g.dart';
+export 'package:yuan/components/icons/fa_regular_icons.g.dart';
+export 'package:yuan/components/icons/fa_solid_icons.g.dart';
 
 // image/ —— 由旧 commons 层迁入（旧层已删除）
-export 'image/app_image.dart';
-export 'image/image_picker_validator.dart';
-export 'image/image_picker_widget.dart';
+export 'package:yuan/components/image/app_image.dart';
+export 'package:yuan/components/image/image_picker_validator.dart';
+export 'package:yuan/components/image/image_picker_widget.dart';
 
 // scaffold/ —— 由旧 commons 层迁入（旧层已删除）
-export 'scaffold/app_page_scaffold.dart';
+export 'package:yuan/components/scaffold/app_page_scaffold.dart';
 
 // sheet/ —— 由旧 commons 层迁入（旧层已删除）
-export 'sheet/app_sheet_shell.dart';
-export 'sheet/contents/category_picker_sheet_content.dart';
-export 'sheet/contents/category_sheet_content.dart';
-export 'sheet/contents/confirm_sheet_content.dart';
-export 'sheet/contents/form_sheet_content.dart';
-export 'sheet/contents/operation_sheet_content.dart';
-export 'sheet/contents/overview_sheet_content.dart';
-export 'sheet/contents/select_sheet_content.dart';
-export 'sheet/parts/sheet_buttons.dart';
-export 'sheet/parts/sheet_data_display.dart';
-export 'sheet/parts/sheet_inputs.dart';
-export 'sheet/parts/sheet_media.dart';
-export 'sheet/parts/sheet_primitives.dart';
-export 'sheet/parts/sheet_selectors.dart';
-export 'sheet/sheet_form_items.dart';
-export 'sheet/sheet_models.dart';
+export 'package:yuan/components/sheet/app_sheet_shell.dart';
+export 'package:yuan/components/sheet/contents/category_picker_sheet_content.dart';
+export 'package:yuan/components/sheet/contents/category_sheet_content.dart';
+export 'package:yuan/components/sheet/contents/confirm_sheet_content.dart';
+export 'package:yuan/components/sheet/contents/form_sheet_content.dart';
+export 'package:yuan/components/sheet/contents/operation_sheet_content.dart';
+export 'package:yuan/components/sheet/contents/overview_sheet_content.dart';
+export 'package:yuan/components/sheet/contents/select_sheet_content.dart';
+export 'package:yuan/components/sheet/parts/sheet_buttons.dart';
+export 'package:yuan/components/sheet/parts/sheet_data_display.dart';
+export 'package:yuan/components/sheet/parts/sheet_inputs.dart';
+export 'package:yuan/components/sheet/parts/sheet_media.dart';
+export 'package:yuan/components/sheet/parts/sheet_primitives.dart';
+export 'package:yuan/components/sheet/parts/sheet_selectors.dart';
+export 'package:yuan/components/sheet/sheet_form_items.dart';
+export 'package:yuan/components/sheet/sheet_models.dart';
 
 // state/ —— 由旧 commons 层迁入（旧层已删除）
-export 'state/app_error_state.dart';
-export 'state/app_state_frame.dart';
+export 'package:yuan/components/state/app_error_state.dart';
+export 'package:yuan/components/state/app_state_frame.dart';

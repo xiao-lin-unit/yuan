@@ -1,9 +1,9 @@
 import 'package:sqflite/sqflite.dart';
 
-import '../../components.dart';
-import 'account_db.dart';
-import 'account_record.dart';
-import '../../utils/money.dart';
+import 'package:yuan/components.dart';
+import 'package:yuan/database/account/account_db.dart';
+import 'package:yuan/database/account/account_record.dart';
+import 'package:yuan/utils/money.dart';
 
 /// 账户主表 / 绑定表的纯 SQL 层：**不含业务规则**（余额联动在
 /// AccountEntryDao.append，校验与事务编排在两个业务 Controller：

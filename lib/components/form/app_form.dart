@@ -1,12 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../atoms/app_button.dart';
-import '../crosscutting/app_l10n.dart';
-import '../tokens/app_tokens.dart';
-import 'field_config.dart';
-import 'form_controller.dart';
-import 'form_item.dart';
+import 'package:yuan/components/atoms/app_button.dart';
+import 'package:yuan/components/crosscutting/app_l10n.dart';
+import 'package:yuan/components/tokens/app_tokens.dart';
+import 'package:yuan/components/form/field_config.dart';
+import 'package:yuan/components/form/form_controller.dart';
+import 'package:yuan/components/form/form_item.dart';
 import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 【所属模块】components/form · 配置驱动表单容器（核心目标）

@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
-import '../tokens/app_metrics.dart';
-import '../layout/app_divider.dart';
-import 'app_surface.dart';
+import 'package:yuan/components/tokens/app_metrics.dart';
+import 'package:yuan/components/layout/app_divider.dart';
+import 'package:yuan/components/data/app_surface.dart';
 import 'package:yuan/styles/spec/app_spec.dart';
 /// 【所属模块】components/data · 业务展示族
 /// 【实现功能】分组菜单：一张中性卡里纵向排列若干行，行间只用 1dp 发丝线，48dp 触控区 + 尾随箭头。

@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import '../contracts/app_control_base.dart';
+import 'package:yuan/components/contracts/app_control_base.dart';
 import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 【所属模块】components/atoms · 基础族

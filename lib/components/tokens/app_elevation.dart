@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
-import 'app_palette.dart';
-import 'app_spacing.dart';
+import 'package:yuan/components/tokens/app_palette.dart';
+import 'package:yuan/components/tokens/app_spacing.dart';
 
 /// 【所属模块】components/tokens · 设计令牌（层叠与阴影）
 /// 【实现功能】浮层族共用的一张层叠表 + 由 colorScheme 计算的阴影，杜绝 SnackBar 压住 Dialog。

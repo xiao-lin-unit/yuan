@@ -1,5 +1,5 @@
-import 'az_record.dart';
-import 'az_schema.dart';
+import 'package:yuan/database/ledger/az_record.dart';
+import 'package:yuan/database/ledger/az_schema.dart';
 
 /// 一个类型组在 home 页上的汇总数字。
 /// 【所属模块】database/ledger · 资债统计
