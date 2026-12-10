@@ -1,16 +1,16 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:sqflite/sqflite.dart';
 
-import '../database/category/category_dao.dart';
-import '../database/category/category_record.dart';
-import 'image/image_category.dart';
-import 'image/image_ref.dart';
-import 'image/image_service.dart';
-import 'core/entity_registry.dart';
-import 'core/image_transaction.dart';
-import 'core/lifecycle_service.dart';
-import 'core/uniqueness_service.dart';
-import 'core/unit_of_work.dart';
+import 'package:yuan/database/category/category_dao.dart';
+import 'package:yuan/database/category/category_record.dart';
+import 'package:yuan/service/image/image_category.dart';
+import 'package:yuan/service/image/image_ref.dart';
+import 'package:yuan/service/image/image_service.dart';
+import 'package:yuan/service/core/entity_registry.dart';
+import 'package:yuan/service/core/image_transaction.dart';
+import 'package:yuan/service/core/lifecycle_service.dart';
+import 'package:yuan/service/core/uniqueness_service.dart';
+import 'package:yuan/service/core/unit_of_work.dart';
 
 /// 分类管理的唯一状态入口（ChangeNotifier，由 Services.initServices 装配）。
 ///

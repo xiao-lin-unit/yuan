@@ -7,13 +7,13 @@ import 'package:yuan/components/components.dart'
     show AppEmpty, AppFilterChip, AppProgress, AppSceneryFrame;
 
 import '../../database/account/account_record.dart';
-import '../../service/account_controller.dart';
-import '../../service/credit_card_account_controller.dart';
+import 'package:yuan/service/account/account_controller.dart';
+import 'package:yuan/service/account/credit_card_account_controller.dart';
 import 'account_detail/account_detail_context.dart';
 import 'account_detail/account_detail_registry.dart';
 import 'account_detail/account_detail_sections.dart';
 import 'account_detail/account_detail_shared.dart';
-import '../../service/savings_account_controller.dart';
+import 'package:yuan/service/account/savings_account_controller.dart';
 import '../../styles/hero_backgrounds.dart';
 import '../../styles/theme_tokens.dart' show AppLayout;
 import '../../utils/money_format.dart';

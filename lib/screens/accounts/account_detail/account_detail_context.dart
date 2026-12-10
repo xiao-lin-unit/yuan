@@ -1,7 +1,7 @@
 import '../../../database/account/account_record.dart';
-import '../../../service/account_controller.dart';
-import '../../../service/credit_card_account_controller.dart';
-import '../../../service/savings_account_controller.dart';
+import 'package:yuan/service/account/account_controller.dart';
+import 'package:yuan/service/account/credit_card_account_controller.dart';
+import 'package:yuan/service/account/savings_account_controller.dart';
 
 /// 账户详情页骨架传给类型专属 section 的只读入参。
 /// 【所属模块】screens/accounts/account_detail · 骨架契约

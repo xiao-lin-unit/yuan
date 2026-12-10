@@ -1,14 +1,14 @@
 import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
 
-import '../database/user/user_dao.dart';
-import '../database/user/user_info.dart';
-import 'image/image_category.dart';
-import 'image/image_ref.dart';
-import 'image/image_service.dart';
-import 'image/image_validator.dart';
-import 'core/image_transaction.dart';
-import 'core/unit_of_work.dart';
+import 'package:yuan/database/user/user_dao.dart';
+import 'package:yuan/database/user/user_info.dart';
+import 'package:yuan/service/image/image_category.dart';
+import 'package:yuan/service/image/image_ref.dart';
+import 'package:yuan/service/image/image_service.dart';
+import 'package:yuan/service/image/image_validator.dart';
+import 'package:yuan/service/core/image_transaction.dart';
+import 'package:yuan/service/core/unit_of_work.dart';
 
 class UserController extends ChangeNotifier {
   final Database db;

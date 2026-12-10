@@ -5,7 +5,7 @@ import 'package:yuan/components/icons/app_icons.dart';
 import 'package:yuan/components/sheet/contents/category_picker_sheet_content.dart';
 import 'package:yuan/database/category/category_record.dart'
     show CategoryIconKind, CategoryKind, CategoryRecord;
-import 'package:yuan/service/category_controller.dart';
+import 'package:yuan/service/category/category_controller.dart';
 
 /// 【所属模块】components/sheet/contents · 分类数据 → 选择器候选项适配器
 /// 【实现功能】从 [CategoryController] 读可见支出分类，把每条

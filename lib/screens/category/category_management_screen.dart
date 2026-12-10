@@ -10,7 +10,7 @@ import 'package:yuan/components/function/app_function_layout.dart';
 import 'package:yuan/components/icons/app_icons.dart';
 import 'package:yuan/components/scaffold/app_page_scaffold.dart';
 import '../../database/category/category_record.dart';
-import '../../service/category_controller.dart';
+import 'package:yuan/service/category/category_controller.dart';
 import '../../styles/theme_tokens.dart';
 import 'widgets/category_editor_sheet.dart';
 import 'widgets/category_list_tile.dart';

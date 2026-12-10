@@ -1,14 +1,14 @@
 import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
 
-import '../database/account/account_dao.dart';
-import '../database/account/account_entry_dao.dart';
-import '../database/account/account_record.dart';
-import 'core/entity_registry.dart';
-import 'core/lifecycle_service.dart';
-import 'core/query_facade.dart';
-import 'core/uniqueness_service.dart';
-import 'core/unit_of_work.dart';
+import 'package:yuan/database/account/account_dao.dart';
+import 'package:yuan/database/account/account_entry_dao.dart';
+import 'package:yuan/database/account/account_record.dart';
+import 'package:yuan/service/core/entity_registry.dart';
+import 'package:yuan/service/core/lifecycle_service.dart';
+import 'package:yuan/service/core/query_facade.dart';
+import 'package:yuan/service/core/uniqueness_service.dart';
+import 'package:yuan/service/core/unit_of_work.dart';
 
 /// 账户模块的**共享账本**（ChangeNotifier，由 Services.initServices 装配）。
 ///

@@ -17,9 +17,9 @@ import 'package:yuan/components/components.dart'
         AppSearchInput;
 
 import '../../database/account/account_record.dart';
-import '../../service/account_controller.dart';
-import '../../service/credit_card_account_controller.dart';
-import '../../service/savings_account_controller.dart';
+import 'package:yuan/service/account/account_controller.dart';
+import 'package:yuan/service/account/credit_card_account_controller.dart';
+import 'package:yuan/service/account/savings_account_controller.dart';
 import '../../styles/hero_backgrounds.dart';
 import '../../styles/theme_tokens.dart';
 import '../../utils/money_format.dart';

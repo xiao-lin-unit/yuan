@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../../database/category/category_record.dart';
-import '../../../service/category_controller.dart';
+import 'package:yuan/service/category/category_controller.dart';
 import '../../../service/image/image_category.dart';
 import '../../../service/image/image_ref.dart';
 import '../../../service/image/image_validator.dart';

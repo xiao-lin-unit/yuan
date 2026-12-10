@@ -25,7 +25,7 @@ import '../../database/ledger/az_schema.dart';
 import 'package:yuan/components/function/app_function_layout.dart';
 import 'package:yuan/components/icons/app_icons.dart';
 import 'package:yuan/components/scaffold/app_page_scaffold.dart';
-import '../../service/account_controller.dart';
+import 'package:yuan/service/account/account_controller.dart';
 import '../../service/ledger/az_controller.dart';
 import '../../styles/hero_backgrounds.dart';
 import '../../styles/theme_tokens.dart';
