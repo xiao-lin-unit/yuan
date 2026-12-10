@@ -19,21 +19,23 @@ import '../../service/ledger/az_controller.dart';
 import '../../service/ledger/az_liability_service.dart';
 import '../../service/ledger/az_repayment_service.dart';
 import '../../styles/hero_backgrounds.dart';
-import '../../styles/theme_tokens.dart';
+import '../../styles/theme_tokens.dart' show AppLayout, AppThemeTokens, AppThemeTokensX;
 import '../../utils/money_format.dart';
 import 'az_sheets.dart';
+import 'liability_detail/az_liability_detail_context.dart';
+import 'liability_detail/az_liability_detail_registry.dart';
+import 'liability_detail/az_liability_detail_sections.dart';
+import 'liability_detail/az_liability_detail_shared.dart';
 import 'widgets/az_cards.dart';
 import 'package:yuan/styles/spec/app_spec.dart';
-import '../../styles/app_typography.dart';
 
 const String _kNotFoundTitle = '负债不存在';
 const String _kNotFoundBody = '这条记录可能已被删除。';
-const String _kNoSub = '尚未录入次表。';
-const String _kSubSection = '专属信息';
 
 /// LiabilityDetailScreen：二级功能页，用公共 [AppDetailPage]，与 home 页
 /// [LedgerScreen] 的 [AppHomePage] 明确分开。布局与账户明细页同源：
-/// AppSummaryHero → AppFunctionGrid → AppInfoGrid → AppFunctionSection；
+/// AppSummaryHero → AppFunctionGrid → AppInfoGrid → 类型专属区块（由
+/// AzLiabilityDetailRegistry 按 spec.code 分派）；
 /// 编辑 / 删除在 header 右上角（与账户明细页一致），其余动作留首屏横排功能格。
 /// 【所属模块】screens/ledger · 详情
 /// 【实现功能】按 debtId 从共享账本取主表行，展示主表 / 次表 / 当期应还，并提供编辑与删除。
@@ -75,16 +77,29 @@ class LiabilityDetailScreen extends StatelessWidget {
         : AzMath.valueOf(data, row, spec);
     final String status = row.text('status');
     final AppThemeTokens tokens = context.tokens;
-    final bool isInstallment =
-        spec != null && spec.subTable == 'az_liability_installment';
+    // 类型专属内容只有一个分派点：还款计划表名、当期应还、专属信息都由它给。
+    final AzLiabilityDetailSections sections =
+        AzLiabilityDetailRegistry.of(spec?.code ?? '');
+    final AzTypePolicy? policy =
+        spec == null ? null : AzTypePolicies.maybeOf(spec.code);
+    final bool isInstallment = sections.isInstallment;
     // 当期应还只从负债侧的待还记录取（要-13）：账户侧只有累计量，查不出本期增量。
-    final AzRecord? plan = _currentPlan(data, row.id, isInstallment);
+    final AzRecord? plan = azCurrentPlan(data, row.id, sections.planTable);
     final double dueTotal = plan == null
         ? 0
         : plan.money('principal_part') +
             plan.money('interest_part') +
             plan.money('fee') +
             plan.money('penalty_amount');
+    final AzLiabilityDetailContext detailCtx = AzLiabilityDetailContext(
+      data: data,
+      row: row,
+      spec: spec,
+      sub: sub,
+      policy: policy,
+      plan: plan,
+      dueTotal: dueTotal,
+    );
 
     // 编辑 / 删除上移 header 右上角，与账户明细页同一形态。
     final List<Widget> headerActions = <Widget>[
@@ -100,8 +115,6 @@ class LiabilityDetailScreen extends StatelessWidget {
       ),
     ];
     // 功能入口按类型策略给；只登记已有实现入口的动作。
-    final AzTypePolicy? policy =
-        spec == null ? null : AzTypePolicies.maybeOf(spec.code);
     final List<AppFloatingAction> actions = <AppFloatingAction>[];
     for (final String code in policy?.actions ??
         const <String>['repay', 'prepay', 'overdue', 'edit', 'delete']) {
@@ -186,33 +199,7 @@ class LiabilityDetailScreen extends StatelessWidget {
             ),
           ],
           const SizedBox(height: AppSpacingSpec.gapLg),
-          // 当期应还：只展示已生成的一条 pending / overdue，不预测未来期数。
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
-            child: AppInfoGrid(
-              groupLabel: '当期应还',
-              items: <AppInfoItem>[
-                AppInfoItem(
-                  label: '合计应还',
-                  value: MoneyFormat.yuan(dueTotal),
-                ),
-                AppInfoItem(
-                  label: '期号',
-                  value: plan == null || plan.text('term_no').isEmpty
-                      ? '—'
-                      : '第 ${plan.text('term_no')} 期',
-                ),
-                AppInfoItem(
-                  label: '应还日',
-                  value: plan == null ? '—' : _dateLabel(plan.intOf('due_at')),
-                ),
-                AppInfoItem(
-                  label: '状态',
-                  value: plan == null ? '无待还记录' : _stateLabel(plan.text('state')),
-                ),
-              ],
-            ),
-          ),
+          sections.buildDueBlock(context, detailCtx),
           const SizedBox(height: AppSpacingSpec.gapMd),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
@@ -223,72 +210,12 @@ class LiabilityDetailScreen extends StatelessWidget {
           ),
           if (spec != null) ...<Widget>[
             const SizedBox(height: AppSpacingSpec.gapXl),
-            AppFunctionSection(
-              title: '${spec.label} · $_kSubSection',
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
-                child: sub == null
-                    ? Text(_kNoSub, style: context.appText.caption)
-                    : AppInfoGrid(
-                        items: policy == null
-                            ? azInfoItems(sub)
-                            : azPolicyInfoItems(sub, policy),
-                      ),
-              ),
-            ),
+            sections.buildSubInfoBlock(context, detailCtx),
           ],
         ],
       ),
     );
   }
-
-  /// 从负债侧取唯一一条待还记录（未来永远只有一条 pending / overdue）。
-  /// 【所属模块】screens/ledger · 详情
-  /// 【实现功能】在还款附表里按 liability_id 筛未还记录，按期号取最早一条。
-  /// 【使用限制】纯内存只读派生；不读账户表、不预测未来期数。
-  /// 【入参与结果】收 data / liabilityId / 是否分期；返回 AzRecord?。
-  /// 【异常与调用方处理】不抛异常；无记录返回 null，调用方渲染「无待还记录」。
-  AzRecord? _currentPlan(AzData data, int liabilityId, bool isInstallment) {
-    final String table = isInstallment
-        ? 'az_liability_installment_repay'
-        : 'az_liability_loan_repay';
-    final List<AzRecord> rows = data
-        .rowsOf(table)
-        .where((AzRecord r) =>
-            r.intOf('liability_id') == liabilityId &&
-            (r.text('state') == 'pending' || r.text('state') == 'overdue'))
-        .toList();
-    if (rows.isEmpty) return null;
-    rows.sort((AzRecord a, AzRecord b) =>
-        a.intOf('term_no').compareTo(b.intOf('term_no')));
-    return rows.first;
-  }
-
-  /// 【所属模块】screens/ledger · 详情
-  /// 【实现功能】把毫秒时间戳显示成 YYYY-MM-DD。
-  /// 【使用限制】只读；0 或负数按「—」。
-  /// 【入参与结果】收毫秒；返回 String。
-  /// 【异常与调用方处理】不抛异常。
-  String _dateLabel(int ms) {
-    if (ms <= 0) return '—';
-    final DateTime d = DateTime.fromMillisecondsSinceEpoch(ms);
-    final String m = d.month.toString().padLeft(2, '0');
-    final String day = d.day.toString().padLeft(2, '0');
-    return '${d.year}-$m-$day';
-  }
-
-  /// 【所属模块】screens/ledger · 详情
-  /// 【实现功能】把附表 state 的英文值显示成中文。
-  /// 【使用限制】只读；未知值原样显示。
-  /// 【入参与结果】收 state；返回 String。
-  /// 【异常与调用方处理】不抛异常。
-  String _stateLabel(String state) => switch (state) {
-        'pending' => '待还',
-        'overdue' => '逾期',
-        'paid' => '已还',
-        'cancelled' => '已取消',
-        _ => state.isEmpty ? '—' : state,
-      };
 
   /// 还款：先现算逾期，再弹动作表，最后走全库唯一的跨模块编排入口。
   /// 【所属模块】screens/ledger · 详情

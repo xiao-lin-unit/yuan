@@ -9,10 +9,13 @@ import 'package:yuan/components/components.dart'
 import '../../database/account/account_record.dart';
 import '../../service/account_controller.dart';
 import '../../service/credit_card_account_controller.dart';
-import '../../service/core/account_kind_policy.dart';
+import 'account_detail/account_detail_context.dart';
+import 'account_detail/account_detail_registry.dart';
+import 'account_detail/account_detail_sections.dart';
+import 'account_detail/account_detail_shared.dart';
 import '../../service/savings_account_controller.dart';
 import '../../styles/hero_backgrounds.dart';
-import '../../styles/theme_tokens.dart';
+import '../../styles/theme_tokens.dart' show AppLayout;
 import '../../utils/money_format.dart';
 import 'package:yuan/components/function/app_detail_page.dart';
 import 'package:yuan/components/function/app_floating_actions.dart';
@@ -149,6 +152,17 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
       );
     }
 
+    // 类别专属内容只有一个分派点；骨架不再写任何 kind 判断。
+    final AccountDetailSections sections =
+        AccountDetailRegistry.of(account.kind);
+    final AccountDetailContext detailCtx = AccountDetailContext(
+      catalog: catalog,
+      savings: savings,
+      credit: credit,
+      account: account,
+      summary: catalog.detailSummary,
+    );
+
     return AppDetailPage(
       // 「内容控制」形态：直接传 AppDetailHeader 组件，品牌色在这里开。
       header: AppDetailHeader(
@@ -197,9 +211,8 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
               context,
               catalog,
               account,
-              // ★ 操作仍按账户类型下移到「对应账户下」，且分别使用各自的
-              // 处理器；只是呈现方式从「悬浮展开列」换成首屏横排功能格。
-              _floatingActions(context, catalog, savings, credit, account),
+              sections,
+              detailCtx,
             ),
     );
   }
@@ -208,9 +221,9 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
     BuildContext context,
     AccountController catalog,
     AccountRecord account,
-    List<AppFloatingAction> actions,
+    AccountDetailSections sections,
+    AccountDetailContext detailCtx,
   ) {
-    final AccountEntrySummary? summary = catalog.detailSummary;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -225,7 +238,7 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
           // 想给摘要卡也加图，改 hero_backgrounds.dart 那一项即可。
           child: AppSceneryFrame(
             asset: HeroBackgrounds.of('accountDetail'),
-            child: _hero(context, catalog, account),
+            child: sections.buildHero(context, detailCtx),
           ),
         ),
         const SizedBox(height: AppSpacingSpec.gapMd),
@@ -233,13 +246,13 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
         // 红框那一排「收益明细 / 持仓分析 / …」）。多于 5 项自动换行。
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
-          child: AppFunctionGrid(actions: actions),
+          child: AppFunctionGrid(actions: sections.buildActions(context, detailCtx)),
         ),
         const SizedBox(height: AppSpacingSpec.gapLg),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
           child: AppInfoGrid(
-            items: _infoItems(catalog, account),
+            items: sections.buildInfoItems(context, detailCtx),
             groupLabel: '账户信息',
           ),
         ),
@@ -252,174 +265,19 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                // 统计按类别分开：储蓄类说「余额」，信用卡说「已用额度」。
-                // 两套标签与两套算式各自成段，不共用同一个 net 解释。
-                // 三格统计始终全量，不随分页 / 方向标签变化。
-                AppStatBar(items: _statItems(account, summary)),
+                // 三格统计始终全量，不随分页 / 方向标签变化；
+                // 标签与算式由类别 section 给，骨架不写 kind 判断。
+                AppStatBar(items: sections.buildStatItems(context, detailCtx)),
                 const SizedBox(height: AppSpacingSpec.gapMd),
                 _entryFilterChips(catalog),
                 const SizedBox(height: AppSpacingSpec.gapMd),
-                ..._entryList(catalog, account),
+                ..._entryList(catalog, account, sections),
               ],
             ),
           ),
         ),
       ],
     );
-  }
-
-  /// 明细页顶部三格汇总。金额都取 DAO 的原始聚合，不在这里做方向推导。
-  List<AppStatItem> _statItems(
-    AccountRecord account,
-    AccountEntrySummary? summary,
-  ) {
-    final double inbound = summary?.inbound ?? 0;
-    final double outbound = summary?.outbound ?? 0;
-    if (account.kind == AccountKind.credit) {
-      return <AppStatItem>[
-        AppStatItem(
-          label: '消费出账',
-          value: MoneyFormat.yuan0(outbound),
-        ),
-        AppStatItem(
-          label: '还款入账',
-          value: MoneyFormat.yuan0(inbound),
-        ),
-        // 数值是「已用额度净增」，同一数字也就是「可用额度净减」；
-        // 按本轮口径用后者作标签，与逐笔行「可用金额 +/−」保持一致。
-        AppStatItem(
-          label: '可用额度净减',
-          value: MoneyFormat.yuan0(outbound - inbound),
-        ),
-      ];
-    }
-    return <AppStatItem>[
-      AppStatItem(
-        label: '总入账',
-        value: MoneyFormat.yuan0(inbound),
-      ),
-      AppStatItem(
-        label: '总出账',
-        value: MoneyFormat.yuan0(outbound),
-      ),
-      AppStatItem(
-        label: '净变动',
-        value: MoneyFormat.yuan0(inbound - outbound),
-      ),
-    ];
-  }
-
-  /// 摘要卡：信用卡显示「已用额度 / 总额度 + 额度条」，其余显示余额。
-  Widget _hero(
-    BuildContext context,
-    AccountController catalog,
-    AccountRecord account,
-  ) {
-    if (account.kind == AccountKind.credit) {
-      final double limit = account.creditLimit ?? 0;
-      return AppSummaryHero(
-        label: '已用额度 / 总额度',
-        trailing: _kindBadge(context, account),
-        value: '${MoneyFormat.yuan0(account.balance)} / '
-            '${MoneyFormat.orDash(account.creditLimit)}',
-        // 口径解释点小 ⓘ 看；账单日 / 还款日 / 可用额度是数据，
-        // 必须常驻，走 detail 而不是混进提示里。
-        caption: '',
-        detail: '可用 ${MoneyFormat.orDash(account.availableCredit)} · '
-            '账单日每月 ${account.statementDay ?? "—"} 日 · '
-            '还款日每月 ${account.dueDay ?? "—"} 日',
-        progress: limit > 0 ? (account.balance / limit).clamp(0.0, 1.0) : 0,
-        accent: context.tokens.warning,
-        secondary: <AppInfoItem>[
-          AppInfoItem(
-            label: '可用额度',
-            value: MoneyFormat.orDash(account.availableCredit),
-          ),
-          AppInfoItem(
-            label: '最低还款（约）',
-            value: MoneyFormat.yuan0(account.balance * account.minPaymentRate),
-          ),
-        ],
-      );
-    }
-    // 受限账户单独定主角：label 写清「受限」，并把对它最关键的
-    // 「绑定用途」提到次要指标第一格；普通账户维持「初始余额 → 绑定用途」。
-    final bool restricted = account.kind == AccountKind.restricted;
-    return AppSummaryHero(
-      label: restricted ? '受限资金余额' : '当前余额',
-      trailing: _kindBadge(context, account),
-      value: MoneyFormat.yuan(account.balance),
-      caption: '',
-      secondary: <AppInfoItem>[
-        if (restricted)
-          AppInfoItem(
-            label: '绑定用途',
-            value: '${catalog.bindingsOf(account.id!).length} 类',
-          ),
-        AppInfoItem(
-          label: '初始余额',
-          value: MoneyFormat.yuan0(account.initialBalance),
-        ),
-        if (!restricted)
-          const AppInfoItem(label: '绑定用途', value: '不限'),
-      ],
-    );
-  }
-
-  /// 分类标记：用**当前主题色的容器色**做底，承担「这是哪一类账户」的
-  /// 状态职能。放在 hero 提示位右上角，与居中的口径提示形成
-  /// 「主角 + 状态标记」的层级。
-  ///
-  /// 口径变更：旧版用解耦固定蓝淡底 + 蓝字，现在跟随主题色。
-  /// 这里不用 `lerp(surface, primary, accentTint)` 配 `primary` 文字，
-  /// 是因为同色相深字压在同色相中浅底上对比度不足；改用 M3 的
-  /// `primaryContainer / onPrimaryContainer` 配对，对比度由 ColorScheme
-  /// 保证，且 A 旋钮提高 container 饱和度后色相足够明显。
-  Widget _kindBadge(BuildContext context, AccountRecord account) {
-    final AppComponentColors colors = AppColorSpec.component(context);
-    return Container(
-      padding: AppSpacingSpec.badge,
-      decoration: BoxDecoration(
-        color: colors.primaryContainer,
-        borderRadius: BorderRadius.circular(AppRadiusSpec.card),
-      ),
-      child: Text(
-        account.kind.label,
-        style: context.appText.caption.copyWith(
-          color: colors.onPrimaryContainer,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-  }
-
-  List<AppInfoItem> _infoItems(
-    AccountController catalog,
-    AccountRecord account,
-  ) {
-    final AccountRecord? repayTo = account.repayAccountId == null
-        ? null
-        : catalog.byId(account.repayAccountId!);
-    return <AppInfoItem>[
-      AppInfoItem(
-        label: '账户类型',
-        value: '${account.kind.label} · ${account.type.label}',
-      ),
-      AppInfoItem(
-        label: '算进总账',
-        value: account.includeInNetWorth ? '是' : '否',
-      ),
-      AppInfoItem(
-        label: account.kind == AccountKind.credit ? '还款账户' : '备注',
-        value: account.kind == AccountKind.credit
-            ? (repayTo?.name ?? '未设置')
-            : (account.note.isEmpty ? '未填写' : account.note),
-      ),
-      AppInfoItem(
-        label: '算进能花的钱',
-        value: account.isLiquid ? '是' : '否',
-      ),
-    ];
   }
 
   /// 按交易日期分组（附录 C）。当前页已由 DAO 按 occurred_at DESC 排好，
@@ -443,19 +301,14 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
   List<AppLedgerGroupData> _groups(
     AccountRecord account,
     List<AccountEntryRecord> entries,
+    AccountDetailSections sections,
   ) {
-    final bool credit = account.kind == AccountKind.credit;
     final Map<String, List<AppLedgerRowData>> grouped =
         <String, List<AppLedgerRowData>>{};
     for (final AccountEntryRecord e in entries) {
       final String label = _dayFormat.format(e.occurredAt);
-      final String balanceLabel = credit ? '变动后可用额度' : '变动后余额';
-      final double? limitAfter = e.creditLimitAfter;
-      final String balanceValue = credit
-          ? MoneyFormat.orDash(
-              limitAfter == null ? null : limitAfter - e.balanceAfter,
-            )
-          : MoneyFormat.yuan0(e.balanceAfter);
+      final String balanceLabel = sections.balanceLabel;
+      final String balanceValue = sections.buildBalanceValue(e);
       grouped.putIfAbsent(label, () => <AppLedgerRowData>[]).add(
             AppLedgerRowData(
               title: e.note.isEmpty ? e.entryType.label : e.note,
@@ -463,7 +316,7 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
                   ? '${e.entryType.label} · $balanceLabel $balanceValue'
                   : '${e.entryType.label} · ${e.reason}',
               amountText: MoneyFormat.signed(e.direction, e.amount),
-              icon: _entryIcon(e.entryType),
+              icon: accountEntryIcon(e.entryType),
               positive: e.direction == AccountDirection.inbound,
             ),
           );
@@ -523,6 +376,7 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
   List<Widget> _entryList(
     AccountController catalog,
     AccountRecord account,
+    AccountDetailSections sections,
   ) {
     final List<AccountEntryRecord> pageRows = catalog.detailEntries;
     if (catalog.detailTotal == 0) {
@@ -548,7 +402,7 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
           ),
         )
       else
-        AppLedgerList(groups: _groups(account, pageRows)),
+        AppLedgerList(groups: _groups(account, pageRows, sections)),
       const SizedBox(height: AppSpacingSpec.gapSm),
       AppPaginator(
         page: catalog.detailPage,
@@ -561,205 +415,3 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
   }
 }
 
-IconData _entryIcon(AccountEntryType type) => switch (type) {
-      AccountEntryType.opening => AppIcons.accountAdd,
-      AccountEntryType.expense => AppIcons.category,
-      AccountEntryType.income => AppIcons.salary,
-      AccountEntryType.transferOut || AccountEntryType.transferIn =>
-        AppIcons.transfer,
-      AccountEntryType.adjustment => AppIcons.balanceAdjust,
-      AccountEntryType.creditSpend => AppIcons.accountCreditCard,
-      AccountEntryType.creditRepay => AppIcons.repay,
-      AccountEntryType.assetBuy => AppIcons.repay,
-      AccountEntryType.assetSell => AppIcons.accountCreditCard,
-      AccountEntryType.interest => AppIcons.balanceAdjust,
-    };
-
-/// ★ 操作配置：按账户类型分派到**各自的业务处理器**。
-///
-/// 纯数据：业务只声明「名称 / 图标 / 点击」，呈现交给公共
-/// [AppFunctionGrid]（首屏横排：图标在上、文字在下、一行 5 个等分）。
-/// 列表顺序 = 从左到右、超出一行自动换行的顺序。
-/// 该数据契约沿用 [AppFloatingAction]，所以分派表一个字没改。
-/// 异步动作由调用方自己 `unawaited`（工程开了 unawaited_futures）。
-///
-/// 【分派表】
-///   · 信用卡以外的三类：**转入 / 转出**两个入口，共用同一个转账接口；
-///     标签与候选由 `AccountKindPolicy` 分派（K3 / K4 的转出叫「提现」）；
-///   · 流动资金账户：余额调整（Savings）；
-///   · 其他资金账户：绑定用途 / 余额调整（Savings）；
-///   · 投资账户　　：可用调整（Savings）；
-///   · 信用卡账户　：还款 / 消费出账 / 额度调整 / 已用额度校准 /
-///     信用卡只记消费与还款，**不参与转账、不算息费**；
-///   · 全部　　　　：归档 / 恢复（共享账本，只改标记、不写流水）。
-/// 按账户类别策略生成「转入 / 转出」两个入口。
-///
-/// 同一个 [showAccountTransferSheet] 接口 + 固定方向；标签与允许对手类别
-/// 全部来自 [AccountKindPolicy]，页面不写 `kind` 分叉。
-List<AppFloatingAction> _transferActions(
-  BuildContext context,
-  AccountController catalog,
-  SavingsAccountController savings,
-  AccountRecord account,
-) {
-  final AccountKindPolicy policy = AccountKindPolicies.of(account.kind);
-  if (!policy.supportsTransfer) return const <AppFloatingAction>[];
-  return <AppFloatingAction>[
-    AppFloatingAction(
-      label: policy.transferInLabel,
-      icon: AppIcons.transfer,
-      onPressed: () => unawaited(
-        showAccountTransferSheet(
-          context,
-          catalog: catalog,
-          savings: savings,
-          account: account,
-          direction: AccountTransferDirection.inwards,
-        ),
-      ),
-    ),
-    AppFloatingAction(
-      label: policy.transferOutLabel,
-      icon: AppIcons.transfer,
-      onPressed: () => unawaited(
-        showAccountTransferSheet(
-          context,
-          catalog: catalog,
-          savings: savings,
-          account: account,
-          direction: AccountTransferDirection.outwards,
-        ),
-      ),
-    ),
-  ];
-}
-
-List<AppFloatingAction> _floatingActions(
-  BuildContext context,
-  AccountController catalog,
-  SavingsAccountController savings,
-  CreditCardAccountController credit,
-  AccountRecord account,
-) =>
-    <AppFloatingAction>[
-      // 转入 / 转出：K1 可到 K1/K3/K4；K3、K4 只能「提现」到 K1。
-      // 信用卡策略 supportsTransfer=false，自动不生成这两个入口。
-      ..._transferActions(context, catalog, savings, account),
-      if (account.kind == AccountKind.liquid)
-        AppFloatingAction(
-          label: '余额调整',
-          icon: AppIcons.balanceAdjust,
-          onPressed: () => unawaited(
-            showAccountAdjustSheet(
-              context,
-              savings: savings,
-              account: account,
-            ),
-          ),
-        ),
-      // 【契-15】K4「可用金额调整」会同步增减净转入额（append 同事务维护）。
-      if (account.kind == AccountKind.investment)
-        AppFloatingAction(
-          label: '可用调整',
-          icon: AppIcons.balanceAdjust,
-          onPressed: () => unawaited(
-            showAccountAdjustSheet(
-              context,
-              savings: savings,
-              account: account,
-            ),
-          ),
-        ),
-      if (account.kind == AccountKind.credit) ...<AppFloatingAction>[
-        AppFloatingAction(
-          label: '还款',
-          icon: AppIcons.repay,
-          emphasized: true,
-          onPressed: () => unawaited(
-            showAccountRepaySheet(
-              context,
-              catalog: catalog,
-              credit: credit,
-              creditCard: account,
-            ),
-          ),
-        ),
-        AppFloatingAction(
-          label: '消费出账',
-          icon: AppIcons.accountCreditCard,
-          onPressed: () => unawaited(
-            showAccountCreditSpendSheet(
-              context,
-              credit: credit,
-              account: account,
-            ),
-          ),
-        ),
-        AppFloatingAction(
-          label: '额度调整',
-          icon: AppIcons.creditLimit,
-          onPressed: () => unawaited(
-            showAccountCreditLimitSheet(
-              context,
-              credit: credit,
-              account: account,
-            ),
-          ),
-        ),
-        AppFloatingAction(
-          label: '已用额度校准',
-          icon: AppIcons.balanceAdjust,
-          onPressed: () => unawaited(
-            showAccountCreditAdjustSheet(
-              context,
-              credit: credit,
-              account: account,
-            ),
-          ),
-        ),
-      ],
-      // 3.5「社保账户默认不绑定任何支出类型，且不可编辑绑定」：
-      // 社保不显示「绑定用途」入口（① 三道锁的第一道，其余两道在
-      // 表单提交与 SavingsAccountController.setBindings）。
-      // 公积金**可以**绑定（3.5 的房租例子），只锁社保。
-      if (account.kind == AccountKind.restricted &&
-          account.type != AccountType.socialSecurity)
-        AppFloatingAction(
-          label: '绑定用途',
-          icon: AppIcons.binding,
-          onPressed: () => unawaited(
-            showAccountBindingsSheet(
-              context,
-              catalog: catalog,
-              savings: savings,
-              account: account,
-            ),
-          ),
-        ),
-      if (account.kind == AccountKind.restricted) ...<AppFloatingAction>[
-        AppFloatingAction(
-          label: '余额调整',
-          icon: AppIcons.balanceAdjust,
-          onPressed: () => unawaited(
-            showAccountAdjustSheet(
-              context,
-              savings: savings,
-              account: account,
-            ),
-          ),
-        ),
-      ],
-      // 已归档的账户显示「恢复账户」，保证 3.7 / 10.7 可逆。
-      AppFloatingAction(
-        label: account.archived ? '恢复账户' : '归档账户',
-        icon: account.archived ? AppIcons.unarchive : AppIcons.archive,
-        onPressed: () => unawaited(
-          showAccountArchiveSheet(
-            context,
-            catalog: catalog,
-            account: account,
-            archive: !account.archived,
-          ),
-        ),
-      ),
-    ];
