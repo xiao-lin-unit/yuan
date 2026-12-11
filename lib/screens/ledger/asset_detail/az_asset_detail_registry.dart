@@ -1,6 +1,7 @@
 import 'package:yuan/screens/ledger/asset_detail/a3_loan_sections.dart';
 import 'package:yuan/screens/ledger/asset_detail/a4_stock_sections.dart';
 import 'package:yuan/screens/ledger/asset_detail/a5_fund_sections.dart';
+import 'package:yuan/screens/ledger/asset_detail/a6_other_invest_sections.dart';
 import 'package:yuan/screens/ledger/asset_detail/az_asset_detail_sections.dart';
 import 'package:yuan/screens/ledger/asset_detail/default_sections.dart';
 
@@ -17,6 +18,7 @@ class AzAssetDetailRegistry {
         'A3' => const AzLoanAssetSections(),
         'A4' => const AzStockAssetSections(),
         'A5' => const AzFundAssetSections(),
+        'A6' => const AzA6AssetSections(),
         _ => const AzDefaultAssetSections(),
       };
 }

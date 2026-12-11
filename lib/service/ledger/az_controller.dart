@@ -14,6 +14,7 @@ import 'package:yuan/service/core/lifecycle_service.dart';
 import 'package:yuan/service/core/uniqueness_service.dart';
 import 'package:yuan/service/core/unit_of_work.dart';
 import 'package:yuan/service/ledger/az_asset_loan_service.dart';
+import 'package:yuan/service/ledger/az_other_invest_service.dart';
 import 'package:yuan/service/ledger/az_liability_service.dart';
 
 /// 资债共享账本：持有 AzData 快照，页面 watch 它自动重建。
@@ -90,13 +91,15 @@ class AzWriteController {
     this.ledger,
     this.refreshAccounts,
     AzAssetLoanService? loanServiceIn,
+    AzOtherInvestService? otherInvestIn,
   })  : liability = AzLiabilityService(dao),
         loanService = loanServiceIn ??
             AzAssetLoanService(
               uow: uow,
               dao: dao,
               refresh: () => catalog.load(),
-            );
+            ),
+        otherInvest = otherInvestIn;
 
   final Database db;
   final AzDao dao;
@@ -111,6 +114,14 @@ class AzWriteController {
 
   /// 账户侧快照刷新：只在提交成功后执行，收被扣款账户 id（明细页会一并刷新）。
   final Future<void> Function(int accountId)? refreshAccounts;
+
+  /// A6 其他投资交易服务：新建时同事务补齐已到期的收益周期记录。
+  /// 【所属模块】service/ledger · 资债写入口
+  /// 【实现功能】把「新增即生成收益周期」接到唯一新增入口，页面不另写一套生成逻辑。
+  /// 【使用限制】可选注入；只在 spec.code='A6' 且事务内调用，不在提交后补写。
+  /// 【入参与结果】装配点注入；消费方只读。
+  /// 【异常与调用方处理】生成失败随新增事务整体回滚。
+  final AzOtherInvestService? otherInvest;
 
   /// 负债侧功能接口（IF-Z13~Z23），只由本 Controller 与跨模块编排服务调用。
   final AzLiabilityService liability;
@@ -533,6 +544,11 @@ class AzWriteController {
             subId: subId,
             sub: effSub,
           );
+        }
+        // A6 其他投资：按收益周期补齐「截至今天已到期」的收益记录，
+        // 不预排未来周期；历史补录会从起始日一路补齐，不用用户逐期手填。
+        if (spec.code == 'A6' && otherInvest != null) {
+          await otherInvest!.syncIncomeIn(txn, newId);
         }
         if (isDebt) {
           // 运行时模型硬-1：只在「新建」这一时机生成第一条待还，禁止排满全部期数。

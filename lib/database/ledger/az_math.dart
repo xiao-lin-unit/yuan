@@ -87,6 +87,39 @@ class AzMath {
   /// A6 当前投入；A7 / A8 / A10 / A11 当前估值，未填回落成本；A9 当前数量 × 当前单价。
   /// A4 / A5 没有实时价 / 净值时返回 null（不拿成本价冒充市值），调用方显示「—」并按 0 计入合计。
   /// 负债侧不在此分派，仍走 [valueOf] 的剩余待还本金口径。
+  /// A6 其他投资当前市值：投入 + 追加买入 + 已到账收益 − 卖出 − 提现。
+  /// 【所属模块】database/ledger · 资债统计
+  /// 【实现功能】从记录表现算当前市值；页面展示、首页合计、服务事务内上限校验共用同一份公式。
+  /// 【使用限制】纯内存只读；待到账收益（`pending`）不计入；结果夹到 0，不出现负市值。
+  /// 【入参与结果】收共享账本 / 资产主表 id / A6 次表行；返回 double。
+  /// 【异常与调用方处理】不抛异常；记录表缺行按 0 处理。
+  static double otherInvestValueOf(AzData data, int assetId, AzRecord sub) {
+    double invested = sub.money('invest_amount');
+    double income = 0;
+    double takenOut = 0;
+    for (final AzRecord r
+        in data.rowsOf('az_asset_other_invest_record')) {
+      if (r.intOf('asset_id') != assetId) continue;
+      final double amount = r.money('amount');
+      switch (r.text('kind')) {
+        case 'buy':
+          invested += amount;
+          break;
+        case 'sell':
+        case 'withdraw':
+          takenOut += amount;
+          break;
+        case 'income':
+          if (r.text('state') == 'received') income += amount;
+          break;
+        default:
+          break;
+      }
+    }
+    final double value = invested + income - takenOut;
+    return value > 0 ? value : 0;
+  }
+
   /// 【所属模块】database/ledger · 资债统计
   /// 【实现功能】按资产类型从次表现算当前值，纯内存派生，不写库。
   /// 【使用限制】只对 spec.side='asset' 分派；不 import service 层策略，避免层级倒置；返回值只用于展示与聚合。
@@ -125,7 +158,7 @@ class AzMath {
         final double fundQty = sub.money('quantity');
         return fundQty > 0 ? nav * fundQty : 0;
       case 'A6':
-        return positive('invest_amount') ?? 0;
+        return otherInvestValueOf(data, main.id, sub);
       case 'A7':
         return positive('current_value') ??
             ((positive('purchase_amount') ?? 0) +

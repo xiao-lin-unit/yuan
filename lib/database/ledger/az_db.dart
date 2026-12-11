@@ -2,14 +2,14 @@ import 'package:sqflite/sqflite.dart';
 
 import 'package:yuan/database/db_module.dart';
 
-/// 资产与负债模块建表（按《资产表结构草案.md》当前版本，共 32 张表 / 24 个 SQL 块）。
+/// 资产与负债模块建表（按《资产表结构草案.md》当前版本，共 33 张表 / 25 个 SQL 块）。
 ///
 /// 旧实现（7 张表、40 列大主表与版本化还款计划）已整体删除；
-/// 本文件只留新草案的三级结构：资产主表 + 9 张次表 + 16 张附属表，
+/// 本文件只留新草案的三级结构：资产主表 + 9 张次表 + 17 张附属表，
 /// 负债主表 + 2 张次表 + 3 张附表。全库一次性重建，不做旧数据迁移。
 /// 【所属模块】database/ledger · 资债 Schema
-/// 【实现功能】作为 DbModule 登记进 DatabaseService._onCreate，一次建齐 32 张表与全部索引；DDL 逐字取自草案，不写 CHECK 约束枚举取值。
-/// 【使用限制】只由 _onCreate 传入的 DatabaseExecutor 调用，不自建事务、不在 _onUpgrade 补建；表名常量是 EntityKind 与 DAO 的唯一真源，不得在别处拼字符串。
+/// 【实现功能】作为 DbModule 登记进 DatabaseService._onCreate，一次建齐 33 张表与全部索引；DDL 逐字取自草案，不写 CHECK 约束枚举取值。
+/// 【使用限制】只由 DatabaseService 传入的 DatabaseExecutor 调用（全新安装或 v3→v4 幂等补建），不自建事务；表名常量是 EntityKind 与 DAO 的唯一真源，不得在别处拼字符串。
 /// 【入参与结果】create / onCreate 收 DatabaseExecutor db；返回 Future<void>，必须 await；建表失败原样上抛，由 DatabaseService 打印并 rethrow。
 /// 【异常与调用方处理】SQL 语法错误、表已存在但结构不符、磁盘 IO 异常均上抛；调用方（DatabaseService._onCreate）在同一事务里整体回滚，需自行 try/catch 并提示初始化失败，不得吞掉后继续启动。
 class AzDb implements DbModule {
@@ -28,6 +28,7 @@ class AzDb implements DbModule {
   static const String az_asset_fund_sell_fill = 'az_asset_fund_sell_fill';
   static const String az_asset_fund_dividend = 'az_asset_fund_dividend';
   static const String az_asset_other_invest = 'az_asset_other_invest';
+  static const String az_asset_other_invest_record = 'az_asset_other_invest_record';
   static const String az_asset_property = 'az_asset_property';
   static const String az_asset_property_rent_record = 'az_asset_property_rent_record';
   static const String az_asset_property_income_record = 'az_asset_property_income_record';
@@ -312,6 +313,23 @@ class AzDb implements DbModule {
   updated_at        INTEGER NOT NULL,
   revision          INTEGER NOT NULL DEFAULT 1
 );''');
+    await db.execute('''CREATE TABLE IF NOT EXISTS az_asset_other_invest_record (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  asset_id        INTEGER NOT NULL,  -- → az_assets.id
+  sub_asset_id    INTEGER NOT NULL,  -- → az_asset_other_invest.id
+  kind            TEXT    NOT NULL,  -- buy / sell / withdraw / income
+  amount          TEXT    NOT NULL CHECK (CAST(amount AS REAL) > 0),
+  occurred_at     INTEGER NOT NULL,  -- 业务发生日；收益记录取周期末
+  period          TEXT,  -- 收益记录专属：周期起止，如 2026-12-11~2027-01-11
+  state           TEXT    NOT NULL DEFAULT 'confirmed',  -- income: pending / received；其余恒 confirmed
+  account_id      INTEGER,  -- 买入扣款 / 卖出与提现到账账户
+  note            TEXT    NOT NULL DEFAULT '',
+  created_at      INTEGER NOT NULL,
+  updated_at      INTEGER NOT NULL,
+  revision        INTEGER NOT NULL DEFAULT 1
+);''');
+    await db.execute('''CREATE INDEX IF NOT EXISTS idx_az_other_invest_record
+  ON az_asset_other_invest_record (asset_id, occurred_at);''');
     await db.execute('''CREATE TABLE IF NOT EXISTS az_asset_property (
   id                  INTEGER PRIMARY KEY AUTOINCREMENT,
   asset_id            INTEGER NOT NULL UNIQUE,

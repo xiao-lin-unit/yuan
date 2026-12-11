@@ -21,14 +21,16 @@ import 'package:yuan/database/user/user_db.dart';
 /// 现在收口成一条规则：
 ///   · **全新安装**：`_onCreate` 遍历 [_modules]，一次建完全部表 + 种子，
 ///     这是所有表的唯一建表路径；
-///   · **升级**：`_onUpgrade` 里**没有任何 create / 补建**，只留发布之后
-///     需要追加的真实数据迁移脚本（当前为空）；
-///   · 新增表只登记进对应模块的 `onCreate`，不再往 `_onUpgrade` 补分支。
+///   · **升级**：`_onUpgrade` 只追加「改结构 / 订正数据」脚本；新增表若
+///     需要补建，复用同一份模块 `onCreate`（全部 IF NOT EXISTS），不手写
+///     第二份 DDL，也不重建已有表；
+///   · 新增表只登记进对应模块的 `onCreate`，`_onUpgrade` 里不复制建表语句。
 ///
-/// 【发布基线】`_dbVersion = 3`。全新安装走完整 `_onCreate`；v1 旧库
+/// 【发布基线】`_dbVersion = 4`。全新安装走完整 `_onCreate`；v1 旧库
 /// 通过 v1→v2 迁移脚本把 `az_asset_fund.quantity` 的 CHECK 从 `>0` 放宽到
 /// `>=0`，让基金卖出清仓能写出 0 份额，数据逐列搬运、不删库；v2→v3 给
-/// `az_assets` 补 `start_date` 列并用 `created_at` 回填历史记录。开发机上
+/// `az_assets` 补 `start_date` 列并用 `created_at` 回填历史记录；v3→v4 补建
+/// A6 记录表（走 AzDb.onCreate 的 IF NOT EXISTS，已有表不动）。开发机上
 /// 版本号高于基线的库仍由 `onDowngrade` 删库重建。
 ///
 /// 【硬约束】`az_assets.link_account_id` / `az_liabilities.link_account_id`
@@ -42,7 +44,7 @@ class DatabaseService {
   static const _dbName = 'yuan.db';
 
   /// 发布基线：所有表由 `_onCreate` 一次建齐，之后每个版本只追加迁移。
-  static const _dbVersion = 3;
+  static const _dbVersion = 4;
   Database? _db;
 
   /// 全新安装的**唯一 Schema 清单**。新增模块只需登记在这里，
@@ -93,11 +95,14 @@ class DatabaseService {
     }
   }
 
-  /// 升级：只按版本追加「改结构 / 订正数据」脚本，不建新表、不灌种子。
+  /// 升级：只按版本追加「改结构 / 订正数据」脚本；新增表复用模块 onCreate
+  /// 的 IF NOT EXISTS 幂等补建，不手写第二份 DDL、不灌种子。
   /// v1→v2：基金次表 quantity 允许 0（清仓）。SQLite 无法就地改 CHECK，
   /// 按「建临时表 → 逐列搬运 → 删旧表 → 改名」重建，建表 SQL 复用
   /// AzDb.fundCreateSql，与 _onCreate 同一份列定义。
   /// v2→v3：资产主表补起始日期，历史行按创建时间回填，不丢数据。
+  /// v3→v4：新增 A6 记录表；复用唯一 Schema 清单里 AzDb.onCreate，
+  /// 全部语句 IF NOT EXISTS，只补建缺失表，不重建已有表。
   Future<void> _onUpgrade(Database db, int oldV, int newV) async {
     if (oldV < 2) {
       await db.transaction((Transaction txn) async {
@@ -117,6 +122,11 @@ class DatabaseService {
             'ALTER TABLE ${AzDb.az_assets} ADD COLUMN start_date INTEGER');
         await txn.execute('UPDATE ${AzDb.az_assets} '
             'SET start_date = created_at WHERE start_date IS NULL');
+      });
+    }
+    if (oldV < 4) {
+      await db.transaction((Transaction txn) async {
+        await AzDb().onCreate(txn);
       });
     }
   }

@@ -22,6 +22,7 @@ import 'package:yuan/service/image/image_service.dart';
 import 'package:yuan/service/ledger/az_asset_loan_service.dart';
 import 'package:yuan/service/ledger/az_fund_trade_service.dart';
 import 'package:yuan/service/ledger/az_repayment_service.dart';
+import 'package:yuan/service/ledger/az_other_invest_service.dart';
 import 'package:yuan/service/ledger/az_stock_trade_service.dart';
 
 import 'package:yuan/database/user/user_dao.dart';
@@ -134,6 +135,14 @@ class Services {
       dao: azDao,
       refresh: () => azController.load(),
     );
+    final azOtherInvest = AzOtherInvestService(
+      uow: uow,
+      dao: azDao,
+      catalog: azController,
+      ledger: accountLedger,
+      refreshAccounts: (int id) =>
+          accountController.refresh(touched: <int>{id}),
+    );
     final azWrite = AzWriteController(
       db,
       azDao,
@@ -146,6 +155,7 @@ class Services {
       refreshAccounts: (int id) =>
           accountController.refresh(touched: <int>{id}),
       loanServiceIn: azLoan,
+      otherInvestIn: azOtherInvest,
     );
     final azStockTrade = AzStockTradeService(
       uow: uow,
@@ -199,6 +209,7 @@ class Services {
       Provider<AzRepaymentService>.value(value: azRepayment),
       Provider<AzStockTradeService>.value(value: azStockTrade),
       Provider<AzFundTradeService>.value(value: azFundTrade),
+      Provider<AzOtherInvestService>.value(value: azOtherInvest),
       Provider<AzAssetLoanService>.value(value: azLoan),
     ];
   }

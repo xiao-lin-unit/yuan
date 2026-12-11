@@ -18,6 +18,7 @@ import 'package:yuan/service/ledger/az_type_policy.dart';
 import 'package:yuan/service/ledger/az_asset_loan_service.dart';
 import 'package:yuan/service/ledger/az_controller.dart';
 import 'package:yuan/service/ledger/az_fund_trade_service.dart';
+import 'package:yuan/service/ledger/az_other_invest_service.dart';
 import 'package:yuan/service/ledger/az_stock_trade_service.dart';
 import 'package:yuan/styles/hero_backgrounds.dart';
 import 'package:yuan/styles/theme_tokens.dart' show AppLayout;
@@ -108,20 +109,32 @@ class AssetDetailScreen extends StatelessWidget {
           break;
         case 'buyAgain':
           actions.add(AppFloatingAction(
-            label: '再次买入',
+            label: spec?.code == 'A6' ? '追加买入' : '再次买入',
             icon: AppIcons.add,
-            onPressed: () => unawaited(policy?.code == 'A5'
-                ? _buyAgainFund(context, row, sub)
-                : _buyAgain(context, row)),
+            onPressed: () => unawaited(switch (spec?.code) {
+              'A5' => _buyAgainFund(context, row, sub),
+              'A6' => _a6Action(context, row, sub, 'buy'),
+              _ => _buyAgain(context, row),
+            }),
           ));
           break;
         case 'sell':
           actions.add(AppFloatingAction(
             label: '卖出',
             icon: AppIcons.transfer,
-            onPressed: () => unawaited(policy?.code == 'A5'
-                ? _sellFund(context, row, sub, data)
-                : _sell(context, row, sub)),
+            onPressed: () => unawaited(switch (spec?.code) {
+              'A5' => _sellFund(context, row, sub, data),
+              'A6' => _a6Action(context, row, sub, 'sell'),
+              _ => _sell(context, row, sub),
+            }),
+          ));
+          break;
+        case 'withdraw':
+          actions.add(AppFloatingAction(
+            label: '提现',
+            icon: AppIcons.exportData,
+            onPressed: () =>
+                unawaited(_a6Action(context, row, sub, 'withdraw')),
           ));
           break;
         case 'repay':
@@ -219,6 +232,8 @@ class AssetDetailScreen extends StatelessWidget {
                           unawaited(_updatePrice(context, row)),
                       onUpdateNav: () =>
                           unawaited(_updateNav(context, row, sub)),
+                      onConfirmIncome: (int recordId) =>
+                          _confirmA6Income(context, row, recordId),
                     ),
                   )) ...<Widget>[
               const SizedBox(height: AppSpacingSpec.gapXl),
@@ -371,6 +386,92 @@ class AssetDetailScreen extends StatelessWidget {
     } catch (e) {
       if (context.mounted) {
         AppFeedback.of(context).error('保存失败：${AppErrorText.of(e)}');
+      }
+    }
+  }
+
+  /// A6 其他投资：追加买入 / 卖出 / 提现共用一个弹层，按 kind 分派到唯一服务。
+  /// 【所属模块】screens/ledger · 资产详情骨架
+  /// 【实现功能】从共享账本现算当前市值作提示阈值，收表单结果（含超阈值确认）后调用 AzOtherInvestService；页面不碰事务与账户流水。
+  /// 【使用限制】只用于 A6；sub 为空直接返回；写库异常只提示不关闭页面。
+  /// 【入参与结果】收 context / 主表行 / 次表行 / 动作类型；返回 Future<void>。
+  /// 【异常与调用方处理】服务异常经 AppErrorText 清洗后提示，不重新抛出。
+  Future<void> _a6Action(
+    BuildContext context,
+    AzRecord row,
+    AzRecord? sub,
+    String kind,
+  ) async {
+    if (sub == null) return;
+    final double maxAmount = AzMath.otherInvestValueOf(
+        context.read<AzController>().data, row.id, sub);
+    int defaultAccount = sub.intOf('account_id');
+    if (defaultAccount <= 0) defaultAccount = row.intOf('link_account_id');
+    final AzOtherInvestActionDraft? draft =
+        await showAzOtherInvestActionSheet(
+      context,
+      kind: kind,
+      maxAmount: maxAmount,
+      defaultAccountId: defaultAccount,
+    );
+    if (draft == null || !context.mounted) return;
+    try {
+      final AzOtherInvestService service =
+          context.read<AzOtherInvestService>();
+      switch (kind) {
+        case 'buy':
+          await service.buy(
+            assetId: row.id,
+            amount: draft.amount,
+            debit: draft.debit,
+            accountId: draft.accountId > 0 ? draft.accountId : null,
+            note: draft.note,
+          );
+          break;
+        case 'sell':
+          await service.sell(
+            assetId: row.id,
+            amount: draft.amount,
+            accountId: draft.accountId,
+            note: draft.note,
+            allowOver: draft.allowOver,
+          );
+          break;
+        default:
+          await service.withdraw(
+            assetId: row.id,
+            amount: draft.amount,
+            accountId: draft.accountId,
+            note: draft.note,
+            allowOver: draft.allowOver,
+          );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        AppFeedback.of(context).error('操作失败：${AppErrorText.of(e)}');
+      }
+    }
+  }
+
+  /// A6 收益记录确认到账：动作留在骨架，service 负责状态与总收益写回。
+  /// 【所属模块】screens/ledger · 资产详情骨架
+  /// 【实现功能】把记录 id 交给唯一交易服务；成功后由服务刷新共享账本。
+  /// 【使用限制】只用于 A6；写库异常只提示不重新抛出。
+  /// 【入参与结果】收 context / 主表行 / 记录 id；返回 Future<void>。
+  /// 【异常与调用方处理】服务异常经 AppErrorText 清洗后提示。
+  Future<void> _confirmA6Income(
+    BuildContext context,
+    AzRecord row,
+    int recordId,
+  ) async {
+    try {
+      await context.read<AzOtherInvestService>().confirmIncome(
+            assetId: row.id,
+            recordId: recordId,
+          );
+    } catch (e) {
+      if (context.mounted) {
+        AppFeedback.of(context).error('确认失败：${AppErrorText.of(e)}');
       }
     }
   }

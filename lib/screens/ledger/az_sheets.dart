@@ -24,6 +24,7 @@ part 'az_sheets/az_type_sheet.dart';
 part 'az_sheets/az_entry_sheet.dart';
 part 'az_sheets/az_stock_sheets.dart';
 part 'az_sheets/az_fund_sheets.dart';
+part 'az_sheets/az_other_invest_sheets.dart';
 part 'az_sheets/az_loan_sheets.dart';
 part 'az_sheets/az_repay_sheet.dart';
 part 'az_sheets/az_policy_form.dart';

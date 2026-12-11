@@ -670,7 +670,7 @@ class AzTypePolicies {
     label: '其他投资',
     iconKey: 'finance',
     amountLabel: '投入金额',
-    currentValueLabel: '当前投入',
+    currentValueLabel: '当前市值',
     infoColumns: <String>['code', 'invest_amount', 'due_at', 'annual_rate', 'income_amount'],
     // 「是否扣款」是新增动作开关，不是数据库列；
     // 选了才走账户侧 asset_buy 出账，与资产主次表同事务。
@@ -678,7 +678,7 @@ class AzTypePolicies {
     debitAccountColumn: 'account_id',
     debitAmountColumn: 'invest_amount',
     debitDefaultOn: false,
-    actions: <String>['edit', 'archive', 'delete'],
+    actions: <String>['buyAgain', 'sell', 'withdraw', 'archive', 'edit', 'delete'],
     fields: <AzFieldSpec>[
       AzFieldSpec(
         column: 'name',
