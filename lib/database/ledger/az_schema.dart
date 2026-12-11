@@ -358,7 +358,7 @@ class AzSchema {
       const AzColumn('id', '记录 id', 'INTEGER', required: false, kind: AzInputKind.integer),
       const AzColumn('asset_id', '关联资产 id', 'INTEGER', required: true, kind: AzInputKind.integer),
       const AzColumn('sub_asset_id', '关联次表 id', 'INTEGER', required: true, kind: AzInputKind.integer),
-      const AzColumn('kind', '记录类型', 'TEXT', required: true, kind: AzInputKind.choice, options: const <String>['buy', 'sell', 'withdraw', 'income']),
+      const AzColumn('kind', '记录类型', 'TEXT', required: true, kind: AzInputKind.choice, options: const <String>['buy', 'sell', 'income']),
       const AzColumn('amount', '金额', 'TEXT', required: true, kind: AzInputKind.money),
       const AzColumn('occurred_at', '发生日', 'INTEGER', required: true, kind: AzInputKind.integer),
       const AzColumn('period', '收益周期', 'TEXT', required: false, kind: AzInputKind.text),

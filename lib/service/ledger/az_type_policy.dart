@@ -678,7 +678,7 @@ class AzTypePolicies {
     debitAccountColumn: 'account_id',
     debitAmountColumn: 'invest_amount',
     debitDefaultOn: false,
-    actions: <String>['buyAgain', 'sell', 'withdraw', 'archive', 'edit', 'delete'],
+    actions: <String>['buyAgain', 'sell', 'archive', 'edit', 'delete'],
     fields: <AzFieldSpec>[
       AzFieldSpec(
         column: 'name',

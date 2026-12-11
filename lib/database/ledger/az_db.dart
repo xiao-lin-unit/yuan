@@ -317,12 +317,12 @@ class AzDb implements DbModule {
   id              INTEGER PRIMARY KEY AUTOINCREMENT,
   asset_id        INTEGER NOT NULL,  -- → az_assets.id
   sub_asset_id    INTEGER NOT NULL,  -- → az_asset_other_invest.id
-  kind            TEXT    NOT NULL,  -- buy / sell / withdraw / income
+  kind            TEXT    NOT NULL,  -- buy / sell / income；A6 卖出即资金取回，不另设提现
   amount          TEXT    NOT NULL CHECK (CAST(amount AS REAL) > 0),
   occurred_at     INTEGER NOT NULL,  -- 业务发生日；收益记录取周期末
   period          TEXT,  -- 收益记录专属：周期起止，如 2026-12-11~2027-01-11
   state           TEXT    NOT NULL DEFAULT 'confirmed',  -- income: pending / received；其余恒 confirmed
-  account_id      INTEGER,  -- 买入扣款 / 卖出与提现到账账户
+  account_id      INTEGER,  -- 买入扣款 / 卖出到账账户
   note            TEXT    NOT NULL DEFAULT '',
   created_at      INTEGER NOT NULL,
   updated_at      INTEGER NOT NULL,

@@ -8,16 +8,15 @@ import 'package:yuan/service/core/unit_of_work.dart';
 import 'package:yuan/service/ledger/az_controller.dart';
 import 'package:yuan/service/ledger/az_type_policy.dart';
 
-/// A6 记录表的四种业务类型。
+/// A6 记录表的三种业务类型。A6 的「卖出」就是资金离开，不另设提现。
 /// 【所属模块】service/ledger · 其他投资
-/// 【实现功能】买入 / 卖出 / 提现 / 收益共用一张记录表，按此值区分方向与展示文案。
+/// 【实现功能】买入 / 卖出 / 收益共用一张记录表，按此值区分方向与展示文案。
 /// 【使用限制】只用于 A6；写回 DDL 的 kind 列用 dbValue。
-/// 【入参与结果】四值枚举；无入参。
+/// 【入参与结果】三值枚举；无入参。
 /// 【异常与调用方处理】不抛异常。
 enum AzOtherInvestKind {
   buy('buy', '买入'),
   sell('sell', '卖出'),
-  withdraw('withdraw', '提现'),
   income('income', '收益');
 
   const AzOtherInvestKind(this.dbValue, this.label);
@@ -108,7 +107,7 @@ List<AzOtherInvestPeriod> azOtherInvestPeriods({
   return out;
 }
 
-/// A6「其他投资」的唯一交易入口：买入 / 卖出 / 提现 / 收益到账确认。
+/// A6「其他投资」的唯一交易入口：买入 / 卖出 / 收益到账确认；卖出即资金取回，不另设提现。
 /// 【所属模块】service/ledger · 其他投资
 /// 【实现功能】同事务写记录表、按周期补齐已到期收益记录、校验资金上限并写账户流水；收益只补齐到今天，不预排未来。
 /// 【使用限制】只处理 asset_class='A6'；页面不得分别调用资债与账户两个接口；不自建事务；不在事务 body 内刷新快照；软件不联网取行情。
@@ -190,9 +189,9 @@ class AzOtherInvestService {
     );
   }
 
-  /// 卖出：结束部分或全部投资，资金自动划入到账账户。
+  /// 卖出：结束部分或全部投资并把资金取回账户，A6 里卖出即提现，不设第二个入口。
   /// 【所属模块】service/ledger · 其他投资
-  /// 【实现功能】补齐已到期收益周期 → 超账面市值时按 allowOver 放行 → 写 sell 记录与 asset_sell 入账 → 提交后刷新。
+  /// 【实现功能】补齐已到期收益周期 → 同事务自动确认已到账收益 → 按确认后的可卖出额度校验 → 写 sell 记录与 asset_sell 入账 → 提交后刷新。
   /// 【使用限制】accountId 必须是可用账户；allowOver 由弹层确认后置 true，默认 false 只作提示不禁止。
   /// 【入参与结果】收 assetId / amount / accountId / 可选 occurredAt / note / allowOver；返回 Future<void>。
   /// 【异常与调用方处理】未确认且超市值、账户非法、SQL 失败整体回滚；异常原样上抛。
@@ -208,32 +207,6 @@ class AzOtherInvestService {
       assetId: assetId,
       amount: amount,
       accountId: accountId,
-      kind: AzOtherInvestKind.sell,
-      occurredAt: occurredAt,
-      note: note,
-      allowOver: allowOver,
-    );
-  }
-
-  /// 提现：把已到账收益或本金取回活期账户，资金自动入账。
-  /// 【所属模块】service/ledger · 其他投资
-  /// 【实现功能】与卖出同一事务模型，只换记录类型与流水备注；当前市值同口径扣减。
-  /// 【使用限制】accountId 必须是可用账户；allowOver 由弹层确认后置 true，默认 false 只作提示不禁止。
-  /// 【入参与结果】收 assetId / amount / accountId / 可选 occurredAt / note / allowOver；返回 Future<void>。
-  /// 【异常与调用方处理】未确认且超市值、账户非法、SQL 失败整体回滚；异常原样上抛。
-  Future<void> withdraw({
-    required int assetId,
-    required double amount,
-    required int accountId,
-    DateTime? occurredAt,
-    String note = '',
-    bool allowOver = false,
-  }) async {
-    await _takeOut(
-      assetId: assetId,
-      amount: amount,
-      accountId: accountId,
-      kind: AzOtherInvestKind.withdraw,
       occurredAt: occurredAt,
       note: note,
       allowOver: allowOver,
@@ -244,7 +217,6 @@ class AzOtherInvestService {
     required int assetId,
     required double amount,
     required int accountId,
-    required AzOtherInvestKind kind,
     DateTime? occurredAt,
     required String note,
     bool allowOver = false,
@@ -255,6 +227,10 @@ class AzOtherInvestService {
       (DatabaseExecutor txn) async {
         final _Rows rows = await _read(txn, assetId);
         await syncIncomeIn(txn, assetId, now: at);
+        // 甲做法：卖出时同事务把已到期的待到账收益自动确认，
+        // 再按确认后的可卖出额度算上限。用户不必先点「确认到账」，
+        // 也不会出现「收益了 1000 却只能卖 50000」的口径分裂。
+        await _confirmDueIncomeIn(txn, assetId, at, rows);
         await _assertAccount(txn, accountId, '到账');
         final double current =
             await _valueIn(txn, assetId, rows.sub);
@@ -268,7 +244,7 @@ class AzOtherInvestService {
         final int recordId = await _insertRecord(
           txn,
           rows,
-          kind: kind,
+          kind: AzOtherInvestKind.sell,
           amount: amount,
           at: at,
           accountId: accountId,
@@ -280,7 +256,7 @@ class AzOtherInvestService {
           amount: amount,
           entryType: AccountEntryType.assetSell,
           occurredAt: at,
-          note: '${kind.label}「${rows.name}」',
+          note: '卖出「${rows.name}」',
           refType: 'asset_sell',
           refId: recordId,
         );
@@ -292,9 +268,9 @@ class AzOtherInvestService {
     );
   }
 
-  /// 确认一条收益记录到账：pending → received，累加主表 total_gain。
+  /// 手动确认一条收益记录到账：pending → received，累加主表 total_gain。卖出时服务会自动确认，这里只是用户提前确认的入口。
   /// 【所属模块】service/ledger · 其他投资
-  /// 【实现功能】收益留在投资里继续计市值，只有提现才写账户流水；已确认的收益计入当前市值与总收益。
+  /// 【实现功能】收益留在投资里继续计市值，只有卖出才写账户流水；已确认的收益计入当前市值与总收益。
   /// 【使用限制】记录必须属于该资产、kind=income 且 state=pending；重复确认直接返回。
   /// 【入参与结果】收 assetId / recordId；返回 Future<void>。
   /// 【异常与调用方处理】记录不存在或不属于该资产抛 ArgumentError；SQL 失败整体回滚。
@@ -429,7 +405,6 @@ class AzOtherInvestService {
             base += a;
             break;
           case 'sell':
-          case 'withdraw':
             base -= a;
             break;
           default:
@@ -486,9 +461,51 @@ class AzOtherInvestService {
     );
   }
 
+  /// 卖出前自动确认已到期收益：pending → received，并一次累加主表 total_gain。
+  /// 【所属模块】service/ledger · 其他投资
+  /// 【实现功能】只认周期末不晚于本次卖出日的待到账收益；与 syncIncomeIn 同基准，未来周期不预排、不确认。
+  /// 【使用限制】必须在 uow.run 事务内调用，且在 syncIncomeIn 之后、算可卖出额度之前；与卖出记录同一事务，失败整体回滚。
+  /// 【入参与结果】收 txn / assetId / 本次发生日 / 已读主次表；返回 Future<void>。
+  /// 【异常与调用方处理】SQL 异常上抛并整体回滚；无待确认记录直接返回。
+  Future<void> _confirmDueIncomeIn(
+    DatabaseExecutor txn,
+    int assetId,
+    DateTime at,
+    _Rows rows,
+  ) async {
+    final List<Map<String, Object?>> due = await txn.query(
+      _recordTable,
+      where: 'asset_id = ? AND kind = ? AND state = ? AND occurred_at <= ?',
+      whereArgs: <Object?>[
+        assetId,
+        AzOtherInvestKind.income.dbValue,
+        'pending',
+        at.millisecondsSinceEpoch,
+      ],
+    );
+    if (due.isEmpty) return;
+    double total = 0;
+    for (final Map<String, Object?> r in due) {
+      total += _num(r['amount']);
+      await dao.update(
+        txn,
+        _recordTable,
+        _num(r['id']).toInt(),
+        <String, Object?>{
+          'state': 'received',
+          'updated_at': DateTime.now().millisecondsSinceEpoch,
+        },
+      );
+    }
+    await dao.update(txn, _mainTable, assetId, <String, Object?>{
+      'total_gain': _fmt(_num(rows.main['total_gain']) + total, 2),
+      'updated_at': DateTime.now().millisecondsSinceEpoch,
+    });
+  }
+
   /// 事务内当前市值：与 AzMath.otherInvestValueOf 同一份公式，不用提交前的旧快照。
   /// 【所属模块】service/ledger · 其他投资
-  /// 【实现功能】读记录表现算「投入 + 买入 + 已到账收益 − 卖出 − 提现」，供卖出 / 提现上限校验。
+  /// 【实现功能】读记录表现算「投入 + 买入 + 已到账收益 − 卖出」，供卖出上限校验。
   /// 【使用限制】必须在 uow.run 事务内调用；纯读。
   /// 【入参与结果】收 txn / assetId / 次表行；返回 double（夹到 0）。
   /// 【异常与调用方处理】SQL 异常上抛并整体回滚。
@@ -512,7 +529,6 @@ class AzOtherInvestService {
           invested += a;
           break;
         case 'sell':
-        case 'withdraw':
           out += a;
           break;
         case 'income':

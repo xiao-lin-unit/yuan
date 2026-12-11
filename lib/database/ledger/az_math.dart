@@ -87,9 +87,9 @@ class AzMath {
   /// A6 当前投入；A7 / A8 / A10 / A11 当前估值，未填回落成本；A9 当前数量 × 当前单价。
   /// A4 / A5 没有实时价 / 净值时返回 null（不拿成本价冒充市值），调用方显示「—」并按 0 计入合计。
   /// 负债侧不在此分派，仍走 [valueOf] 的剩余待还本金口径。
-  /// A6 其他投资当前市值：投入 + 追加买入 + 已到账收益 − 卖出 − 提现。
+  /// A6 其他投资当前市值：投入 + 追加买入 + 已到账收益 − 卖出。A6 没有独立「提现」，卖出即资金离开。
   /// 【所属模块】database/ledger · 资债统计
-  /// 【实现功能】从记录表现算当前市值；页面展示、首页合计、服务事务内上限校验共用同一份公式。
+  /// 【实现功能】从记录表现算当前市值；页面展示与首页合计共用这一份公式。
   /// 【使用限制】纯内存只读；待到账收益（`pending`）不计入；结果夹到 0，不出现负市值。
   /// 【入参与结果】收共享账本 / 资产主表 id / A6 次表行；返回 double。
   /// 【异常与调用方处理】不抛异常；记录表缺行按 0 处理。
@@ -106,11 +106,46 @@ class AzMath {
           invested += amount;
           break;
         case 'sell':
-        case 'withdraw':
           takenOut += amount;
           break;
         case 'income':
           if (r.text('state') == 'received') income += amount;
+          break;
+        default:
+          break;
+      }
+    }
+    final double value = invested + income - takenOut;
+    return value > 0 ? value : 0;
+  }
+
+  /// A6 卖出弹层的可卖出额度：比展示市值多算「已到期但尚未确认」的收益。
+  /// 【所属模块】database/ledger · 资债统计
+  /// 【实现功能】卖出时服务会在同一事务里把已到期 `pending` 收益自动确认到账，故弹层阈值按确认后的结果现算，避免账面市值偏低而多弹一次确认。`syncIncomeIn` 不预排未来周期，库里不会出现未到期的 pending，本式与服务自动确认范围一致。
+  /// 【使用限制】纯内存只读，只作为提示阈值，不是硬上限；超阈值仍走一次确认后放行；结果夹到 0。
+  /// 【入参与结果】收共享账本 / 资产主表 id / A6 次表行；返回 double。
+  /// 【异常与调用方处理】不抛异常；记录表缺行按 0 处理。
+  static double otherInvestSellableOf(
+    AzData data,
+    int assetId,
+    AzRecord sub,
+  ) {
+    double invested = sub.money('invest_amount');
+    double income = 0;
+    double takenOut = 0;
+    for (final AzRecord r
+        in data.rowsOf('az_asset_other_invest_record')) {
+      if (r.intOf('asset_id') != assetId) continue;
+      final double amount = r.money('amount');
+      switch (r.text('kind')) {
+        case 'buy':
+          invested += amount;
+          break;
+        case 'sell':
+          takenOut += amount;
+          break;
+        case 'income':
+          income += amount;
           break;
         default:
           break;
