@@ -41,7 +41,7 @@ const String _kSearchGroup = '搜索结果';
 const String _kArchivedSection = '已归档资产';
 const String _kEmptyTitle = '还没有添加记录';
 const String _kEmptyDescription =
-    '点右上角 ＋ 新增，把房子、股票、借进借出的钱都记进来。';
+    '点右上角 ＋ 新增，把房子、股票、借进借出都记进来。';
 const String _kSearchEmptyTitle = '没找到匹配的记录';
 const String _kSearchEmptyDescription = '换个关键词，或者点「全部」查看其它类型组。';
 const String _kFilterEmptyTitle = '这一组还没有记录';

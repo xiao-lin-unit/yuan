@@ -172,7 +172,7 @@ Future<AzStockActionDraft?> showAzStockSellSheet(
   );
 }
 
-/// 一次 A3「借出的钱」收回的用户输入。
+/// 一次 A3「借出」收回的用户输入。
 /// 【所属模块】screens/ledger · A3 收回弹层
 /// 【实现功能】承载本次收回金额、方式、日期与备注，交给 AzAssetLoanService 拆分本金 / 利息。
 /// 【使用限制】不可变；金额单位元；方式只取 AzLoanRepayMethod 两值；不写库。

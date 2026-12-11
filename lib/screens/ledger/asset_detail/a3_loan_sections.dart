@@ -11,7 +11,7 @@ import 'package:yuan/screens/ledger/asset_detail/az_asset_detail_context.dart';
 import 'package:yuan/screens/ledger/asset_detail/az_asset_detail_sections.dart';
 import 'package:yuan/screens/ledger/asset_detail/az_asset_detail_shared.dart';
 
-// ── A3 借出的钱专属展示 ─────────────────────────────────────────────
+// ── A3 借出专属展示 ─────────────────────────────────────────────
 //
 // 确认收回 = 已还本金 + 累计已收利息；待还本金 = 借出金额 − 已还本金。
 // 坏账时总收益改按「确认收回 − 借出金额」，可为负，由服务写回主表。
@@ -194,7 +194,7 @@ class AzLoanRepayHistory extends StatelessWidget {
   }
 }
 
-/// A3 借出的钱专属区块序列：收回概览 → 月息记录 → 收回记录。
+/// A3 借出专属区块序列：收回概览 → 月息记录 → 收回记录。
 /// 【所属模块】screens/ledger/asset_detail · A3
 /// 【实现功能】按 AzAssetDetailSections 契约交出三段内容；全部只读，不读 Provider、不写库。
 /// 【使用限制】只在 asset_class='A3' 时由注册表返回；sub 为空时返回空列表，由骨架兜底。

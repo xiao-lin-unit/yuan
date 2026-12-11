@@ -283,7 +283,7 @@ class AzTypePolicies {
 
   static const AzTypePolicy _a3 = AzTypePolicy(
     code: 'A3',
-    label: '借出的钱',
+    label: '借出',
     iconKey: 'finance',
     amountLabel: '借出金额',
     currentValueLabel: '待还本金',
@@ -667,7 +667,7 @@ class AzTypePolicies {
 
   static const AzTypePolicy _a6 = AzTypePolicy(
     code: 'A6',
-    label: '别的投资',
+    label: '其他投资',
     iconKey: 'finance',
     amountLabel: '投入金额',
     currentValueLabel: '当前投入',

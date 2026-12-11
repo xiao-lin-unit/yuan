@@ -115,7 +115,7 @@ class AzWriteController {
   /// 负债侧功能接口（IF-Z13~Z23），只由本 Controller 与跨模块编排服务调用。
   final AzLiabilityService liability;
 
-  /// A3「借出的钱」收回接口（IF-Z06）；新建计息借款时由 createEntry 写第一条月息。
+  /// A3「借出」收回接口（IF-Z06）；新建计息借款时由 createEntry 写第一条月息。
   /// 【所属模块】service/ledger · 资债写入口
   /// 【实现功能】持有 A3 收回服务实例，供新建动作在同一事务内生成第一条月息记录。
   /// 【使用限制】页面不直接调；装配点可注入同一实例供详情页读服务。

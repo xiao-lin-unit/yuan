@@ -102,10 +102,10 @@ class AzSchema {
 
   /// 11 个具体类型（A1 / A2 是历史空号，不登记）。
   static const List<AzTypeSpec> types = <AzTypeSpec>[
-    AzTypeSpec(code: 'A3', label: '借出的钱', subTable: 'az_asset_loan', groupKey: 'lend', side: 'asset'),
+    AzTypeSpec(code: 'A3', label: '借出', subTable: 'az_asset_loan', groupKey: 'lend', side: 'asset'),
     AzTypeSpec(code: 'A4', label: '股票', subTable: 'az_asset_stock', groupKey: 'invest', side: 'asset'),
     AzTypeSpec(code: 'A5', label: '基金', subTable: 'az_asset_fund', groupKey: 'invest', side: 'asset'),
-    AzTypeSpec(code: 'A6', label: '别的投资', subTable: 'az_asset_other_invest', groupKey: 'invest', side: 'asset'),
+    AzTypeSpec(code: 'A6', label: '其他投资', subTable: 'az_asset_other_invest', groupKey: 'invest', side: 'asset'),
     AzTypeSpec(code: 'A7', label: '房产', subTable: 'az_asset_property', groupKey: 'real', side: 'asset'),
     AzTypeSpec(code: 'A8', label: '车辆', subTable: 'az_asset_vehicle', groupKey: 'real', side: 'asset'),
     AzTypeSpec(code: 'A9', label: '贵重物', subTable: 'az_asset_valuable', groupKey: 'real', side: 'asset'),

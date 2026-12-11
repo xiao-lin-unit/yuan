@@ -18,7 +18,7 @@ enum AzLoanRepayMethod {
   final String label;
 }
 
-/// A3「借出的钱」的收回动作入口（IF-Z06）。
+/// A3「借出」的收回动作入口（IF-Z06）。
 ///
 /// 【口径】
 ///  · 正常：`total_gain = 确认收回 + 待还本金 − 借出金额`，即累计已收利息；
@@ -289,9 +289,9 @@ class AzAssetLoanService {
       whereArgs: <Object?>[assetId],
       limit: 1,
     );
-    if (mains.isEmpty) throw StateError('借出的钱记录不存在');
+    if (mains.isEmpty) throw StateError('借出记录不存在');
     if (mains.first['asset_class'] != 'A3') {
-      throw ArgumentError('该记录不是借出的钱，不能登记收回');
+      throw ArgumentError('该记录不是借出，不能登记收回');
     }
     final List<Map<String, Object?>> subs = await txn.query(
       _subTable,
@@ -299,7 +299,7 @@ class AzAssetLoanService {
       whereArgs: <Object?>[assetId],
       limit: 1,
     );
-    if (subs.isEmpty) throw StateError('借出的钱次表不存在');
+    if (subs.isEmpty) throw StateError('借出次表不存在');
     return _LoanRows(subs.first, (subs.first['id'] as num).toInt());
   }
 
