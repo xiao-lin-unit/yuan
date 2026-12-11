@@ -194,6 +194,7 @@ class AzTypePolicy {
     this.debitAccountColumn = 'link_account_id',
     this.debitAmountColumn = 'total_cost',
     this.debitDefaultOn = false,
+    this.startDateMirrors = const <String>[],
   });
 
   final String code;
@@ -230,6 +231,15 @@ class AzTypePolicy {
   /// 【入参与结果】构造默认 false；消费方只读。
   /// 【异常与调用方处理】不抛异常。
   final bool codeUnique;
+
+  /// 资产起始日期的镜像列：该类型已有的专属日期列（如 A3 的借出日期、
+  /// 房产 / 车辆的购入日期）由写入口用主表 start_date 单向同步，表单只问一次。
+  /// 【所属模块】service/ledger · 资债类型策略
+  /// 【实现功能】声明哪些次表日期列与资产起始日期同源，避免同一天在表单里问两遍。
+  /// 【使用限制】只用于资产侧；列名必须在对应次表 DDL 中存在且可空。
+  /// 【入参与结果】构造默认空列表；消费方只读。
+  /// 【异常与调用方处理】不抛异常。
+  final List<String> startDateMirrors;
 
   /// 新增时是否允许「本次从绑定账户扣款」。只在新建表单出现，编辑不重扣。
   /// 打开后表单会在 [debitAccountColumn] 下方渲染一个开关，写入口按
@@ -294,6 +304,7 @@ class AzTypePolicies {
     debitAmountColumn: 'amount',
     debitDefaultOn: false,
     actions: <String>['edit', 'repay', 'badDebt', 'archive', 'delete'],
+    startDateMirrors: <String>['lent_at'],
     fields: <AzFieldSpec>[
       AzFieldSpec(
         column: 'name',
@@ -301,6 +312,12 @@ class AzTypePolicies {
         kind: AzFieldKind.text,
         onMain: true,
         required: true,
+      ),
+      AzFieldSpec(
+        column: 'start_date',
+        label: '起始日期',
+        kind: AzFieldKind.date,
+        onMain: true,
       ),
       AzFieldSpec(
         column: 'icon_key',
@@ -329,8 +346,7 @@ class AzTypePolicies {
         kind: AzFieldKind.money,
         required: true,
       ),
-      AzFieldSpec(column: 'lent_at', label: '借出日期', kind: AzFieldKind.date),
-      AzFieldSpec(column: 'due_at', label: '约定归还日', kind: AzFieldKind.date),
+            AzFieldSpec(column: 'due_at', label: '约定归还日', kind: AzFieldKind.date),
       AzFieldSpec(
         column: 'has_interest',
         label: '是否计息',
@@ -389,6 +405,12 @@ class AzTypePolicies {
         kind: AzFieldKind.text,
         onMain: true,
         required: true,
+      ),
+      AzFieldSpec(
+        column: 'start_date',
+        label: '起始日期',
+        kind: AzFieldKind.date,
+        onMain: true,
       ),
       AzFieldSpec(
         column: 'icon_key',
@@ -531,6 +553,12 @@ class AzTypePolicies {
         required: true,
       ),
       AzFieldSpec(
+        column: 'start_date',
+        label: '起始日期',
+        kind: AzFieldKind.date,
+        onMain: true,
+      ),
+      AzFieldSpec(
         column: 'icon_key',
         label: '图标',
         kind: AzFieldKind.icon,
@@ -660,6 +688,12 @@ class AzTypePolicies {
         required: true,
       ),
       AzFieldSpec(
+        column: 'start_date',
+        label: '起始日期',
+        kind: AzFieldKind.date,
+        onMain: true,
+      ),
+      AzFieldSpec(
         column: 'icon_key',
         label: '图标',
         kind: AzFieldKind.icon,
@@ -734,6 +768,7 @@ class AzTypePolicies {
     debitAmountColumn: 'purchase_amount',
     debitDefaultOn: false,
     actions: <String>['edit', 'archive', 'delete'],
+    startDateMirrors: <String>['bought_at'],
     fields: <AzFieldSpec>[
       AzFieldSpec(
         column: 'name',
@@ -741,6 +776,12 @@ class AzTypePolicies {
         kind: AzFieldKind.text,
         onMain: true,
         required: true,
+      ),
+      AzFieldSpec(
+        column: 'start_date',
+        label: '起始日期',
+        kind: AzFieldKind.date,
+        onMain: true,
       ),
       AzFieldSpec(
         column: 'icon_key',
@@ -780,8 +821,7 @@ class AzTypePolicies {
         kind: AzFieldKind.money,
         required: true,
       ),
-      AzFieldSpec(column: 'bought_at', label: '购入日期', kind: AzFieldKind.date),
-      AzFieldSpec(
+            AzFieldSpec(
         column: 'use_mode',
         label: '使用方式',
         kind: AzFieldKind.choice,
@@ -814,6 +854,7 @@ class AzTypePolicies {
     debitAmountColumn: 'purchase_amount',
     debitDefaultOn: false,
     actions: <String>['edit', 'archive', 'delete'],
+    startDateMirrors: <String>['bought_at'],
     fields: <AzFieldSpec>[
       AzFieldSpec(
         column: 'name',
@@ -821,6 +862,12 @@ class AzTypePolicies {
         kind: AzFieldKind.text,
         onMain: true,
         required: true,
+      ),
+      AzFieldSpec(
+        column: 'start_date',
+        label: '起始日期',
+        kind: AzFieldKind.date,
+        onMain: true,
       ),
       AzFieldSpec(
         column: 'icon_key',
@@ -855,8 +902,7 @@ class AzTypePolicies {
         kind: AzFieldKind.money,
         required: true,
       ),
-      AzFieldSpec(column: 'bought_at', label: '购入日期', kind: AzFieldKind.date),
-    ],
+          ],
   );
 
   static const AzTypePolicy _a9 = AzTypePolicy(
@@ -880,6 +926,12 @@ class AzTypePolicies {
         kind: AzFieldKind.text,
         onMain: true,
         required: true,
+      ),
+      AzFieldSpec(
+        column: 'start_date',
+        label: '起始日期',
+        kind: AzFieldKind.date,
+        onMain: true,
       ),
       AzFieldSpec(
         column: 'icon_key',
@@ -946,6 +998,12 @@ class AzTypePolicies {
         required: true,
       ),
       AzFieldSpec(
+        column: 'start_date',
+        label: '起始日期',
+        kind: AzFieldKind.date,
+        onMain: true,
+      ),
+      AzFieldSpec(
         column: 'icon_key',
         label: '图标',
         kind: AzFieldKind.icon,
@@ -1006,6 +1064,12 @@ class AzTypePolicies {
         kind: AzFieldKind.text,
         onMain: true,
         required: true,
+      ),
+      AzFieldSpec(
+        column: 'start_date',
+        label: '起始日期',
+        kind: AzFieldKind.date,
+        onMain: true,
       ),
       AzFieldSpec(
         column: 'icon_key',

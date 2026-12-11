@@ -248,16 +248,17 @@ class AzFundTradeService {
 
   /// 卖出：按 FIFO 消耗已解锁批次，赎回净额自动划入到账账户。
   /// 【所属模块】service/ledger · 基金交易
-  /// 【实现功能】同事务写卖出记录与 sell_fill 分摊、按封闭期逐笔校验可卖份额、结转已售成本并写回收益 / 确认收入 / 累计赎回费，再写一条 asset_sell 入账。
-  /// 【使用限制】quantity 不得超过当前份额与已解锁可卖份额；净额必须 > 0；accountId 必须是可用流动资金账户；cost_nav 与 current_nav 不因卖出改变。
-  /// 【入参与结果】收 assetId / nav / quantity / redemptionFee / accountId / 可选 occurredAt；返回 Future<void>。
-  /// 【异常与调用方处理】封闭期未解锁、批次不足、账户非法、SQL 失败均整体回滚并原样上抛。
+  /// 【实现功能】同事务写卖出记录与 sell_fill 分摊、按封闭期逐笔算可卖份额、结转已售成本并写回收益 / 确认收入 / 累计赎回费，再写一条 asset_sell 入账。
+  /// 【使用限制】quantity 不得超过当前份额；未确认封闭期份额时还不得超过已解锁份额；净额必须 > 0；accountId 必须是可用流动资金账户；cost_nav 与 current_nav 不因卖出改变。
+  /// 【入参与结果】收 assetId / nav / quantity / redemptionFee / accountId / 可选 allowLocked / occurredAt；返回 Future<void>。
+  /// 【异常与调用方处理】未确认时封闭期未解锁、批次不足、账户非法、SQL 失败均整体回滚并原样上抛。
   Future<void> sell({
     required int assetId,
     required double nav,
     required double quantity,
     double redemptionFee = 0,
     required int accountId,
+    bool allowLocked = false,
     DateTime? occurredAt,
   }) async {
     if (nav <= 0) throw ArgumentError('卖出净值必须大于 0');
@@ -283,7 +284,8 @@ class AzFundTradeService {
           lockUnit: (rows.sub['lock_unit'] ?? '').toString(),
           now: at,
         );
-        if (quantity > sellable.quantity + 1e-9) {
+        // 用户已在弹层确认「继续卖出」时才放宽封闭期；未确认时保持硬拦截。
+        if (!allowLocked && quantity > sellable.quantity + 1e-9) {
           final String hint = sellable.nextUnlockAt == null
               ? ''
               : '，最近解锁日 ${_fmtDate(sellable.nextUnlockAt!)}';
@@ -306,7 +308,8 @@ class AzFundTradeService {
           'credit_account_id': accountId,
         }, at));
 
-        // ② FIFO 分摊：只消耗前面连续已解锁批次，剩余量由 sell_fill 动态算。
+        // ② FIFO 分摊：未确认时只消耗前面连续已解锁批次；用户确认后
+        //    按 FIFO 顺序继续消耗封闭期批次，剩余量由 sell_fill 动态算。
         double left = quantity;
         for (final AzFundBatchView b in batches) {
           if (left <= 1e-9) break;
@@ -317,7 +320,7 @@ class AzFundTradeService {
                   _num(rows.sub['lock_value']),
                   (rows.sub['lock_unit'] ?? '').toString())
               : null;
-          if (unlock != null && at.isBefore(unlock)) break;
+          if (!allowLocked && unlock != null && at.isBefore(unlock)) break;
           final double take = remaining < left ? remaining : left;
           await dao.insert(
               txn, _fillTable, _stamped(<String, Object?>{

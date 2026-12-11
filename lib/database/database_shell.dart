@@ -25,9 +25,10 @@ import 'package:yuan/database/user/user_db.dart';
 ///     需要追加的真实数据迁移脚本（当前为空）；
 ///   · 新增表只登记进对应模块的 `onCreate`，不再往 `_onUpgrade` 补分支。
 ///
-/// 【发布基线】`_dbVersion = 2`。全新安装走完整 `_onCreate`；v1 旧库
+/// 【发布基线】`_dbVersion = 3`。全新安装走完整 `_onCreate`；v1 旧库
 /// 通过 v1→v2 迁移脚本把 `az_asset_fund.quantity` 的 CHECK 从 `>0` 放宽到
-/// `>=0`，让基金卖出清仓能写出 0 份额，数据逐列搬运、不删库。开发机上
+/// `>=0`，让基金卖出清仓能写出 0 份额，数据逐列搬运、不删库；v2→v3 给
+/// `az_assets` 补 `start_date` 列并用 `created_at` 回填历史记录。开发机上
 /// 版本号高于基线的库仍由 `onDowngrade` 删库重建。
 ///
 /// 【硬约束】`az_assets.link_account_id` / `az_liabilities.link_account_id`
@@ -41,7 +42,7 @@ class DatabaseService {
   static const _dbName = 'yuan.db';
 
   /// 发布基线：所有表由 `_onCreate` 一次建齐，之后每个版本只追加迁移。
-  static const _dbVersion = 2;
+  static const _dbVersion = 3;
   Database? _db;
 
   /// 全新安装的**唯一 Schema 清单**。新增模块只需登记在这里，
@@ -96,6 +97,7 @@ class DatabaseService {
   /// v1→v2：基金次表 quantity 允许 0（清仓）。SQLite 无法就地改 CHECK，
   /// 按「建临时表 → 逐列搬运 → 删旧表 → 改名」重建，建表 SQL 复用
   /// AzDb.fundCreateSql，与 _onCreate 同一份列定义。
+  /// v2→v3：资产主表补起始日期，历史行按创建时间回填，不丢数据。
   Future<void> _onUpgrade(Database db, int oldV, int newV) async {
     if (oldV < 2) {
       await db.transaction((Transaction txn) async {
@@ -107,6 +109,14 @@ class DatabaseService {
             'INSERT INTO $tmp ($cols) SELECT $cols FROM ${AzDb.az_asset_fund}');
         await txn.execute('DROP TABLE ${AzDb.az_asset_fund}');
         await txn.execute('ALTER TABLE $tmp RENAME TO ${AzDb.az_asset_fund}');
+      });
+    }
+    if (oldV < 3) {
+      await db.transaction((Transaction txn) async {
+        await txn.execute(
+            'ALTER TABLE ${AzDb.az_assets} ADD COLUMN start_date INTEGER');
+        await txn.execute('UPDATE ${AzDb.az_assets} '
+            'SET start_date = created_at WHERE start_date IS NULL');
       });
     }
   }

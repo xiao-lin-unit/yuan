@@ -317,6 +317,19 @@ class AzWriteController {
     };
   }
 
+  /// 资产起始日期：没填 / 清空时回落创建当天（只取年月日）。
+  /// 【所属模块】service/ledger · 资债写入口
+  /// 【实现功能】新增与编辑共用同一份默认值口径，避免两处漂移。
+  /// 【使用限制】只用于资产侧；返回值是当天 00:00 的毫秒时间戳。
+  /// 【入参与结果】收表单原值；返回 int 毫秒。
+  /// 【异常与调用方处理】不抛异常。
+  int _assetStartMs(Object? raw) {
+    if (raw is int && raw > 0) return raw;
+    final DateTime today = DateTime.now();
+    return DateTime(today.year, today.month, today.day)
+        .millisecondsSinceEpoch;
+  }
+
   /// 【所属模块】service/ledger · 资债写入口
   /// 【实现功能】新增一条资产 / 负债：同事务写主表 + 对应次表，先查名字唯一；股票按「新买入 / 补录」模式算成本价与总成本并落一条买入批次；debitFromAccount=true 时再同事务写一条账户 asset_buy 出账流水（账户列可在主表或次表、种类按策略校验），提交后刷新两侧快照。
   /// 【使用限制】必须在 uow.run 内完成全部写；spec 必须来自 AzSchema；mainValues 的 name 必填；次表外键由本方法补，表单不得传；debitFromAccount 只允许 chargeAccount=true 的类型在新建时传 true，编辑不得重扣。
@@ -368,6 +381,24 @@ class AzWriteController {
         // 由还款弹层当场选付款账户。
         if (mainInput['link_account_id'] == 0) {
           mainInput['link_account_id'] = null;
+        }
+
+        // 资产起始日期：表单没给（旧调用 / 清空）时回落创建当天；
+        // 已有专属日期列的类型由它单向同步，表单只问一次、两处不漂移。
+        int assetStartDate = 0;
+        if (!isDebt) {
+          assetStartDate = _assetStartMs(mainInput['start_date']);
+          mainInput['start_date'] = assetStartDate;
+          final AzTypePolicy? startDatePolicy =
+              AzTypePolicies.maybeOf(spec.code);
+          final List<String> mirrors =
+              startDatePolicy?.startDateMirrors ?? const <String>[];
+          if (mirrors.isNotEmpty) {
+            effSub = <String, Object?>{...effSub};
+            for (final String col in mirrors) {
+              effSub[col] = assetStartDate;
+            }
+          }
         }
 
         // ── 新增股票「本次扣款」：先在同一事务内把扣款参数校验清楚 ──
@@ -439,6 +470,11 @@ class AzWriteController {
           final AzBuyModeSpec buy = azPolicy!.buyMode!;
           final bool isNewBuy = debitFromAccount;
           final int now = DateTime.now().millisecondsSinceEpoch;
+          // 补录是历史买入：批次登记时间取用户填的入手日期，封闭期与
+          // 红利税持股时长才按真实历史算；首次买入就是今天。
+          final int batchAt = isNewBuy || assetStartDate <= 0
+              ? now
+              : assetStartDate;
           if (buy.kind == AzBuyKind.fund) {
             await dao.insert(
               txn,
@@ -458,8 +494,8 @@ class AzWriteController {
                 'debit_account_id': isNewBuy && debitAccountId > 0
                     ? debitAccountId
                     : null,
-                'created_at': now,
-                'updated_at': now,
+                'created_at': batchAt,
+                'updated_at': batchAt,
                 'revision': 1,
               },
             );
@@ -481,8 +517,8 @@ class AzWriteController {
                     ? (effSub[buy.feeColumn] ?? '0')
                     : '0',
                 'sell_state': 'unsold',
-                'created_at': now,
-                'updated_at': now,
+                'created_at': batchAt,
+                'updated_at': batchAt,
                 'revision': 1,
               },
             );
@@ -552,15 +588,30 @@ class AzWriteController {
     Map<String, Object?> mainValues,
     Map<String, Object?> subValues,
   ) async {
+    Map<String, Object?> effMain = mainValues;
+    Map<String, Object?> effSub = subValues;
+    if (spec.side == 'asset' && mainValues.containsKey('start_date')) {
+      final int startMs = _assetStartMs(mainValues['start_date']);
+      effMain = <String, Object?>{...mainValues, 'start_date': startMs};
+      final List<String> mirrors = AzTypePolicies.maybeOf(spec.code)
+              ?.startDateMirrors ??
+          const <String>[];
+      if (mirrors.isNotEmpty) {
+        effSub = <String, Object?>{...subValues};
+        for (final String col in mirrors) {
+          effSub[col] = startMs;
+        }
+      }
+    }
     await uow.run(
       (DatabaseExecutor txn) async {
-        if (subValues.containsKey('code')) {
-          await _assertCodeUniqueIn(txn, spec, subValues['code'],
+        if (effSub.containsKey('code')) {
+          await _assertCodeUniqueIn(txn, spec, effSub['code'],
               excludeId: id);
         }
         await dao.update(txn, spec.mainTable, id,
-            <String, Object?>{...mainValues, 'updated_at': DateTime.now().millisecondsSinceEpoch});
-        if (subValues.isNotEmpty) {
+            <String, Object?>{...effMain, 'updated_at': DateTime.now().millisecondsSinceEpoch});
+        if (effSub.isNotEmpty) {
           final AzRecord? sub = catalog.data.subFor(id, spec.subTable);
           if (sub != null) {
             await dao.update(
@@ -570,7 +621,7 @@ class AzWriteController {
               <String, Object?>{
                 ..._applyBuyMode(
                   spec,
-                  _applyComputed(spec, subValues, existing: sub),
+                  _applyComputed(spec, effSub, existing: sub),
                   newBuy: false,
                   existing: sub,
                   forEdit: true,

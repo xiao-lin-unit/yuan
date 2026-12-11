@@ -102,14 +102,16 @@ Future<AzFundBuyDraft?> showAzFundBuySheet(
 /// 一次基金「卖出」的用户输入；净额与 FIFO 分摊由服务算，不在这里问。
 /// 【所属模块】screens/ledger · 基金交易弹层
 /// 【实现功能】承载卖出净值、卖出份额、赎回费与到账账户，交给 AzFundTradeService.sell。
-/// 【使用限制】不可变；quantity 不得超过已解锁可卖份额；不写库。
-/// 【入参与结果】构造收 nav / quantity / fee / accountId；消费方只读。
+/// 【使用限制】不可变；quantity 不得超过持有份额；超过已解锁份额须用户确认；不写库。
+/// 【入参与结果】构造收 nav / quantity / fee / accountId / allowLocked；消费方只读。
 /// 【异常与调用方处理】不抛异常；合法性由弹层 onSubmit 与服务双重校验。
 Future<AzFundSellDraft?> showAzFundSellSheet(
   BuildContext context, {
   int defaultAccountId = 0,
+  double totalQuantity = 0,
   double sellable = 0,
-  String lockHint = '',
+  double locked = 0,
+  DateTime? nextUnlockAt,
 }) async {
   final List<AccountRecord> accounts = context
       .read<AccountController>()
@@ -142,26 +144,21 @@ Future<AzFundSellDraft?> showAzFundSellSheet(
         ),
         SheetFormSingleLineTextItem(
           key: _kFundSellQtyKey,
-          label: sellable > 0
-              ? '卖出份额（最多 ${_qtyText2(sellable)} 份）'
+          label: totalQuantity > 0
+              ? '卖出份额（最多 ${_qtyText2(totalQuantity)} 份）'
               : '卖出份额',
           isRequired: true,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           validator: (String s) {
             final String? base = _positive(s);
             if (base != null) return base;
-            if (sellable > 0 && double.parse(s.trim()) > sellable) {
-              return '不能超过可卖份额';
+            if (totalQuantity > 0 &&
+                double.parse(s.trim()) > totalQuantity) {
+              return '不能超过持有份额';
             }
             return null;
           },
         ),
-        if (lockHint.isNotEmpty)
-          SheetFormNoteItem(
-            key: '_fundLockHint',
-            text: lockHint,
-            align: TextAlign.start,
-          ),
         SheetFormSingleLineTextItem(
           key: _kFundSellFeeKey,
           label: '赎回费',
@@ -190,9 +187,6 @@ Future<AzFundSellDraft?> showAzFundSellSheet(
         ),
       ],
       onSubmit: (SheetFormValues values) async {
-        if (sellable <= 0) {
-          throw ArgumentError('当前没有可卖份额，封闭期内的份额不能卖');
-        }
         final Object? raw = values.raw(_kFundSellAccountKey);
         if (raw is! int || raw <= 0) {
           throw ArgumentError('请选择到账账户');
@@ -206,8 +200,8 @@ Future<AzFundSellDraft?> showAzFundSellSheet(
         if (nav <= 0 || qty <= 0) {
           throw ArgumentError('请填写大于 0 的卖出净值与份额');
         }
-        if (qty > sellable) {
-          throw ArgumentError('不能超过可卖份额');
+        if (totalQuantity > 0 && qty > totalQuantity) {
+          throw ArgumentError('不能超过持有份额');
         }
         if (nav * qty - fee <= 0) {
           throw ArgumentError('赎回费不能大于等于赎回金额');
@@ -218,13 +212,55 @@ Future<AzFundSellDraft?> showAzFundSellSheet(
   if (v == null) return null;
   final Object? raw = v.raw(_kFundSellAccountKey);
   if (raw is! int || raw <= 0) return null;
+  final double nav = double.tryParse(v.text(_kFundSellNavKey).trim()) ?? 0;
+  final double qty = double.tryParse(v.text(_kFundSellQtyKey).trim()) ?? 0;
+  final double fee = double.tryParse(v.text(_kFundSellFeeKey).trim()) ?? 0;
+  bool allowLocked = false;
+  // 卖出数量不超过已解锁份额 → 直接执行；超过 → 明确弹一次确认，
+  // 取消就整笔放弃，确认才让服务放宽封闭期校验。
+  if (qty > sellable + 1e-9) {
+    bool confirmed = false;
+    await AppSheetShell.show<void>(
+      context,
+      barrierDismissible: false,
+      header: SheetHeader(
+        title: '封闭期份额',
+        centered: true,
+        leading: const SheetCancelAction(),
+      ),
+      child: ConfirmSheetContent(
+        title: '有份额仍在封闭期内',
+        description: '本次卖出 ${_qtyText2(qty)} 份，其中 '
+            '${_qtyText2(qty - sellable)} 份仍在封闭期内'
+            '（当前共 ${_qtyText2(locked)} 份未解锁'
+            '${nextUnlockAt == null ? '' : '，最近解锁日 ${_fundDateText(nextUnlockAt!)}'}）。'
+            '继续卖出将一并赎回这些份额。',
+        secondaryLabel: '取消',
+        primaryLabel: '继续卖出',
+        icon: AppIcons.locked,
+        intent: SheetIntent.warning,
+        onPrimaryAsync: () async {
+          confirmed = true;
+        },
+      ),
+    );
+    if (!confirmed) return null;
+    allowLocked = true;
+  }
   return AzFundSellDraft(
-    nav: double.tryParse(v.text(_kFundSellNavKey).trim()) ?? 0,
-    quantity: double.tryParse(v.text(_kFundSellQtyKey).trim()) ?? 0,
-    fee: double.tryParse(v.text(_kFundSellFeeKey).trim()) ?? 0,
+    nav: nav,
+    quantity: qty,
+    fee: fee,
     accountId: raw,
+    allowLocked: allowLocked,
   );
 }
+
+/// 毫秒时间戳无关的日期文案，只用于封闭期确认框。
+String _fundDateText(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-'
+    '${d.month.toString().padLeft(2, '0')}-'
+    '${d.day.toString().padLeft(2, '0')}';
 
 /// 当前净值由用户自己填，不联网查询；基金列是 NOT NULL，必须大于 0。
 /// 【所属模块】screens/ledger · 基金交易弹层

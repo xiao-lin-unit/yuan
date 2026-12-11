@@ -152,12 +152,21 @@ class AzFundSellDraft {
     required this.quantity,
     required this.fee,
     required this.accountId,
+    this.allowLocked = false,
   });
 
   final double nav;
   final double quantity;
   final double fee;
   final int accountId;
+
+  /// 用户已在封闭期确认弹层里明确选择继续卖出；服务据此允许消耗未解锁批次。
+  /// 【所属模块】screens/ledger · 基金交易弹层
+  /// 【实现功能】把「确认继续」这一用户决定带进唯一卖出接口，页面不自行放宽校验。
+  /// 【使用限制】为 true 时卖出数量必然超过已解锁份额；取消确认时弹层返回 null，不产生本对象。
+  /// 【入参与结果】构造默认 false；消费方只读。
+  /// 【异常与调用方处理】不抛异常。
+  final bool allowLocked;
 }
 
 const String _kFundSellNavKey = 'sellNav';
@@ -165,9 +174,9 @@ const String _kFundSellQtyKey = 'sellQuantity';
 const String _kFundSellFeeKey = 'redemptionFee';
 const String _kFundSellAccountKey = 'creditAccountId';
 
-/// 基金卖出：净值、份额、赎回费、到账账户；封闭期未解锁的份额提前提示。
+/// 基金卖出：净值、份额、赎回费、到账账户；涉及封闭期份额时先确认再放行。
 /// 【所属模块】screens/ledger · 基金交易弹层
-/// 【实现功能】收集一次赎回参数，弹层里就给出「本次最多可卖 X 份」与最近解锁日；提交时二次校验，表单保留已填内容。
-/// 【使用限制】账户候选只给流动资金账户；sellable / lockHint 由详情页从共享账本算出；不写库。
-/// 【入参与结果】收 context / 默认账户 / 可卖份额 / 封闭期提示；取消返回 null。
-/// 【异常与调用方处理】超出可卖份额、账户未选、净额 <= 0 均抛 ArgumentError 保留弹窗；写库异常由服务上抛。
+/// 【实现功能】收集一次赎回参数；卖出数量超过已解锁份额时弹确认框，取消即放弃、确认才允许服务消耗未解锁批次。
+/// 【使用限制】账户候选只给流动资金账户；totalQuantity / sellable / locked / nextUnlockAt 由详情页从共享账本算出；不写库。
+/// 【入参与结果】收 context / 默认账户 / 持有份额 / 已解锁份额 / 锁定份额 / 最近解锁日；取消或确认框取消都返回 null。
+/// 【异常与调用方处理】超出持有份额、账户未选、净额 <= 0 均抛 ArgumentError 保留弹窗；写库异常由服务上抛。

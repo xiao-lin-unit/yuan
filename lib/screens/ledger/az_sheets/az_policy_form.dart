@@ -34,10 +34,18 @@ List<SheetFormItem> _policyItems(
     for (final AzFieldSpec f in policy.fields)
       if (f.showsIn(mode) && f.column == 'note') f,
   ];
+  // 历史补录（股票 / 基金不扣款）时起始日期就是实际入手日，必须填；
+  // 其余情形按创建默认当天，选填。文案与必填都由这一个判断收口。
+  final bool isBackfill =
+      mode == AzEntryMode.backfill && policy.buyMode != null;
   for (final AzFieldSpec f in visible) {
     final AzRecord? r = f.onMain ? main : sub;
     final Object? initial = _initialOf(f, r, policy);
-    final String label = f.label;
+    final bool isStartDate = f.column == 'start_date';
+    final String label =
+        isStartDate && isBackfill ? '入手日期' : f.label;
+    final bool fieldRequired =
+        isStartDate && isBackfill ? true : f.required;
     switch (f.kind) {
       case AzFieldKind.text:
       case AzFieldKind.money:
@@ -46,7 +54,7 @@ List<SheetFormItem> _policyItems(
         items.add(SheetFormSingleLineTextItem(
           key: f.column,
           label: label,
-          isRequired: f.required,
+          isRequired: fieldRequired,
           initialValue: initial is String ? initial : '',
           showClearButton: true,
           keyboardType: f.kind == AzFieldKind.text
@@ -59,7 +67,7 @@ List<SheetFormItem> _policyItems(
         items.add(SheetFormMultiLineTextItem(
           key: f.column,
           label: label,
-          isRequired: f.required,
+          isRequired: fieldRequired,
           initialValue: initial is String ? initial : '',
           minLines: 2,
           maxLines: 3,
@@ -70,7 +78,7 @@ List<SheetFormItem> _policyItems(
         items.add(SheetFormToggleItem(
           key: f.column,
           label: label,
-          isRequired: f.required,
+          isRequired: fieldRequired,
           initialValue: initial == true,
         ));
         break;
@@ -82,7 +90,7 @@ List<SheetFormItem> _policyItems(
           items.add(SheetFormCustomItem(
             key: f.column,
             label: label,
-            isRequired: f.required,
+            isRequired: fieldRequired,
             initialValue: choiceInitial,
             builder: (BuildContext ctx, ValueChanged<Object?> onChanged) =>
                 AzChoiceField(
@@ -99,7 +107,7 @@ List<SheetFormItem> _policyItems(
           items.add(SheetFormCustomItem(
             key: f.column,
             label: label,
-            isRequired: f.required,
+            isRequired: fieldRequired,
             initialValue: dateInitial,
             builder: (BuildContext ctx, ValueChanged<Object?> onChanged) =>
                 AzDateField(initial: dateInitial, onChanged: onChanged),
@@ -118,7 +126,7 @@ List<SheetFormItem> _policyItems(
           items.add(SheetFormCustomItem(
             key: f.column,
             label: label,
-            isRequired: f.required,
+            isRequired: fieldRequired,
             initialValue: accountInitial,
             builder: (BuildContext ctx, ValueChanged<Object?> onChanged) =>
                 AzAccountField(
@@ -142,7 +150,7 @@ List<SheetFormItem> _policyItems(
           items.add(SheetFormCustomItem(
             key: f.column,
             label: label,
-            isRequired: f.required,
+            isRequired: fieldRequired,
             initialValue: assetInitial,
             builder: (BuildContext ctx, ValueChanged<Object?> onChanged) =>
                 AzAssetField(
@@ -160,7 +168,7 @@ List<SheetFormItem> _policyItems(
           items.add(SheetFormCustomItem(
             key: f.column,
             label: label,
-            isRequired: f.required,
+            isRequired: fieldRequired,
             initialValue: iconInitial,
             builder: (BuildContext ctx, ValueChanged<Object?> onChanged) =>
                 AzIconField(initial: iconInitial, onChanged: onChanged),

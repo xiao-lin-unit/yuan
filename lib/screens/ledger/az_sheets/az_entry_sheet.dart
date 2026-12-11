@@ -39,6 +39,14 @@ Future<AzEntryDraft?> showAzEntrySheet(
           }
           final AzBuyModeSpec? buy = policy.buyMode;
           if (!v.flag(_kDebitKey)) {
+            // 历史补录必须给出真实入手日期：默认带出的是创建当天，
+            // 清空后若放行会让封闭期与红利税持股时长按今天重算。
+            if (buy != null) {
+              final Object? startDate = v.raw('start_date');
+              if (startDate is! int || startDate <= 0) {
+                throw ArgumentError('请填写入手日期');
+              }
+            }
             // 历史持有补录：成本单价 / 成本净值与数量必填，累计税费、收入非负。
             if (buy != null) {
               final double? cost =

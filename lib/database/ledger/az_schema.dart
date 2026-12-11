@@ -159,6 +159,7 @@ class AzSchema {
       const AzColumn('name', '名称', 'TEXT', required: true, kind: AzInputKind.text),
       const AzColumn('icon_key', '图标', 'TEXT', required: true, kind: AzInputKind.text),
       const AzColumn('note', '说明', 'TEXT', required: true, kind: AzInputKind.text),
+      const AzColumn('start_date', '起始日期', 'INTEGER', required: false, kind: AzInputKind.integer),
       const AzColumn('total_gain', '总收益', 'TEXT', required: true, kind: AzInputKind.money),
       const AzColumn('link_account_id', '关联账户 id', 'INTEGER', required: false, kind: AzInputKind.integer),
       const AzColumn('sort_order', '排序', 'INTEGER', required: true, kind: AzInputKind.integer),

@@ -112,6 +112,7 @@ class AzDb implements DbModule {
   name             TEXT    NOT NULL,
   icon_key         TEXT    NOT NULL DEFAULT 'other',
   note             TEXT    NOT NULL DEFAULT '',
+  start_date       INTEGER,  -- 起始日期；新建默认创建当天，历史补录填实际入手日
   total_gain       TEXT    NOT NULL DEFAULT '0',  -- 总收益（收益值，不是收入值；收益值 = 收入值 − 成本值），各类公用
   link_account_id  INTEGER,
   sort_order       INTEGER NOT NULL DEFAULT 0,

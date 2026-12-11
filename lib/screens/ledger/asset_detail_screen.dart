@@ -375,8 +375,9 @@ class AssetDetailScreen extends StatelessWidget {
     }
   }
 
-  /// 基金卖出：先按买入批次算好「本次最多可卖多少份」和封闭期提示，
-  /// 再把参数交给唯一交易服务；页面不碰 FIFO、事务与账户流水。
+  /// 基金卖出：先按买入批次算好「已解锁份额 / 锁定份额 / 最近解锁日」，
+  /// 弹层按卖出数量决定直接执行还是先确认，再把参数交给唯一交易服务；
+  /// 页面不碰 FIFO、事务与账户流水。
   Future<void> _sellFund(
     BuildContext context,
     AzRecord row,
@@ -385,20 +386,13 @@ class AssetDetailScreen extends StatelessWidget {
   ) async {
     if (sub == null) return;
     final AzFundSellable sellable = azFundSellableFromData(data, row.id, sub);
-    String lockHint = '';
-    if (sellable.locked > 0) {
-      final String when = sellable.nextUnlockAt == null
-          ? ''
-          : azDateLabel(sellable.nextUnlockAt!.millisecondsSinceEpoch);
-      lockHint = '还有 ${azQtyText(sellable.locked)} 份在封闭期内'
-          '${when.isEmpty ? '' : '，最近解锁日 $when'}；'
-          '先买先卖，本次最多可卖 ${azQtyText(sellable.quantity)} 份。';
-    }
     final AzFundSellDraft? draft = await showAzFundSellSheet(
       context,
       defaultAccountId: sub.intOf('default_account_id'),
+      totalQuantity: sub.money('quantity'),
       sellable: sellable.quantity,
-      lockHint: lockHint,
+      locked: sellable.locked,
+      nextUnlockAt: sellable.nextUnlockAt,
     );
     if (draft == null || !context.mounted) return;
     try {
@@ -408,6 +402,7 @@ class AssetDetailScreen extends StatelessWidget {
             quantity: draft.quantity,
             redemptionFee: draft.fee,
             accountId: draft.accountId,
+            allowLocked: draft.allowLocked,
           );
     } catch (e) {
       if (context.mounted) {
