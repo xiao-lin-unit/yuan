@@ -141,6 +141,7 @@ class Services {
       dao: azDao,
       catalog: azController,
       ledger: accountLedger,
+      lifecycle: lifecycle,
       refreshAccounts: (int id) =>
           accountController.refresh(touched: <int>{id}),
     );

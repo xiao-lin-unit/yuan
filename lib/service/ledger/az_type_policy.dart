@@ -209,6 +209,11 @@ class AzTypePolicy {
     this.startDateMirrors = const <String>[],
     this.tradeKinds = const <String>[],
     this.tradeLabels = const <String, String>{},
+    this.buyAccumulateAmountColumn = '',
+    this.buyAccumulateRatioColumn = '',
+    this.sellAtValuationColumn = '',
+    this.rentGainColumn = '',
+    this.sellDisposesAsset = false,
   });
 
   final String code;
@@ -278,6 +283,46 @@ class AzTypePolicy {
   /// 【异常与调用方处理】不抛异常。
   String tradeLabelOf(String kind) =>
       tradeLabels[kind] ?? _kTradeFallbackLabels[kind] ?? kind;
+
+  /// 再次买入时要累加投入的次表金额列；空表示本类型不累加投入。
+  /// 【所属模块】service/ledger · 资债类型策略
+  /// 【实现功能】声明 buy 动作把本次买入金额累加到哪一列，服务按同一声明写回，页面不写类型判断。
+  /// 【使用限制】只用于资产侧次表列；列名必须在对应次表 DDL 中真实存在且可空。
+  /// 【入参与结果】构造默认空串；消费方只读。
+  /// 【异常与调用方处理】不抛异常。
+  final String buyAccumulateAmountColumn;
+
+  /// 再次买入时必须输入并累加占比的次表列；空表示不收占比、也不累加。
+  /// 【所属模块】service/ledger · 资债类型策略
+  /// 【实现功能】声明 buy 动作要问「本次买入占比」并把占比相加写回哪一列；弹层按它决定是否多一项输入。
+  /// 【使用限制】只用于资产侧 REAL 占比列；值写小数（5% → 0.05）。
+  /// 【入参与结果】构造默认空串；消费方只读。
+  /// 【异常与调用方处理】不抛异常。
+  final String buyAccumulateRatioColumn;
+
+  /// 卖出金额按当时估值取的次表列；空表示卖出金额由用户自己填。
+  /// 【所属模块】service/ledger · 资债类型策略
+  /// 【实现功能】声明 sell 动作不再收金额，而在事务内读该列作为卖出额，页面只做只读展示。
+  /// 【使用限制】只用于资产侧估值列；未录入估值时服务拒绝卖出并提示先录入，不改估值本身。
+  /// 【入参与结果】构造默认空串；消费方只读。
+  /// 【异常与调用方处理】不抛异常。
+  final String sellAtValuationColumn;
+
+  /// 出租要累加收益的主表列；空表示出租只记资金动作、不累加收益。
+  /// 【所属模块】service/ledger · 资债类型策略
+  /// 【实现功能】声明 rent 动作把本次租金累加到主表哪一列（A7/A8 = total_gain），服务按同一声明写回；资金另由 income 入账到流动账户。
+  /// 【使用限制】只用于资产侧主表列；与次表估值列无关，写它不改市值。
+  /// 【入参与结果】构造默认空串；消费方只读。
+  /// 【异常与调用方处理】不抛异常。
+  final String rentGainColumn;
+
+  /// 卖出后该资产是否不再存在（整笔处置，软删主表）。
+  /// 【所属模块】service/ledger · 资债类型策略
+  /// 【实现功能】声明 sell 动作是整笔卖出：一套房 / 一辆车不能卖一半，卖出后资产从活跃列表消失，服务同事务走生命周期软删。
+  /// 【使用限制】只用于资产侧；为 true 时服务在写记录与流水之后软删主表；次表与历史记录保留可追溯。
+  /// 【入参与结果】构造默认 false；消费方只读。
+  /// 【异常与调用方处理】不抛异常。
+  final bool sellDisposesAsset;
 
   /// 新增时是否允许「本次从绑定账户扣款」。只在新建表单出现，编辑不重扣。
   /// 打开后表单会在 [debitAccountColumn] 下方渲染一个开关，写入口按
@@ -805,9 +850,13 @@ class AzTypePolicies {
     debitAccountColumn: 'link_account_id',
     debitAmountColumn: 'purchase_amount',
     debitDefaultOn: false,
-    actions: <String>['buyAgain', 'sell', 'rent', 'edit', 'archive', 'delete'],
+    // 房产 / 车辆每买一次就是一个新资产，买入只有一次；卖出即整笔处置、资产不再存在；
+    // 出租只累加总收益并把钱转入流动账户，三个动作都不改市值。
+    actions: <String>['sell', 'rent', 'edit', 'archive', 'delete'],
     tradeKinds: const <String>['buy', 'sell', 'rent'],
     tradeLabels: const <String, String>{'buy': '买入', 'sell': '卖出', 'rent': '出租'},
+    rentGainColumn: 'total_gain',
+    sellDisposesAsset: true,
     startDateMirrors: <String>['bought_at'],
     fields: <AzFieldSpec>[
       AzFieldSpec(
@@ -893,9 +942,13 @@ class AzTypePolicies {
     debitAccountColumn: 'link_account_id',
     debitAmountColumn: 'purchase_amount',
     debitDefaultOn: false,
-    actions: <String>['buyAgain', 'sell', 'rent', 'edit', 'archive', 'delete'],
+    // 房产 / 车辆每买一次就是一个新资产，买入只有一次；卖出即整笔处置、资产不再存在；
+    // 出租只累加总收益并把钱转入流动账户，三个动作都不改市值。
+    actions: <String>['sell', 'rent', 'edit', 'archive', 'delete'],
     tradeKinds: const <String>['buy', 'sell', 'rent'],
     tradeLabels: const <String, String>{'buy': '买入', 'sell': '卖出', 'rent': '出租'},
+    rentGainColumn: 'total_gain',
+    sellDisposesAsset: true,
     startDateMirrors: <String>['bought_at'],
     fields: <AzFieldSpec>[
       AzFieldSpec(
@@ -1035,6 +1088,9 @@ class AzTypePolicies {
     actions: <String>['buyAgain', 'sell', 'edit', 'archive', 'delete'],
     tradeKinds: const <String>['buy', 'sell'],
     tradeLabels: const <String, String>{'buy': '收购', 'sell': '兑现'},
+    buyAccumulateAmountColumn: 'invest_amount',
+    buyAccumulateRatioColumn: 'share_ratio',
+    sellAtValuationColumn: 'current_value',
     fields: <AzFieldSpec>[
       AzFieldSpec(
         column: 'name',

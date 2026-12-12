@@ -115,8 +115,8 @@ class AssetDetailScreen extends StatelessWidget {
             onPressed: () => unawaited(switch (spec?.code) {
               'A5' => _buyAgainFund(context, row, sub),
               'A6' => _a6Action(context, row, sub, 'buy'),
-              'A7' || 'A8' || 'A9' || 'A10' || 'A11' =>
-                _physicalAction(context, row, 'buy'),
+              'A9' || 'A10' || 'A11' =>
+                _physicalAction(context, row, sub, 'buy'),
               _ => _buyAgain(context, row),
             }),
           ));
@@ -129,7 +129,7 @@ class AssetDetailScreen extends StatelessWidget {
               'A5' => _sellFund(context, row, sub, data),
               'A6' => _a6Action(context, row, sub, 'sell'),
               'A7' || 'A8' || 'A9' || 'A10' || 'A11' =>
-                _physicalAction(context, row, 'sell'),
+                _physicalAction(context, row, sub, 'sell'),
               _ => _sell(context, row, sub),
             }),
           ));
@@ -139,7 +139,7 @@ class AssetDetailScreen extends StatelessWidget {
             label: '登记出租',
             icon: AppIcons.giftMoney,
             onPressed: () =>
-                unawaited(_physicalAction(context, row, 'rent')),
+                unawaited(_physicalAction(context, row, sub, 'rent')),
           ));
           break;
         case 'repay':
@@ -395,24 +395,40 @@ class AssetDetailScreen extends StatelessWidget {
     }
   }
 
-  /// A7~A11 交易动作：由 buyAgain / sell / rent 三个功能格进同一个方法，动作文案读类型策略。
+  /// A7~A11 交易动作：由 buyAgain / sell / rent 三个功能格进同一个方法，参数与文案全读类型策略。
   /// 【所属模块】screens/ledger · 资产详情骨架
-  /// 【实现功能】弹层收金额 / 日期 / 资金账户，成功后由唯一服务在同一事务写交易记录与账户流水；页面不碰事务。
-  /// 【使用限制】只用于策略已登记 tradeKinds 的类型；写库异常只提示不关闭页面。
-  /// 【入参与结果】收 context / 主表行 / 动作 code；返回 Future<void>。
+  /// 【实现功能】按策略声明决定「本次买入占比」是否必填、卖出金额是否取当时估值；弹层收完交给唯一服务在同一事务写记录与账户流水。
+  /// 【使用限制】只用于策略已登记 tradeKinds 的类型；按估值卖出却没录估值时先提示并放弃弹层；整笔卖出成功后返回上一页；写库异常只提示不关闭页面。
+  /// 【入参与结果】收 context / 主表行 / 次表行 / 动作 code；返回 Future<void>。
   /// 【异常与调用方处理】服务异常经 AppErrorText 清洗后提示，不重新抛出。
   Future<void> _physicalAction(
     BuildContext context,
     AzRecord row,
+    AzRecord? sub,
     String kind,
   ) async {
     final AzTypePolicy? policy =
         AzTypePolicies.maybeOf(row.text('asset_class'));
+    final bool requiresShareRatio = kind == 'buy' &&
+        (policy?.buyAccumulateRatioColumn.isNotEmpty ?? false);
+    double? fixedAmount;
+    if (kind == 'sell' &&
+        (policy?.sellAtValuationColumn.isNotEmpty ?? false)) {
+      final double valuation = sub?.money(policy!.sellAtValuationColumn) ?? 0;
+      if (valuation <= 0) {
+        AppFeedback.of(context).error('请先录入当前估值再卖出');
+        return;
+      }
+      fixedAmount = valuation;
+    }
     final AzPhysicalTradeDraft? draft = await showAzPhysicalTradeSheet(
       context,
       kind: kind,
       label: policy?.tradeLabelOf(kind) ?? kind,
       defaultAccountId: row.intOf('link_account_id'),
+      requiresShareRatio: requiresShareRatio,
+      fixedAmount: fixedAmount,
+      disposeOnSell: kind == 'sell' && (policy?.sellDisposesAsset ?? false),
     );
     if (draft == null || !context.mounted) return;
     try {
@@ -421,9 +437,16 @@ class AssetDetailScreen extends StatelessWidget {
             kind: kind,
             amount: draft.amount,
             accountId: draft.accountId,
+            shareRatio: draft.shareRatio,
             occurredAt: draft.occurredAt,
             note: draft.note,
           );
+      // 房产 / 车辆整笔卖出后资产已软删，详情页不再有可展示的主表行，直接返回上一页。
+      if (kind == 'sell' &&
+          (policy?.sellDisposesAsset ?? false) &&
+          context.mounted) {
+        context.pop();
+      }
     } catch (e) {
       if (context.mounted) {
         AppFeedback.of(context).error('登记失败：${AppErrorText.of(e)}');
