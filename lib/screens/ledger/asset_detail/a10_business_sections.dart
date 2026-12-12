@@ -1,0 +1,25 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'package:yuan/screens/ledger/asset_detail/az_asset_detail_context.dart';
+import 'package:yuan/screens/ledger/asset_detail/az_asset_detail_sections.dart';
+import 'package:yuan/screens/ledger/asset_detail/az_asset_detail_shared.dart';
+import 'package:yuan/screens/ledger/asset_detail/az_physical_trade_sections.dart';
+
+/// 生意（A10）详情页专属内容：交给共用装配函数，不重复写区块与筛选。
+/// 【所属模块】screens/ledger/asset_detail · A10
+/// 【实现功能】只声明该类型允许的交易动作与次表初始金额列；专属信息、记录概览、历史记录由 azPhysicalSections 装配。
+/// 【使用限制】只在 A10 时由注册表返回；纯展示，不写库，不反向 import 骨架。
+/// 【入参与结果】收 context / AzAssetDetailContext；返回 List<Widget>。
+/// 【异常与调用方处理】不抛异常。
+class AzA10AssetSections extends AzAssetDetailSections {
+  const AzA10AssetSections();
+
+  @override
+  List<Widget> build(BuildContext context, AzAssetDetailContext ctx) =>
+      azPhysicalSections(
+        context,
+        ctx,
+        kinds: const <AzTradeKind>[AzTradeKind.buy, AzTradeKind.sell],
+        initialAmountColumn: 'invest_amount',
+      );
+}

@@ -89,8 +89,13 @@ const Set<String> _kHiddenDetailCols = <String>{
 };
 
 /// 详情里按「日期」显示的毫秒列，不再把一串时间戳直接摆给用户。
+/// 覆盖 AzSchema 中全部业务日期列：购入日期（bought_at）、借出日期（lent_at）、
+/// 到账时间（received_at）、发生日 / 时间（occurred_at）等由镜像或动作写入，
+/// 未登记进本集合的 INTEGER 列会落成原始毫秒串。
 const Set<String> _kDateDetailCols = <String>{
   'start_date', 'end_date', 'due_at', 'repaid_at', 'drawn_at',
+  'bought_at', 'lent_at', 'received_at', 'occurred_at', 'sold_at',
+  'settled_at', 'start_at', 'end_at',
 };
 
 /// 详情里枚举 code → 中文（与新增表单同一套显示文案）。

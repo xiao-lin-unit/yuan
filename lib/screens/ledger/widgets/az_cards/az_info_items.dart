@@ -9,7 +9,8 @@ List<AppInfoItem> azInfoItems(AzRecord record) {
       value = '—';
     } else if (c.kind == AzInputKind.money) {
       value = MoneyFormat.yuan(record.money(c.name));
-    } else if (_kDateDetailCols.contains(c.name)) {
+    } else if (_kDateDetailCols.contains(c.name) ||
+        c.name.endsWith('_at')) {
       value = _detailDate(raw);
     } else if (c.kind == AzInputKind.choice ||
         (c.name == 'state' || c.name == 'status' ||
@@ -64,7 +65,7 @@ List<AppInfoItem> azPolicyInfoItems(AzRecord record, AzTypePolicy policy) {
         column?.kind == AzInputKind.money) {
       value = MoneyFormat.yuan(record.money(col));
     } else if (field?.kind == AzFieldKind.date ||
-        _kDateDetailCols.contains(col)) {
+        _kDateDetailCols.contains(col) || col.endsWith('_at')) {
       value = _detailDate(raw);
     } else if (field?.kind == AzFieldKind.choice) {
       String shown = _kDetailLabels[raw.toString()] ?? raw.toString();

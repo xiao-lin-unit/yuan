@@ -2,13 +2,13 @@ import 'package:sqflite/sqflite.dart';
 
 import 'package:yuan/database/db_module.dart';
 
-/// 资产与负债模块建表（按《资产表结构草案.md》当前版本，共 33 张表 / 25 个 SQL 块）。
+/// 资产与负债模块建表（按《资产表结构草案.md》当前版本，共 34 张表 / 27 个 SQL 块）。
 ///
 /// 旧实现（7 张表、40 列大主表与版本化还款计划）已整体删除；
 /// 本文件只留新草案的三级结构：资产主表 + 9 张次表 + 17 张附属表，
 /// 负债主表 + 2 张次表 + 3 张附表。全库一次性重建，不做旧数据迁移。
 /// 【所属模块】database/ledger · 资债 Schema
-/// 【实现功能】作为 DbModule 登记进 DatabaseService._onCreate，一次建齐 33 张表与全部索引；DDL 逐字取自草案，不写 CHECK 约束枚举取值。
+/// 【实现功能】作为 DbModule 登记进 DatabaseService._onCreate，一次建齐 34 张表与全部索引；DDL 逐字取自草案，不写 CHECK 约束枚举取值。
 /// 【使用限制】只由 DatabaseService 传入的 DatabaseExecutor 调用（全新安装或 v3→v4 幂等补建），不自建事务；表名常量是 EntityKind 与 DAO 的唯一真源，不得在别处拼字符串。
 /// 【入参与结果】create / onCreate 收 DatabaseExecutor db；返回 Future<void>，必须 await；建表失败原样上抛，由 DatabaseService 打印并 rethrow。
 /// 【异常与调用方处理】SQL 语法错误、表已存在但结构不符、磁盘 IO 异常均上抛；调用方（DatabaseService._onCreate）在同一事务里整体回滚，需自行 try/catch 并提示初始化失败，不得吞掉后继续启动。
@@ -40,6 +40,7 @@ class AzDb implements DbModule {
   static const String az_asset_business = 'az_asset_business';
   static const String az_asset_business_income_record = 'az_asset_business_income_record';
   static const String az_asset_misc = 'az_asset_misc';
+  static const String az_asset_trade_record = 'az_asset_trade_record';
   static const String az_liabilities = 'az_liabilities';
   static const String az_liability_loan = 'az_liability_loan';
   static const String az_liability_loan_repay = 'az_liability_loan_repay';
@@ -608,6 +609,22 @@ CREATE INDEX IF NOT EXISTS idx_az_liability_loan_repay_sub
     await db.execute('''-- 逾期扫描：按状态 + 应还日找待还/逾期记录
 CREATE INDEX IF NOT EXISTS idx_az_liability_installment_repay_due
   ON az_liability_installment_repay (state, due_at);''');
+    await db.execute('''CREATE TABLE IF NOT EXISTS az_asset_trade_record (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  asset_id        INTEGER NOT NULL,  -- → az_assets.id
+  asset_class     TEXT    NOT NULL,  -- A7~A11；冗余登记，便于按类核对记录归属
+  kind            TEXT    NOT NULL,  -- buy / sell / rent
+  amount          TEXT    NOT NULL CHECK (CAST(amount AS REAL) > 0),
+  occurred_at     INTEGER NOT NULL,  -- 业务发生日
+  period          TEXT,  -- 出租期间，如 2026-12 / 5天；仅 rent 用
+  account_id      INTEGER,  -- 买入扣款账户 / 卖出、出租到账账户
+  note            TEXT    NOT NULL DEFAULT '',
+  created_at      INTEGER NOT NULL,
+  updated_at      INTEGER NOT NULL,
+  revision        INTEGER NOT NULL DEFAULT 1
+);''');
+    await db.execute('''CREATE INDEX IF NOT EXISTS idx_az_asset_trade_record
+  ON az_asset_trade_record (asset_id, occurred_at);''');
     await db.execute('''-- 按次表反查该笔分期的全部还款记录
 CREATE INDEX IF NOT EXISTS idx_az_liability_installment_repay_sub
   ON az_liability_installment_repay (sub_liability_id);''');

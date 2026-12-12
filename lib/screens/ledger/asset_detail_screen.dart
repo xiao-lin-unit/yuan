@@ -16,6 +16,7 @@ import 'package:yuan/components/function/app_function_layout.dart';
 import 'package:yuan/components/icons/app_icons.dart';
 import 'package:yuan/service/ledger/az_type_policy.dart';
 import 'package:yuan/service/ledger/az_asset_loan_service.dart';
+import 'package:yuan/service/ledger/az_physical_trade_service.dart';
 import 'package:yuan/service/ledger/az_controller.dart';
 import 'package:yuan/service/ledger/az_fund_trade_service.dart';
 import 'package:yuan/service/ledger/az_other_invest_service.dart';
@@ -114,6 +115,8 @@ class AssetDetailScreen extends StatelessWidget {
             onPressed: () => unawaited(switch (spec?.code) {
               'A5' => _buyAgainFund(context, row, sub),
               'A6' => _a6Action(context, row, sub, 'buy'),
+              'A7' || 'A8' || 'A9' || 'A10' || 'A11' =>
+                _physicalAction(context, row, 'buy'),
               _ => _buyAgain(context, row),
             }),
           ));
@@ -125,8 +128,18 @@ class AssetDetailScreen extends StatelessWidget {
             onPressed: () => unawaited(switch (spec?.code) {
               'A5' => _sellFund(context, row, sub, data),
               'A6' => _a6Action(context, row, sub, 'sell'),
+              'A7' || 'A8' || 'A9' || 'A10' || 'A11' =>
+                _physicalAction(context, row, 'sell'),
               _ => _sell(context, row, sub),
             }),
+          ));
+          break;
+        case 'rent':
+          actions.add(AppFloatingAction(
+            label: '登记出租',
+            icon: AppIcons.giftMoney,
+            onPressed: () =>
+                unawaited(_physicalAction(context, row, 'rent')),
           ));
           break;
         case 'repay':
@@ -378,6 +391,42 @@ class AssetDetailScreen extends StatelessWidget {
     } catch (e) {
       if (context.mounted) {
         AppFeedback.of(context).error('保存失败：${AppErrorText.of(e)}');
+      }
+    }
+  }
+
+  /// A7~A11 交易动作：由 buyAgain / sell / rent 三个功能格进同一个方法，动作文案读类型策略。
+  /// 【所属模块】screens/ledger · 资产详情骨架
+  /// 【实现功能】弹层收金额 / 日期 / 资金账户，成功后由唯一服务在同一事务写交易记录与账户流水；页面不碰事务。
+  /// 【使用限制】只用于策略已登记 tradeKinds 的类型；写库异常只提示不关闭页面。
+  /// 【入参与结果】收 context / 主表行 / 动作 code；返回 Future<void>。
+  /// 【异常与调用方处理】服务异常经 AppErrorText 清洗后提示，不重新抛出。
+  Future<void> _physicalAction(
+    BuildContext context,
+    AzRecord row,
+    String kind,
+  ) async {
+    final AzTypePolicy? policy =
+        AzTypePolicies.maybeOf(row.text('asset_class'));
+    final AzPhysicalTradeDraft? draft = await showAzPhysicalTradeSheet(
+      context,
+      kind: kind,
+      label: policy?.tradeLabelOf(kind) ?? kind,
+      defaultAccountId: row.intOf('link_account_id'),
+    );
+    if (draft == null || !context.mounted) return;
+    try {
+      await context.read<AzPhysicalTradeService>().record(
+            assetId: row.id,
+            kind: kind,
+            amount: draft.amount,
+            accountId: draft.accountId,
+            occurredAt: draft.occurredAt,
+            note: draft.note,
+          );
+    } catch (e) {
+      if (context.mounted) {
+        AppFeedback.of(context).error('登记失败：${AppErrorText.of(e)}');
       }
     }
   }

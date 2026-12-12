@@ -176,6 +176,18 @@ class AzBuyModeSpec {
 /// 【使用限制】不可变；actions 只允许登记已有实现入口的动作，未实现的动作不登记，避免摆不能用的按钮。
 /// 【入参与结果】构造收 code / label / iconKey / fields / amountLabel / infoColumns / actions；派生 mainFields / subFields。
 /// 【异常与调用方处理】不抛异常；调用方按 mainFields / subFields 分别收集写库 Map。
+/// 历史记录动作的通用中文叫法；类型另有措辞时用 AzTypePolicy.tradeLabels 覆盖。
+/// 【所属模块】service/ledger · 资债类型策略
+/// 【实现功能】给 buy / sell / rent 三种动作一个默认显示名，避免页面各写一份文案。
+/// 【使用限制】编译期常量；key 必须属于 AzTypePolicy.tradeKinds 的取值集合。
+/// 【入参与结果】无入参；只读 Map。
+/// 【异常与调用方处理】不抛异常。
+const Map<String, String> _kTradeFallbackLabels = <String, String>{
+  'buy': '买入',
+  'sell': '卖出',
+  'rent': '出租',
+};
+
 class AzTypePolicy {
   const AzTypePolicy({
     required this.code,
@@ -195,6 +207,8 @@ class AzTypePolicy {
     this.debitAmountColumn = 'total_cost',
     this.debitDefaultOn = false,
     this.startDateMirrors = const <String>[],
+    this.tradeKinds = const <String>[],
+    this.tradeLabels = const <String, String>{},
   });
 
   final String code;
@@ -240,6 +254,30 @@ class AzTypePolicy {
   /// 【入参与结果】构造默认空列表；消费方只读。
   /// 【异常与调用方处理】不抛异常。
   final List<String> startDateMirrors;
+
+  /// A7~A11 历史记录允许的动作（buy / sell / rent），由策略声明；
+  /// 页面按它生成功能格与筛选标签，服务按它校验，不各写一份类型判断。
+  /// 【所属模块】service/ledger · 资债类型策略
+  /// 【实现功能】登记该类型有哪些已发生的资金动作；与 actions 里的 'record' 配套使用。
+  /// 【使用限制】只用于 A7~A11；值必须来自 AzAssetRecordKind 的 dbValue 集合。
+  /// 【入参与结果】构造默认空列表；消费方只读。
+  /// 【异常与调用方处理】不抛异常。
+  final List<String> tradeKinds;
+
+  /// 动作 kind → 该类型下的中文叫法（如 A10 的 buy='收购'、sell='兑现'）。
+  /// 【所属模块】service/ledger · 资债类型策略
+  /// 【实现功能】让同一套记录组件按类型显示符合现实的措辞，页面不写 if (code == ...)。
+  /// 【使用限制】纯展示文案；key 必须是 tradeKinds 中的值；缺省回落通用叫法。
+  /// 【入参与结果】构造默认空 Map；消费方只读。
+  /// 【异常与调用方处理】不抛异常。
+  final Map<String, String> tradeLabels;
+
+  /// 【实现功能】取该类型下一个记录动作的中文名。
+  /// 【使用限制】纯查询；未登记时回落 AzAssetRecordLabels.fallback。
+  /// 【入参与结果】收 kind；返回 String。
+  /// 【异常与调用方处理】不抛异常。
+  String tradeLabelOf(String kind) =>
+      tradeLabels[kind] ?? _kTradeFallbackLabels[kind] ?? kind;
 
   /// 新增时是否允许「本次从绑定账户扣款」。只在新建表单出现，编辑不重扣。
   /// 打开后表单会在 [debitAccountColumn] 下方渲染一个开关，写入口按
@@ -767,7 +805,9 @@ class AzTypePolicies {
     debitAccountColumn: 'link_account_id',
     debitAmountColumn: 'purchase_amount',
     debitDefaultOn: false,
-    actions: <String>['edit', 'archive', 'delete'],
+    actions: <String>['buyAgain', 'sell', 'rent', 'edit', 'archive', 'delete'],
+    tradeKinds: const <String>['buy', 'sell', 'rent'],
+    tradeLabels: const <String, String>{'buy': '买入', 'sell': '卖出', 'rent': '出租'},
     startDateMirrors: <String>['bought_at'],
     fields: <AzFieldSpec>[
       AzFieldSpec(
@@ -853,7 +893,9 @@ class AzTypePolicies {
     debitAccountColumn: 'link_account_id',
     debitAmountColumn: 'purchase_amount',
     debitDefaultOn: false,
-    actions: <String>['edit', 'archive', 'delete'],
+    actions: <String>['buyAgain', 'sell', 'rent', 'edit', 'archive', 'delete'],
+    tradeKinds: const <String>['buy', 'sell', 'rent'],
+    tradeLabels: const <String, String>{'buy': '买入', 'sell': '卖出', 'rent': '出租'},
     startDateMirrors: <String>['bought_at'],
     fields: <AzFieldSpec>[
       AzFieldSpec(
@@ -918,7 +960,9 @@ class AzTypePolicies {
     debitAccountColumn: 'link_account_id',
     debitAmountColumn: 'total_cost',
     debitDefaultOn: false,
-    actions: <String>['edit', 'archive', 'delete'],
+    actions: <String>['buyAgain', 'sell', 'edit', 'archive', 'delete'],
+    tradeKinds: const <String>['buy', 'sell'],
+    tradeLabels: const <String, String>{'buy': '买入', 'sell': '卖出'},
     fields: <AzFieldSpec>[
       AzFieldSpec(
         column: 'name',
@@ -988,7 +1032,9 @@ class AzTypePolicies {
     debitAccountColumn: 'link_account_id',
     debitAmountColumn: 'invest_amount',
     debitDefaultOn: false,
-    actions: <String>['edit', 'archive', 'delete'],
+    actions: <String>['buyAgain', 'sell', 'edit', 'archive', 'delete'],
+    tradeKinds: const <String>['buy', 'sell'],
+    tradeLabels: const <String, String>{'buy': '收购', 'sell': '兑现'},
     fields: <AzFieldSpec>[
       AzFieldSpec(
         column: 'name',
@@ -1056,7 +1102,9 @@ class AzTypePolicies {
     debitAccountColumn: 'link_account_id',
     debitAmountColumn: 'cost',
     debitDefaultOn: false,
-    actions: <String>['edit', 'archive', 'delete'],
+    actions: <String>['buyAgain', 'sell', 'edit', 'archive', 'delete'],
+    tradeKinds: const <String>['buy', 'sell'],
+    tradeLabels: const <String, String>{'buy': '买入', 'sell': '卖出'},
     fields: <AzFieldSpec>[
       AzFieldSpec(
         column: 'name',

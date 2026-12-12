@@ -26,7 +26,7 @@ import 'package:yuan/database/user/user_db.dart';
 ///     第二份 DDL，也不重建已有表；
 ///   · 新增表只登记进对应模块的 `onCreate`，`_onUpgrade` 里不复制建表语句。
 ///
-/// 【发布基线】`_dbVersion = 5`。全新安装走完整 `_onCreate`；v1 旧库
+/// 【发布基线】`_dbVersion = 6`。全新安装走完整 `_onCreate`；v1 旧库
 /// 通过 v1→v2 迁移脚本把 `az_asset_fund.quantity` 的 CHECK 从 `>0` 放宽到
 /// `>=0`，让基金卖出清仓能写出 0 份额，数据逐列搬运、不删库；v2→v3 给
 /// `az_assets` 补 `start_date` 列并用 `created_at` 回填历史记录；v3→v4 补建
@@ -44,7 +44,7 @@ class DatabaseService {
   static const _dbName = 'yuan.db';
 
   /// 发布基线：所有表由 `_onCreate` 一次建齐，之后每个版本只追加迁移。
-  static const _dbVersion = 5;
+  static const _dbVersion = 6;
   Database? _db;
 
   /// 全新安装的**唯一 Schema 清单**。新增模块只需登记在这里，
@@ -105,6 +105,8 @@ class DatabaseService {
   /// 全部语句 IF NOT EXISTS，只补建缺失表，不重建已有表。
   /// v4→v5：A6 取消独立「提现」，历史 withdraw 记录按业务含义订正为 sell，
   /// 金额与资金流水不变，避免旧库市值因不识别旧 kind 而虚高。
+  /// v5→v6：新增 A7~A11 通用历史记录表；复用 AzDb.onCreate 的 IF NOT EXISTS
+  /// 幂等补建，只补缺失表，不重建已有表、不丢数据。
   Future<void> _onUpgrade(Database db, int oldV, int newV) async {
     if (oldV < 2) {
       await db.transaction((Transaction txn) async {
@@ -136,6 +138,11 @@ class DatabaseService {
         await txn.execute(
             "UPDATE ${AzDb.az_asset_other_invest_record} "
             "SET kind = 'sell' WHERE kind = 'withdraw'");
+      });
+    }
+    if (oldV < 6) {
+      await db.transaction((Transaction txn) async {
+        await AzDb().onCreate(txn);
       });
     }
   }

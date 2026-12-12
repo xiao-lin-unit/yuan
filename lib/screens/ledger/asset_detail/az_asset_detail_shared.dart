@@ -41,7 +41,7 @@ class AzTradeRow {
 /// 【使用限制】只用于展示分类，不写库。
 /// 【入参与结果】三值枚举；无入参。
 /// 【异常与调用方处理】不抛异常。
-enum AzTradeKind { buy, sell, dividend }
+enum AzTradeKind { buy, sell, rent, dividend }
 
 /// 与账户明细页「出账 / 入账」同形态的筛选标签。
 /// 【所属模块】screens/ledger/asset_detail · 共享
