@@ -1,6 +1,5 @@
 import 'package:sqflite/sqflite.dart';
 
-import 'package:yuan/components.dart';
 import 'package:yuan/database/category/category_db.dart';
 import 'package:yuan/database/category/category_record.dart';
 
@@ -11,7 +10,6 @@ class CategoryDao {
   static const table = CategoryDb.tableName;
   static const defaultBookId = 'default';
 
-  @override
   /// 取一个账本下全部未软删的分类（两种类型一起取，Controller 再分组）。
   Future<List<CategoryRecord>> listAll(
     DatabaseExecutor db, {

@@ -1,13 +1,11 @@
 import 'package:sqflite/sqflite.dart';
 import 'package:yuan/database/user/user_info.dart';
 
-import 'package:yuan/components.dart';
 
 class UserInfoDao {
   static const table = 'user_info';
   static const defaultId = 1;
 
-  @override
   Future<UserInfo> getUser(DatabaseExecutor db) async {
     final rows = await db.query(
       table,

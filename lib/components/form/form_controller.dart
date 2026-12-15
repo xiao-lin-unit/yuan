@@ -32,7 +32,9 @@ class FieldSnapshot {
 class FormController extends ChangeNotifier {
   FormController({required List<FieldConfig> fields})
       : _fields = {for (final f in fields) f.key: f} {
-    for (final f in fields) _values[f.key] = f.initialValue;
+    for (final f in fields) {
+      _values[f.key] = f.initialValue;
+    }
   }
 
   final Map<String, FieldConfig> _fields;
@@ -154,7 +156,9 @@ class FormController extends ChangeNotifier {
 
   void reset() {
     if (_disposed) return;
-    for (final t in _timers.values) t.cancel();
+    for (final t in _timers.values) {
+      t.cancel();
+    }
     _timers.clear();
     _values
       ..clear()
@@ -173,7 +177,9 @@ class FormController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    for (final t in _timers.values) t.cancel();
+    for (final t in _timers.values) {
+      t.cancel();
+    }
     _timers.clear();
     super.dispose();
   }

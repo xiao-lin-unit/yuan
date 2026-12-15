@@ -31,7 +31,11 @@ class AppDisclosure {
       next.clear();
       if (!wasActive) next.add(key);
     } else {
-      if (wasActive) next.remove(key); else next.add(key);
+      if (wasActive) {
+        next.remove(key);
+      } else {
+        next.add(key);
+      }
     }
     return AppDisclosure(activeKeys: next, onChanged: onChanged, mode: mode);
   }

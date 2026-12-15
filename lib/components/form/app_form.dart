@@ -80,7 +80,9 @@ class _AppFormState extends State<AppForm> {
 
   @override
   void dispose() {
-    for (final n in _nodes) n.dispose();
+    for (final n in _nodes) {
+      n.dispose();
+    }
     _owned?.dispose();
     super.dispose();
   }

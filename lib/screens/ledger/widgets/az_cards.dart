@@ -16,11 +16,11 @@ part 'az_cards/az_entry_card.dart';
 part 'az_cards/az_info_items.dart';
 
 // ── 组件私有尺寸（只服务本文件，全部引用全局令牌）───────────────
-const double _kIconSize = 36;
-const double _kIconGlyphSize = AppIconSize.medium;
-const double _kCardMinHeight = 76;
-const double _kBadgeRadius = AppRadiusSpec.small;
-const double _kGroupHeaderHeight = kMinTapTarget;
+// const double _kIconSize = 36;
+// const double _kIconGlyphSize = AppIconSize.medium;
+// const double _kCardMinHeight = 76;
+// const double _kBadgeRadius = AppRadiusSpec.small;
+// const double _kGroupHeaderHeight = kMinTapTarget;
 
 /// 资产 / 负债类型 → 语义图标。与账户页 `accountTypeIcon` 同一写法：
 /// 映射放在业务模块内（不进全局图标表），因为只有资债列表 / 详情用得到。

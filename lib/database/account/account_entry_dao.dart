@@ -1,6 +1,5 @@
 import 'package:sqflite/sqflite.dart';
 
-import 'package:yuan/components.dart';
 import 'package:yuan/database/account/account_dao.dart';
 import 'package:yuan/database/account/account_db.dart';
 import 'package:yuan/database/account/account_record.dart';
@@ -31,7 +30,6 @@ class AccountEntryDao {
   static const String table = AccountDb.entriesTable;
   static const String accountsTable = AccountDb.accountsTable;
 
-  @override
   /// 追加一条流水并同步账户累计值。
   ///
   /// 工作逻辑（4 步，全部在调用方给的事务执行器 [txn] 内）：

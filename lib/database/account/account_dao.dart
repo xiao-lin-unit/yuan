@@ -1,6 +1,5 @@
 import 'package:sqflite/sqflite.dart';
 
-import 'package:yuan/components.dart';
 import 'package:yuan/database/account/account_db.dart';
 import 'package:yuan/database/account/account_record.dart';
 import 'package:yuan/utils/money.dart';
@@ -14,7 +13,6 @@ class AccountDao {
   static const String entriesTable = AccountDb.entriesTable;
   static const String defaultBookId = 'default';
 
-  @override
   /// 取一个账本下全部账户。默认排除回收站与归档（3.7「归档后不出现在
   /// 日常列表，但历史记录保留」）；两个开关给「已归档」视图和回收站用。
   Future<List<AccountRecord>> listAll(

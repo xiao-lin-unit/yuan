@@ -241,7 +241,7 @@ class _SingleImagePickerWidgetState extends State<SingleImagePickerWidget> {
 
 /// ================== 多图组件 ==================
 ///
-/// 输出 List<ImageEntry>：StoredImage = 原有图，NewImage = 本次新选。
+/// 输出 `List<ImageEntry>`：StoredImage = 原有图，NewImage = 本次新选。
 /// 业务层把它整体交给 ImageService.plan，与单图走完全相同的落盘/回滚逻辑。
 class MultiImagePickerWidget extends StatefulWidget {
   final List<ImageRef> initialRefs;
