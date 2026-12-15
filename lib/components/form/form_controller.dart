@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import 'package:yuan/components/form/field_config.dart';
+import 'package:yuan/components/crosscutting/app_error_text.dart';
 
 /// 【所属模块】components/form · 表单状态中心
 /// 【实现功能】纯 Dart 可单测；持有 values / errors / submitting，提供 patch / validate / setErrors / reset / snapshotFor，异步校验在控制器层统一 350ms 防抖。
@@ -90,7 +91,8 @@ class FormController extends ChangeNotifier {
             _errors.remove(f.key);
           }
         } on Object catch (err) {
-          if (!_disposed) _errors[f.key] = '$err';
+          // 硬-23：字段错误不走 AppFeedback.message，总闸兜不到，这里必须自己清洗。
+          if (!_disposed) _errors[f.key] = AppErrorText.of(err);
         }
       }
       notifyListeners();

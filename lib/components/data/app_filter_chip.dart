@@ -73,8 +73,8 @@ class AppFilterChip extends StatelessWidget {
           decoration: BoxDecoration(
             color: bg,
             // 详情页 ChoiceChip 的 `side: BorderSide.none`：不画描边。
-            // 圆角取项目微调档 10dp，不是组件库规范档 8dp。
-            borderRadius: BorderRadius.circular(tk.AppRadius.small),
+            // 圆角取项目微调档 10dp，不是组件库规范档 8dp；取数一律走 AppRadiusSpec（硬-21）。
+            borderRadius: BorderRadius.circular(AppRadiusSpec.small),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,

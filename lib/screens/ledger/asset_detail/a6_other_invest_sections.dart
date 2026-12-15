@@ -186,10 +186,21 @@ class AzA6History extends StatefulWidget {
   State<AzA6History> createState() => _AzA6HistoryState();
 }
 
+/// 【所属模块】screens/ledger/asset_detail · A6
+/// 【实现功能】承载 A6 历史记录四枚筛选标签的本地选中态（全部 / 买入 / 卖出 / 收益）。
+/// 【使用限制】私有实现，仅由 AzA6History 创建；无外部引用。
+/// 【入参与结果】构造收 widget；无对外入参。
+/// 【异常与调用方处理】不抛异常。
 class _AzA6HistoryState extends State<AzA6History> {
   AzA6Filter _filter = AzA6Filter.all;
 
   @override
+  @override
+/// 【所属模块】screens/ledger/asset_detail · A6
+/// 【实现功能】从共享账本收集本资产记录行并按筛选过滤，空列表给空态文案，渲染筛选标签与分组流水。
+/// 【使用限制】覆写实现；纯展示，筛选只在本组件内，不写库。
+/// 【入参与结果】收 context；返回 Widget。
+/// 【异常与调用方处理】不抛异常；无记录时渲染空态。
   Widget build(BuildContext context) {
     final List<AzA6Row> rows =
         _collectRows(widget.data, widget.assetId);
@@ -263,6 +274,12 @@ class AzA6AssetSections extends AzAssetDetailSections {
   const AzA6AssetSections();
 
   @override
+  @override
+/// 【所属模块】screens/ledger/asset_detail · A6
+/// 【实现功能】按契约装配 A6 详情页区块：持仓概览、买入 / 卖出 / 收益动作格、记录概览与历史记录。
+/// 【使用限制】覆写实现，不得改为在骨架内按类型分支；纯展示，收益确认只调骨架注入的回调。
+/// 【入参与结果】收 context / AzAssetDetailContext；返回 List<Widget>。
+/// 【异常与调用方处理】不抛异常；sub 为 null 时返回空列表。
   List<Widget> build(BuildContext context, AzAssetDetailContext ctx) {
     final AzRecord? sub = ctx.sub;
     if (sub == null) return const <Widget>[];
