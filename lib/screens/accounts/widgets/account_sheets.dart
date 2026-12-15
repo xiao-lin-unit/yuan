@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
 
 import 'package:yuan/database/account/account_record.dart';
 import 'package:yuan/service/account/account_controller.dart';

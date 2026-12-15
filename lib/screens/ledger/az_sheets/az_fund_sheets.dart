@@ -233,7 +233,7 @@ Future<AzFundSellDraft?> showAzFundSellSheet(
         description: '本次卖出 ${_qtyText2(qty)} 份，其中 '
             '${_qtyText2(qty - sellable)} 份仍在封闭期内'
             '（当前共 ${_qtyText2(locked)} 份未解锁'
-            '${nextUnlockAt == null ? '' : '，最近解锁日 ${_fundDateText(nextUnlockAt!)}'}）。'
+            '${nextUnlockAt == null ? '' : '，最近解锁日 ${_fundDateText(nextUnlockAt)}'}）。'
             '继续卖出将一并赎回这些份额。',
         secondaryLabel: '取消',
         primaryLabel: '继续卖出',

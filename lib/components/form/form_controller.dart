@@ -17,12 +17,12 @@ class FieldSnapshot {
   final bool visible, enabled;
 
   @override
-  bool operator ==(Object o) =>
-      o is FieldSnapshot &&
-      o.value == value &&
-      o.error == error &&
-      o.visible == visible &&
-      o.enabled == enabled;
+  bool operator ==(Object other) =>
+      other is FieldSnapshot &&
+      other.value == value &&
+      other.error == error &&
+      other.visible == visible &&
+      other.enabled == enabled;
 
   @override
   int get hashCode => Object.hash(value, error, visible, enabled);

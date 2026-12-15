@@ -186,7 +186,7 @@ class AssetDetailScreen extends StatelessWidget {
                 label: policy?.currentValueLabel ?? '当前值',
                 value: currentValue == null
                     ? '—'
-                    : MoneyFormat.yuan0(currentValue!),
+                    : MoneyFormat.yuan0(currentValue),
                 caption: '',
                 accent: null,
                 // 资产页单独定主角：次要指标放与主角同源的「总收益」，

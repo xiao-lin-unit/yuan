@@ -3,13 +3,9 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:yuan/components/function/app_floating_actions.dart';
-import 'package:yuan/components/function/app_function_layout.dart';
 import 'package:yuan/components/icons/app_icons.dart';
-import 'package:yuan/database/account/account_record.dart';
-import 'package:yuan/styles/theme_tokens.dart';
 import 'package:yuan/screens/accounts/widgets/account_sheets.dart';
 import 'package:yuan/screens/accounts/account_detail/account_detail_context.dart';
-import 'package:yuan/screens/accounts/account_detail/account_detail_sections.dart';
 import 'package:yuan/screens/accounts/account_detail/account_detail_shared.dart';
 
 /// K1 流动资金账户：默认展示口径 + 余额调整。

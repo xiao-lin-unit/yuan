@@ -18,7 +18,6 @@ import 'package:yuan/styles/hero_backgrounds.dart';
 import 'package:yuan/styles/theme_tokens.dart' show AppLayout;
 import 'package:yuan/utils/money_format.dart';
 import 'package:yuan/components/function/app_detail_page.dart';
-import 'package:yuan/components/function/app_floating_actions.dart';
 import 'package:yuan/components/function/app_function_grid.dart';
 import 'package:yuan/components/function/app_function_layout.dart';
 import 'package:yuan/components/function/app_paginator.dart';

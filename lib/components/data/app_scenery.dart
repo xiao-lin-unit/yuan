@@ -104,7 +104,7 @@ class AppSceneryFrame extends StatelessWidget {
               child: Image.asset(
                 path,
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => const DecoratedBox(
+                errorBuilder: (_, _, _) => const DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,

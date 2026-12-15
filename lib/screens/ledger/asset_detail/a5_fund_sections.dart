@@ -4,7 +4,6 @@ import 'package:yuan/components/components.dart' show AppFilterChip;
 import 'package:yuan/components/function/app_function_layout.dart';
 import 'package:yuan/components/icons/app_icons.dart';
 import 'package:yuan/database/ledger/az_record.dart';
-import 'package:yuan/service/ledger/az_fund_trade_service.dart';
 import 'package:yuan/styles/app_typography.dart';
 import 'package:yuan/styles/spec/app_spec.dart';
 import 'package:yuan/utils/money_format.dart';
@@ -29,7 +28,7 @@ List<AppInfoItem> _fundOverviewItems(AzRecord sub) {
   final double qty = sub.money('quantity');
   final double cost = sub.money('cost_nav');
   final double nav = sub.money('current_nav');
-  final double total = sub.money('total_cost');
+  // final double total = sub.money('total_cost');
   return <AppInfoItem>[
     AppInfoItem(label: '成本净值', value: MoneyFormat.yuan(cost)),
     AppInfoItem(label: '当前净值', value: MoneyFormat.yuan(nav)),

@@ -58,7 +58,7 @@ class AppSectionTitle extends StatelessWidget {
               ],
             ),
           ),
-          if (trailing != null) trailing!,
+          ?trailing,
           if (actionLabel != null && onAction != null) ...<Widget>[
             const SizedBox(width: AppSpacingSpec.gapXxs),
             TextButton(

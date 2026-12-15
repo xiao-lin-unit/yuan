@@ -7,7 +7,6 @@ import 'package:yuan/database/ledger/az_record.dart';
 import 'package:yuan/screens/ledger/asset_detail/az_asset_detail_context.dart';
 import 'package:yuan/screens/ledger/asset_detail/az_asset_detail_shared.dart';
 import 'package:yuan/screens/ledger/widgets/az_cards.dart';
-import 'package:yuan/service/ledger/az_type_policy.dart';
 import 'package:yuan/styles/app_typography.dart';
 import 'package:yuan/styles/spec/app_spec.dart';
 import 'package:yuan/utils/money_format.dart';

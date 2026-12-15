@@ -15,7 +15,6 @@ import 'package:yuan/styles/theme_tokens.dart';
 import 'package:yuan/screens/category/widgets/category_editor_sheet.dart';
 import 'package:yuan/screens/category/widgets/category_list_tile.dart';
 import 'package:yuan/styles/spec/app_spec.dart';
-import 'package:yuan/styles/app_typography.dart';
 
 // ── 页面私有内容（只服务本页，样式一律走全局层）───────────────
 const String _kPageTitle = '分类管理';

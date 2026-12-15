@@ -4,8 +4,6 @@ import 'package:yuan/components/function/app_function_layout.dart';
 import 'package:yuan/components/icons/app_icons.dart';
 import 'package:yuan/database/ledger/az_record.dart';
 import 'package:yuan/service/ledger/az_fund_trade_service.dart';
-import 'package:yuan/styles/spec/app_spec.dart';
-import 'package:yuan/screens/ledger/asset_detail/az_asset_detail_shared.dart';
 
 /// A4 / A5 历史交易区共用的归一化行与筛选口径。
 /// 【所属模块】screens/ledger/asset_detail · 共享
