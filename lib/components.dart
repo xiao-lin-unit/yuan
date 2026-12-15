@@ -18,6 +18,7 @@ import 'package:yuan/service/core/lifecycle_service.dart';
 import 'package:yuan/service/core/query_facade.dart';
 import 'package:yuan/service/core/uniqueness_service.dart';
 import 'package:yuan/service/core/startup_contract_check.dart';
+import 'package:yuan/service/core/service_registry.dart';
 import 'package:yuan/service/core/unit_of_work.dart';
 import 'package:yuan/service/image/image_service.dart';
 import 'package:yuan/service/ledger/az_asset_loan_service.dart';
@@ -186,33 +187,57 @@ class Services {
     // ── 5. 启动期契约校验（第 2 / 6 项）───────────────────────────
     // uow 唯一性 + Provider 注册一致性：debug 下直接抛，release 只上报。
     // 描述符由装配点如实填写（Flutter 禁用 dart:mirrors，显式最可靠）。
+    // 服务定位器：把构造段产物收成一处，供清单按名取用（新增模块在此加字段）。
+    final locator = ServiceLocator(
+      uow: uow,
+      userController: userController,
+      categoryController: categoryController,
+      accountController: accountController,
+      azController: azController,
+      savings: savings,
+      credit: credit,
+      azWrite: azWrite,
+      azStockTrade: azStockTrade,
+      azFundTrade: azFundTrade,
+      azRepayment: azRepayment,
+      azOtherInvest: azOtherInvest,
+      azLoan: azLoan,
+      azPhysicalTrade: azPhysicalTrade,
+      accountLedger: accountLedger,
+      lifecycle: lifecycle,
+      uniqueness: uniqueness,
+      queries: queries,
+      imageTx: imageTx,
+    );
+
+    // 装配清单（唯一真源）：新增模块只加一行，Provider 注册由此派生。
+    // isNotifier 决定注册形态；type 与 as 转换的 T 必须一致（写错派生即暴露）。
+    final registry = <ServiceEntry<Object>>[
+      ServiceEntry<AppConfig>(AppConfig, (_) => AppConfig(), isNotifier: true),
+      ServiceEntry<UserController>(UserController, (l) => l.userController as UserController, isNotifier: true),
+      ServiceEntry<CategoryController>(CategoryController, (l) => l.categoryController as CategoryController, isNotifier: true),
+      ServiceEntry<AccountController>(AccountController, (l) => l.accountController as AccountController, isNotifier: true),
+      ServiceEntry<AzController>(AzController, (l) => l.azController as AzController, isNotifier: true),
+      ServiceEntry<SavingsAccountController>(SavingsAccountController, (l) => l.savings as SavingsAccountController),
+      ServiceEntry<CreditCardAccountController>(CreditCardAccountController, (l) => l.credit as CreditCardAccountController),
+      ServiceEntry<AzWriteController>(AzWriteController, (l) => l.azWrite as AzWriteController),
+      ServiceEntry<UnitOfWork>(UnitOfWork, (l) => l.uow as UnitOfWork),
+      ServiceEntry<AccountLedger>(AccountLedger, (l) => l.accountLedger as AccountLedger),
+      ServiceEntry<LifecycleService>(LifecycleService, (l) => l.lifecycle as LifecycleService),
+      ServiceEntry<UniquenessService>(UniquenessService, (l) => l.uniqueness as UniquenessService),
+      ServiceEntry<QueryFacade>(QueryFacade, (l) => l.queries as QueryFacade),
+      ServiceEntry<ImageTransaction>(ImageTransaction, (l) => l.imageTx as ImageTransaction),
+      ServiceEntry<AzRepaymentService>(AzRepaymentService, (l) => l.azRepayment as AzRepaymentService),
+      ServiceEntry<AzStockTradeService>(AzStockTradeService, (l) => l.azStockTrade as AzStockTradeService),
+      ServiceEntry<AzFundTradeService>(AzFundTradeService, (l) => l.azFundTrade as AzFundTradeService),
+      ServiceEntry<AzOtherInvestService>(AzOtherInvestService, (l) => l.azOtherInvest as AzOtherInvestService),
+      ServiceEntry<AzAssetLoanService>(AzAssetLoanService, (l) => l.azLoan as AzAssetLoanService),
+      ServiceEntry<AzPhysicalTradeService>(AzPhysicalTradeService, (l) => l.azPhysicalTrade as AzPhysicalTradeService),
+    ];
+
+    // Provider 列表由清单派生（原先是 20+ 行手写，漏注册是高频失误）。
     final list = <SingleChildWidget>[
-      // 组件库全局配置：注入后 AppConfig.of/watch 生效，
-      // 「减少动效 / 默认控件尺寸 / 一键禁用」成为可运行时调整的全局能力。
-      // 放在 svc 列表里而不是 main.dart，装配点仍只有这一处。
-      ChangeNotifierProvider<AppConfig>(create: (_) => AppConfig()),
-      // 共享账本
-      ChangeNotifierProvider<UserController>.value(value: userController),
-      ChangeNotifierProvider<CategoryController>.value(value: categoryController),
-      ChangeNotifierProvider<AccountController>.value(value: accountController),
-      ChangeNotifierProvider<AzController>.value(value: azController),
-      // 业务处理器（保持原有类型，页面零改动）
-      Provider<SavingsAccountController>.value(value: savings),
-      Provider<CreditCardAccountController>.value(value: credit),
-      Provider<AzWriteController>.value(value: azWrite),
-      // 功能接口：新页面直接 context.read<...>() 调用，与 UI 完全解耦
-      Provider<UnitOfWork>.value(value: uow),
-      Provider<AccountLedger>.value(value: accountLedger),
-      Provider<LifecycleService>.value(value: lifecycle),
-      Provider<UniquenessService>.value(value: uniqueness),
-      Provider<QueryFacade>.value(value: queries),
-      Provider<ImageTransaction>.value(value: imageTx),
-      Provider<AzRepaymentService>.value(value: azRepayment),
-      Provider<AzStockTradeService>.value(value: azStockTrade),
-      Provider<AzFundTradeService>.value(value: azFundTrade),
-      Provider<AzOtherInvestService>.value(value: azOtherInvest),
-      Provider<AzAssetLoanService>.value(value: azLoan),
-      Provider<AzPhysicalTradeService>.value(value: azPhysicalTrade),
+      for (final e in registry) e.toProvider(locator),
     ];
 
     checkStartupContracts(
@@ -248,6 +273,7 @@ class Services {
         ServiceInstance(ImageTransaction, imageTx, name: 'imageTx'),
       ],
       list,
+      registry: registry,
     );
     return list;
   }

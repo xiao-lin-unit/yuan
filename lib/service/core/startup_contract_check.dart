@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show kDebugMode, FlutterError, FlutterErrorDetails, ErrorDescription;
 import 'package:provider/single_child_widget.dart';
+import 'package:yuan/service/core/service_registry.dart';
 import 'package:yuan/service/core/unit_of_work.dart';
 
 // ════════════════════════════════════════════════════════════════
@@ -66,11 +67,13 @@ class ServiceInstance {
 void checkStartupContracts(
   UnitOfWork uow,
   List<ServiceInstance> instances,
-  List<SingleChildWidget> providers,
-) {
+  List<SingleChildWidget> providers, {
+  List<ServiceEntry<Object>>? registry,
+}) {
   void run() {
     _checkUnitOfWorkSingleton(uow, instances);
     _checkProviderRegistry(instances, providers);
+    if (registry != null) _checkRegistrySelfConsistency(registry, instances);
   }
 
   if (!kDebugMode) {
@@ -196,4 +199,39 @@ class _TypeName implements Type {
   final String _n;
   @override
   String toString() => _n;
+}
+
+/// 【所属模块】service/core · 启动期契约校验
+/// 【实现功能】表驱动后的「清单自洽检查」：校验 registry 自身没写错。
+///   ① 清单不能为空；② 类型不能重复；③ 校验用的 instances 里每个类型
+///   都必须在 registry 里有对应表项（否则校验覆盖不到该实例）。
+/// 【使用限制】仅由 checkStartupContracts 在传了 registry 时调用。
+/// 【入参与结果】registry 为装配清单；instances 为启动期校验实例清单。
+/// 【异常与调用方处理】不合规直接抛 ArgumentError（debug 阻断启动）。
+void _checkRegistrySelfConsistency(
+  List<ServiceEntry<Object>> registry,
+  List<ServiceInstance> instances,
+) {
+  if (registry.isEmpty) {
+    throw ArgumentError('装配清单 registry 为空：Provider 注册将全部缺失。');
+  }
+  final seen = <Type>{};
+  final dup = <Type>[];
+  for (final e in registry) {
+    if (!seen.add(e.type)) dup.add(e.type);
+  }
+  if (dup.isNotEmpty) {
+    throw ArgumentError(
+        '装配清单 registry 存在重复类型：$dup —— 同名 Provider 后者覆盖前者。');
+  }
+  final regTypes = seen;
+  final notInRegistry = <Type>[];
+  for (final i in instances) {
+    if (!regTypes.contains(i.type)) notInRegistry.add(i.type);
+  }
+  if (notInRegistry.isNotEmpty) {
+    throw ArgumentError(
+        '启动期校验的 instances 有类型未在 registry 登记：$notInRegistry '
+        '—— 请在 components.dart 的 registry 清单补一行，否则该实例漏注册校验覆盖不到。');
+  }
 }
