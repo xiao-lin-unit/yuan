@@ -345,7 +345,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
   /// 【所属模块】screens/ledger · 资债 Home
   /// 【实现功能】把 AzGroupStat 三级结构展平成 _AzSection，并单独追加「已归档资产」段。
   /// 【使用限制】只读派生；归档行不参与类型组与合计；搜索时归档段同样按关键词过滤。
-  /// 【入参与结果】收 activeData / scoped / side / kw / searching / raw；返回 List<_AzSection>。
+  /// 【入参与结果】收 activeData / scoped / side / kw / searching / raw；返回 `List<_AzSection>`。
   /// 【异常与调用方处理】不抛异常；未知类型编码的行由 AzData.typOf 返回 null 后跳过。
   List<_AzSection> _sectionsFor(
     AzData activeData,
@@ -472,7 +472,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
   /// 【所属模块】screens/ledger · 资债 Home
   /// 【实现功能】把一次拖动转成整侧 sort_order 的完整有序 id 列表，交给唯一写入口落库。
   /// 【使用限制】必须传整侧全部有效主表 id（含归档），否则 LifecycleService.reorder 会把缺的挤到末尾。
-  /// 【入参与结果】收 section / oldIndex / newIndex；返回 Future<void>，调用方必须 await。
+  /// 【入参与结果】收 section / oldIndex / newIndex；返回 `Future<void>`，调用方必须 await。
   /// 【异常与调用方处理】写库异常用 SnackBar 提示「排序未生效」并保持旧快照，不吞异常后假装成功。
   Future<void> _reorder(
     _AzSection s,
@@ -520,7 +520,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
   /// 【所属模块】screens/ledger · 资债 Home
   /// 【实现功能】选类型 → 填表 → 交给 AzWriteController 同事务落库；失败只提示不跳页。
   /// 【使用限制】异步回来必须判 mounted；spec / draft 为 null 直接结束；不得绕过写入口直调 DAO。
-  /// 【入参与结果】无入参；返回 Future<void>，内部全部 await。
+  /// 【入参与结果】无入参；返回 `Future<void>`，内部全部 await。
   /// 【异常与调用方处理】重名 / CHECK / SQL 异常在此 try/catch 后用 SnackBar 提示「保存失败」。
   Future<void> _add() async {
     final String side = _side;

@@ -21,7 +21,7 @@ import 'package:yuan/service/ledger/az_liability_service.dart';
 /// 【所属模块】service/ledger · 资债共享账本
 /// 【实现功能】从 AzDao 一次性加载 32 张表快照并按类型组聚合，写操作提交后由 load() 整体替换并通知页面。
 /// 【使用限制】只持有内存快照，不缓存 db 写结果；页面不得直接改 data；刷新必须整份替换，不就地改 List。
-/// 【入参与结果】构造收 Database 与 AzDao；load() 返回 Future<void> 必须 await；data / today / assetGroups / liabilityGroups 只读。
+/// 【入参与结果】构造收 Database 与 AzDao；load() 返回 `Future<void>` 必须 await；data / today / assetGroups / liabilityGroups 只读。
 /// 【异常与调用方处理】load() 的读库异常原样上抛，调用方需自行 try/catch 并保留旧快照、展示错误态；不得吞异常后标成「已加载」。
 class AzController extends ChangeNotifier {
   AzController(this.db, this.dao);
@@ -56,7 +56,7 @@ class AzController extends ChangeNotifier {
   /// 【所属模块】service/ledger · 资债共享账本
   /// 【实现功能】按类型组整理资产侧 / 负债侧的展示数据。
   /// 【使用限制】只读派生，不缓存；每次 build 重算，数据量为本模块记录数，无性能问题。
-  /// 【入参与结果】无入参；返回 List<AzGroupStat>。
+  /// 【入参与结果】无入参；返回 `List<AzGroupStat>`。
   /// 【异常与调用方处理】不抛异常；空组由调用方渲染空态。
   List<AzGroupStat> get assetGroups => AzMath.groupStats(_data, 'asset');
   List<AzGroupStat> get liabilityGroups => AzMath.groupStats(_data, 'liability');
@@ -64,7 +64,7 @@ class AzController extends ChangeNotifier {
   /// 【所属模块】service/ledger · 资债共享账本
   /// 【实现功能】一次性读库刷新整份快照并 notifyListeners；写操作的 afterCommit 统一挂这个方法。
   /// 【使用限制】不得在 UnitOfWork.run 的 body 内调用（会读到未提交数据）；只能在事务提交后的 afterCommit 里执行。
-  /// 【入参与结果】无入参；返回 Future<void>，调用方必须 await。
+  /// 【入参与结果】无入参；返回 `Future<void>`，调用方必须 await。
   /// 【异常与调用方处理】读库异常上抛且不改旧快照、不通知；调用方需自行 try/catch 提示用户并保持旧值。
   Future<void> load() async {
     final AzData fresh = await dao.loadAll(db);
@@ -78,7 +78,7 @@ class AzController extends ChangeNotifier {
 /// 【所属模块】service/ledger · 资债写入口
 /// 【实现功能】新增 / 修改 / 删除一条资产或负债，主表与对应次表在唯一事务里一起写；支持 chargeAccount 类型的新增同事务写账户出账；还款动作提供 markRepayPaidIn 供跨模块编排服务调用。
 /// 【使用限制】页面不得直接调 AzDao 写方法；所有写必须经本类并放进 UnitOfWork.run；不得自建事务、不得在事务 body 内调 AzController.load。
-/// 【入参与结果】构造收 db / dao / catalog / uow / lifecycle / uniqueness / 可选 ledger 与 refreshAccounts（装配点各建一份实例）；createEntry 收类型、两份字段 Map 与可选 debitFromAccount，返回新主表 id；removeEntry / setArchived 返回 Future<void>。
+/// 【入参与结果】构造收 db / dao / catalog / uow / lifecycle / uniqueness / 可选 ledger 与 refreshAccounts（装配点各建一份实例）；createEntry 收类型、两份字段 Map 与可选 debitFromAccount，返回新主表 id；removeEntry / setArchived 返回 `Future<void>`。
 /// 【异常与调用方处理】类型未登记抛 ArgumentError；名字重复由 UniquenessService 抛 StateError；任一 SQL 失败整体回滚并原样上抛；调用方必须自行 try/catch 提示用户并保持旧快照。
 class AzWriteController {
   AzWriteController(
@@ -266,7 +266,7 @@ class AzWriteController {
   /// 【所属模块】service/ledger · 资债写入口
   /// 【实现功能】在事务内查该类型次表的 code，再回主表确认未软删；归档行提示可恢复，软删行不占位；excludeId 用于编辑排除自身。
   /// 【使用限制】必须在 uow.run 事务内、真正写库之前调用；只作用于 A4 / A5；页面即时提示另有内存快照版本，不替代本断言。
-  /// 【入参与结果】收 txn / spec / 原始 code 值 / 可选 excludeId；返回 Future<void>，无异常即可写。
+  /// 【入参与结果】收 txn / spec / 原始 code 值 / 可选 excludeId；返回 `Future<void>`，无异常即可写。
   /// 【异常与调用方处理】代码为空抛 ArgumentError；命中未归档抛 StateError「到该资产下再次买入」；命中归档抛 StateError「恢复后继续买入」；SQL 异常上抛并整体回滚。
   Future<void> _assertCodeUniqueIn(
     DatabaseExecutor txn,
@@ -344,7 +344,7 @@ class AzWriteController {
   /// 【所属模块】service/ledger · 资债写入口
   /// 【实现功能】新增一条资产 / 负债：同事务写主表 + 对应次表，先查名字唯一；股票按「新买入 / 补录」模式算成本价与总成本并落一条买入批次；debitFromAccount=true 时再同事务写一条账户 asset_buy 出账流水（账户列可在主表或次表、种类按策略校验），提交后刷新两侧快照。
   /// 【使用限制】必须在 uow.run 内完成全部写；spec 必须来自 AzSchema；mainValues 的 name 必填；次表外键由本方法补，表单不得传；debitFromAccount 只允许 chargeAccount=true 的类型在新建时传 true，编辑不得重扣。
-  /// 【入参与结果】收 spec / mainValues / subValues / 可选 debitFromAccount；返回 Future<int> 新主表 id，调用方必须 await；返回时事务已提交且两侧快照已刷新。
+  /// 【入参与结果】收 spec / mainValues / subValues / 可选 debitFromAccount；返回 `Future<int>` 新主表 id，调用方必须 await；返回时事务已提交且两侧快照已刷新。
   /// 【异常与调用方处理】spec 未登记抛 ArgumentError；重名抛 StateError；扣款但没绑定账户 / 账户不是可用投资账户 / 金额<=0 抛 ArgumentError；任一步 SQL 失败整体回滚（主表、次表、账户流水一起撤销）；调用方需自行 try/catch 提示用户，不得用返回值跳转详情前不判异常。
   Future<int> createEntry(
     AzTypeSpec spec,
@@ -596,7 +596,7 @@ class AzWriteController {
   /// 【所属模块】service/ledger · 资债写入口
   /// 【实现功能】修改一条主表记录（含对应次表），同事务提交后刷新。
   /// 【使用限制】id 必须 > 0；不得改判别列与主键；次表不存在时只更新主表。
-  /// 【入参与结果】收 spec / id / mainValues / subValues；返回 Future<void>，必须 await。
+  /// 【入参与结果】收 spec / id / mainValues / subValues；返回 `Future<void>`，必须 await。
   /// 【异常与调用方处理】SQL 异常上抛并整体回滚；调用方需自行 try/catch 提示「保存未生效」。
   Future<void> updateEntry(
     AzTypeSpec spec,
@@ -683,7 +683,7 @@ class AzWriteController {
   /// 【所属模块】service/ledger · 资债写入口
   /// 【实现功能】软删一条资产 / 负债，走 LifecycleService 唯一入口，同事务提交后刷新。
   /// 【使用限制】只允许主表两类实体；删除原因必填；软删后次表行保留，不物理删除。
-  /// 【入参与结果】收 spec / id / reason；返回 Future<void>，必须 await。
+  /// 【入参与结果】收 spec / id / reason；返回 `Future<void>`，必须 await。
   /// 【异常与调用方处理】不支持的实体抛 ArgumentError；记录不存在由 LifecycleService 抛 StateError；调用方需自行 try/catch。
   Future<void> removeEntry(AzTypeSpec spec, int id, String reason) async {
     final EntityKind kind =
@@ -699,7 +699,7 @@ class AzWriteController {
   /// 【所属模块】service/ledger · 资债写入口
   /// 【实现功能】切换资产归档标记，走 LifecycleService 唯一入口（负债侧不开放归档）。
   /// 【使用限制】仅 spec.side == 'asset'；必须在事务内调用。
-  /// 【入参与结果】收 id / archived；返回 Future<void>，必须 await。
+  /// 【入参与结果】收 id / archived；返回 `Future<void>`，必须 await。
   /// 【异常与调用方处理】负债侧抛 ArgumentError；SQL 异常上抛并回滚；调用方需自行 try/catch。
   Future<void> setAssetArchived(int id, bool archived) async {
     await uow.run(
@@ -713,7 +713,7 @@ class AzWriteController {
   /// 【所属模块】service/ledger · 资债写入口
   /// 【实现功能】还款动作里的债务侧一步：把一条还款附表记录标记已还、写还后剩余本金与实还金额，并同步次表剩余本金。供 AzRepaymentService 与账户出账放在同一事务里调用。
   /// 【使用限制】必须由 AzRepaymentService 经 uow.run 调用，页面不得直调；本方法不自建事务、不写账户流水、不刷新快照。
-  /// 【入参与结果】收 txn / repayTable / repayId / repaidAmount / remainingAfter（金额均为 String）；返回 Future<void>，必须 await。
+  /// 【入参与结果】收 txn / repayTable / repayId / repaidAmount / remainingAfter（金额均为 String）；返回 `Future<void>`，必须 await。
   /// 【异常与调用方处理】非法表名由 AzDao 抛 ArgumentError；SQL 异常上抛并由外层事务整体回滚（账户出账一并撤销）；调用方需自行 try/catch 提示还款未生效。
   Future<void> markRepayPaidIn(
     DatabaseExecutor txn,
@@ -763,7 +763,7 @@ class AzWriteController {
   /// 【所属模块】service/ledger · 资债写入口
   /// 【实现功能】把一侧（资产 / 负债）主表的完整有序 id 列表写回 sort_order，事务提交后刷新快照。
   /// 【使用限制】orderedIds 必须是该侧全部有效主表 id 且按目标顺序排列，缺一条就会把它的排序挤到末尾；必须在 uow.run 内执行；页面不得直调 DAO 或自建事务。
-  /// 【入参与结果】收 side（asset / liability）与完整 orderedIds；返回 Future<void>，调用方必须 await。
+  /// 【入参与结果】收 side（asset / liability）与完整 orderedIds；返回 `Future<void>`，调用方必须 await。
   /// 【异常与调用方处理】side 非法抛 ArgumentError；不支持排序的实体由 LifecycleService 抛 ArgumentError；SQL 异常上抛并整体回滚；调用方需自行 try/catch 提示「排序未生效」。
   Future<void> reorderEntries(String side, List<int> orderedIds) async {
     if (side != 'asset' && side != 'liability') {

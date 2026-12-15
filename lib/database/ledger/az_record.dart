@@ -90,7 +90,7 @@ class AzData {
   /// 【所属模块】database/ledger · 资债记录
   /// 【实现功能】按表名取该表全部行，未登记或无数据返回空列表。
   /// 【使用限制】只读；返回值不可修改。
-  /// 【入参与结果】收 table；返回 List<AzRecord>。
+  /// 【入参与结果】收 table；返回 `List<AzRecord>`。
   /// 【异常与调用方处理】不抛异常；调用方判 isEmpty 后展示空态。
   List<AzRecord> rowsOf(String table) =>
       rowsByTable[table] ?? const <AzRecord>[];

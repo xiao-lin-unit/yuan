@@ -869,7 +869,7 @@ class AzLiabilityService {
   /// 【所属模块】service/asset · 抵押状态
   /// 【实现功能】在新增抵押债务或任一抵押贷款结清时，按「未结清且未软删」重算该资产 mortgage_state 为已抵押 / 正常。
   /// 【使用限制】与资产侧 IF-Z09 同一接口；不存顺位、不建多押列表；判定不按打开页面时点漂移；必须与债务动作同事务。
-  /// 【入参与结果】收 txn / assetId；返回 Future<void>，必须 await。
+  /// 【入参与结果】收 txn / assetId；返回 `Future<void>`，必须 await。
   /// 【异常与调用方处理】DAO 异常上抛并与债务动作一并回滚；调用方自行 try/catch 保持旧状态。
   Future<void> syncMortgageStateIn(
     DatabaseExecutor txn, {
@@ -953,7 +953,7 @@ class AzLiabilityService {
   /// 【所属模块】service/ledger · 还款计划
   /// 【实现功能】部分提前还后重算当前 pending 的本金 / 利息 / 手续费，不生成下期、不改 paid_terms。
   /// 【使用限制】只修改 state 为 pending / overdue 的那一条；金额向下取整到分；必须在事务内。
-  /// 【入参与结果】收 txn / liabilityId / 附表名 / 次表 / 新剩余本金；返回 Future<void>。
+  /// 【入参与结果】收 txn / liabilityId / 附表名 / 次表 / 新剩余本金；返回 `Future<void>`。
   /// 【异常与调用方处理】DAO 异常上抛并回滚；无 pending 时静默返回。
   Future<void> _recurrentPending(
     DatabaseExecutor txn,

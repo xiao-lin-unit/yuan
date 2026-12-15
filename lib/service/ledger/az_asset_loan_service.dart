@@ -30,7 +30,7 @@ enum AzLoanRepayMethod {
 /// 【所属模块】service/ledger · A3 收回
 /// 【实现功能】同事务写还款记录、更新次表累计值与回收状态、按方式清偿往期月息、写回主表总收益；坏账标记只切换收益公式；新建计息借款时补第一条月息。
 /// 【使用限制】只处理 asset_class='A3'；页面不得分别调用多个接口，也不得直调 DAO；不自建事务；不在事务 body 内刷新快照；不写账户流水（收回是冲减，不记收入）。
-/// 【入参与结果】构造收 uow / dao / refresh（提交后刷新共享账本）；repay 收 assetId / amount / method / 可选 repaidAt 与 note，返回 Future<void> 必须 await；setBadDebt 收 assetId 与 bad；createFirstInterestIn 收 txn / assetId / subId / 次表值。
+/// 【入参与结果】构造收 uow / dao / refresh（提交后刷新共享账本）；repay 收 assetId / amount / method / 可选 repaidAt 与 note，返回 `Future<void>` 必须 await；setBadDebt 收 assetId 与 bad；createFirstInterestIn 收 txn / assetId / subId / 次表值。
 /// 【异常与调用方处理】记录不存在或非 A3 抛 StateError / ArgumentError；金额 ≤ 0、超出可收回额、已全部收回且无待收利息抛 ArgumentError / StateError；任一 SQL 失败整体回滚并原样上抛，调用方自行 try/catch 提示用户并保持旧快照。
 class AzAssetLoanService {
   const AzAssetLoanService({
@@ -54,7 +54,7 @@ class AzAssetLoanService {
   /// 【所属模块】service/ledger · A3 收回
   /// 【实现功能】按（借出金额 − 已还）× 年利率 ÷ 12 生成第一条月息，状态「未生效」。
   /// 【使用限制】必须在 createEntry 的同一事务内调用；不计息或利率 ≤ 0 时不写假记录；period 取借出日所在月，未填取当前月。
-  /// 【入参与结果】收 txn / assetId / subId / 次表字段 Map；返回 Future<void>，调用方必须 await。
+  /// 【入参与结果】收 txn / assetId / subId / 次表字段 Map；返回 `Future<void>`，调用方必须 await。
   /// 【异常与调用方处理】SQL 异常上抛并由外层事务整体回滚；调用方需自行 try/catch。
   Future<void> createFirstInterestIn(
     DatabaseExecutor txn, {
@@ -90,7 +90,7 @@ class AzAssetLoanService {
   /// 【所属模块】service/ledger · A3 收回
   /// 【实现功能】按方式拆分本金 / 利息：还本金只累加本金且往期月息不动；还本息按周期从早到晚清偿未付月息，剩余再还本金。写 1 条还款记录、更新次表与主表 total_gain；未还清且没有未付月息时按新剩余本金生成下一条。
   /// 【使用限制】只处理 A3；金额不得超出「待还本金 + 未付利息」；本金已清时只允许还本息收尾利息；坏账标记由用户切换，软件不擅自改。
-  /// 【入参与结果】收 assetId / amount / method / 可选 repaidAt 与 note；返回 Future<void>，调用方必须 await。
+  /// 【入参与结果】收 assetId / amount / method / 可选 repaidAt 与 note；返回 `Future<void>`，调用方必须 await。
   /// 【异常与调用方处理】非法输入与 SQL 失败均抛错并整体回滚；调用方自行 try/catch 提示「收回未生效」。
   Future<void> repay({
     required int assetId,
@@ -223,7 +223,7 @@ class AzAssetLoanService {
   /// 【所属模块】service/ledger · A3 收回
   /// 【实现功能】标「可能收不回」时 `total_gain = 确认收回 − 借出金额`（可为负）；取消标记时按当前收回进度恢复状态并切回累计已收利息公式。
   /// 【使用限制】由用户主动触发；软件不擅自标坏账，也不擅自把该笔移出总账。
-  /// 【入参与结果】收 assetId 与 bad；返回 Future<void>，调用方必须 await。
+  /// 【入参与结果】收 assetId 与 bad；返回 `Future<void>`，调用方必须 await。
   /// 【异常与调用方处理】记录不存在或非 A3 抛错；SQL 失败整体回滚并原样上抛。
   Future<void> setBadDebt({
     required int assetId,

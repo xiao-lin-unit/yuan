@@ -18,7 +18,7 @@ import 'package:yuan/service/ledger/az_controller.dart';
 /// 【所属模块】service/ledger · 股票交易
 /// 【实现功能】再次买入按加权平均重算成本价并写买入批次；卖出按 FIFO 消耗批次、写卖出与分摊记录、资金自动划入绑定账户；实时价由用户填写。全部动作与账户流水同处一个 UnitOfWork.run。
 /// 【使用限制】只处理 asset_class='A4'；页面不得分别调用资债与账户两个接口；不得自建事务；不得在 body 内刷新快照；软件不联网取行情。
-/// 【入参与结果】构造收 uow / dao / catalog / ledger / refreshAccounts；buyAgain / sell / updateCurrentPrice 返回 Future<void>，必须 await。
+/// 【入参与结果】构造收 uow / dao / catalog / ledger / refreshAccounts；buyAgain / sell / updateCurrentPrice 返回 `Future<void>`，必须 await。
 /// 【异常与调用方处理】单价、数量 <=0、手续费为负、卖出数量超过持股、净额 <=0、账户非法、批次不足均抛 ArgumentError / StateError 并整体回滚；调用方自行 try/catch 提示用户并保持旧快照。
 class AzStockTradeService {
   const AzStockTradeService({
@@ -41,7 +41,7 @@ class AzStockTradeService {
   /// 【所属模块】service/ledger · 股票交易
   /// 【实现功能】同事务写买入批次、按加权平均更新次表 cost_price / total_quantity / total_cost / total_commission；debit=true 时再写一条 asset_buy 出账。
   /// 【使用限制】debit=true 时 accountId 必须是存在、未归档的 K4 投资账户；debit=false 只补登历史批次，不写账户流水。
-  /// 【入参与结果】收 assetId / price / quantity / fee / debit / 可选 accountId 与 occurredAt；返回 Future<void>。
+  /// 【入参与结果】收 assetId / price / quantity / fee / debit / 可选 accountId 与 occurredAt；返回 `Future<void>`。
   /// 【异常与调用方处理】任一步校验或 SQL 失败整体回滚（批次、次表、账户流水一起撤销）；异常原样上抛。
   Future<void> buyAgain({
     required int assetId,
@@ -119,7 +119,7 @@ class AzStockTradeService {
   /// 【所属模块】service/ledger · 股票交易
   /// 【实现功能】同事务写卖出记录、按 FIFO 写 sell_fill 并回写各批次剩余数量与状态；按展示加权成本结转已售成本、累加主表 total_gain；写一条 asset_sell 入账。
   /// 【使用限制】quantity 不得超过剩余持股；净额必须 > 0；accountId 必须是可用的 K4 投资账户；展示 cost_price 不因卖出重算。
-  /// 【入参与结果】收 assetId / price / quantity / fee / accountId / 可选 occurredAt；返回 Future<void>。
+  /// 【入参与结果】收 assetId / price / quantity / fee / accountId / 可选 occurredAt；返回 `Future<void>`。
   /// 【异常与调用方处理】批次数量不足、账户非法、SQL 失败均整体回滚并原样上抛。
   Future<void> sell({
     required int assetId,
@@ -228,7 +228,7 @@ class AzStockTradeService {
   /// 【所属模块】service/ledger · 股票交易
   /// 【实现功能】只更新次表 current_price 一列，不改成本价、持股数与任何流水。
   /// 【使用限制】price 必须 > 0 或为 null；只处理 A4。
-  /// 【入参与结果】收 assetId 与 price；返回 Future<void>。
+  /// 【入参与结果】收 assetId 与 price；返回 `Future<void>`。
   /// 【异常与调用方处理】记录不存在抛 StateError；SQL 异常上抛并回滚。
   Future<void> updateCurrentPrice({
     required int assetId,

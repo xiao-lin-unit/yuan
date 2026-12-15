@@ -34,7 +34,7 @@ List<AppInfoItem> azInfoItems(AzRecord record) {
 /// 【所属模块】screens/ledger/widgets · 资债卡片
 /// 【实现功能】把 AzTypePolicy.infoColumns 转成详情信息格，不再把整张次表 DDL 平铺给用户。
 /// 【使用限制】只读派生；字段名必须在该类型策略或 AzSchema 列清单中登记。
-/// 【入参与结果】收一条次表记录与类型策略；返回 List<AppInfoItem>。
+/// 【入参与结果】收一条次表记录与类型策略；返回 `List<AppInfoItem>`。
 /// 【异常与调用方处理】不抛异常；缺值显示「—」；未登记字段用列名兜底。
 List<AppInfoItem> azPolicyInfoItems(AzRecord record, AzTypePolicy policy) {
   final List<AppInfoItem> out = <AppInfoItem>[];

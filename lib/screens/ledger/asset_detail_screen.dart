@@ -399,7 +399,7 @@ class AssetDetailScreen extends StatelessWidget {
   /// 【所属模块】screens/ledger · 资产详情骨架
   /// 【实现功能】按策略声明决定「本次买入占比」是否必填、卖出金额是否取当时估值；弹层收完交给唯一服务在同一事务写记录与账户流水。
   /// 【使用限制】只用于策略已登记 tradeKinds 的类型；按估值卖出却没录估值时先提示并放弃弹层；整笔卖出成功后返回上一页；写库异常只提示不关闭页面。
-  /// 【入参与结果】收 context / 主表行 / 次表行 / 动作 code；返回 Future<void>。
+  /// 【入参与结果】收 context / 主表行 / 次表行 / 动作 code；返回 `Future<void>`。
   /// 【异常与调用方处理】服务异常经 AppErrorText 清洗后提示，不重新抛出。
   Future<void> _physicalAction(
     BuildContext context,
@@ -458,7 +458,7 @@ class AssetDetailScreen extends StatelessWidget {
   /// 【所属模块】screens/ledger · 资产详情骨架
   /// 【实现功能】从共享账本现算可卖出额度作提示阈值，收表单结果（含超阈值确认）后调用 AzOtherInvestService；页面不碰事务与账户流水。
   /// 【使用限制】只用于 A6；sub 为空直接返回；写库异常只提示不关闭页面。
-  /// 【入参与结果】收 context / 主表行 / 次表行 / 动作类型；返回 Future<void>。
+  /// 【入参与结果】收 context / 主表行 / 次表行 / 动作类型；返回 `Future<void>`。
   /// 【异常与调用方处理】服务异常经 AppErrorText 清洗后提示，不重新抛出。
   Future<void> _a6Action(
     BuildContext context,
@@ -518,7 +518,7 @@ class AssetDetailScreen extends StatelessWidget {
   /// 【所属模块】screens/ledger · 资产详情骨架
   /// 【实现功能】把记录 id 交给唯一交易服务；成功后由服务刷新共享账本。
   /// 【使用限制】只用于 A6；写库异常只提示不重新抛出。
-  /// 【入参与结果】收 context / 主表行 / 记录 id；返回 Future<void>。
+  /// 【入参与结果】收 context / 主表行 / 记录 id；返回 `Future<void>`。
   /// 【异常与调用方处理】服务异常经 AppErrorText 清洗后提示。
   Future<void> _confirmA6Income(
     BuildContext context,

@@ -87,7 +87,7 @@ Future<AzLoanRepayDraft?> showAzLoanRepaySheet(
 /// 【所属模块】screens/ledger · A3 收回弹层
 /// 【实现功能】二次确认「标记可能收不回 / 取消坏账标记」，确认后调服务。
 /// 【使用限制】不写库；取消返回即什么都不做。
-/// 【入参与结果】收 context / 名称 / 当前是否坏账 / 确认回调；返回 Future<void>。
+/// 【入参与结果】收 context / 名称 / 当前是否坏账 / 确认回调；返回 `Future<void>`。
 /// 【异常与调用方处理】服务异常上抛，由调用方 try/catch 提示。
 Future<void> showAzLoanBadDebtSheet(
   BuildContext context, {

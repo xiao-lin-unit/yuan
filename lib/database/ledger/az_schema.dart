@@ -655,7 +655,7 @@ class AzSchema {
   /// 【所属模块】database/ledger · 资债元数据
   /// 【实现功能】取某张表的全部列（含系统列），未登记返回空列表。
   /// 【使用限制】只读；返回值不可修改。
-  /// 【入参与结果】收 table 字符串；返回 List<AzColumn>。
+  /// 【入参与结果】收 table 字符串；返回 `List<AzColumn>`。
   /// 【异常与调用方处理】不抛异常；调用方需判断 isEmpty 再渲染。
   static List<AzColumn> columnsFor(String table) =>
       tableColumns[table] ?? const <AzColumn>[];
@@ -663,7 +663,7 @@ class AzSchema {
   /// 【所属模块】database/ledger · 资债元数据
   /// 【实现功能】取某张表在动态表单里允许录入的列：剔除系统列、外键、留痕、软删、归档、判别列与由软件计算的汇总列。
   /// 【使用限制】只读；主表的 asset_class / liability_type 由 AzWriteController 写入，表单不得覆盖；附表不进新增表单。
-  /// 【入参与结果】收 table 字符串；返回可录入列 List<AzColumn>。
+  /// 【入参与结果】收 table 字符串；返回可录入列 `List<AzColumn>`。
   /// 【异常与调用方处理】不抛异常；返回空列表时调用方应只提示「该表无需录入」。
   static List<AzColumn> editableColumns(String table) {
     const Set<String> skip = <String>{
@@ -690,7 +690,7 @@ class AzSchema {
   /// 【所属模块】database/ledger · 资债元数据
   /// 【实现功能】列出某个类型组下的全部类型（按 groups.members 顺序）。
   /// 【使用限制】只读；groupKey 必须是 groups 中已登记的键。
-  /// 【入参与结果】收 groupKey；返回 List<AzTypeSpec>，未登记组返回空列表。
+  /// 【入参与结果】收 groupKey；返回 `List<AzTypeSpec>`，未登记组返回空列表。
   /// 【异常与调用方处理】不抛异常；调用方判空后不渲染该组。
   static List<AzTypeSpec> typesOfGroup(String groupKey) {
     for (final AzTypeGroup g in groups) {

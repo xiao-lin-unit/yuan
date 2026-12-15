@@ -11,7 +11,7 @@ AzRecord? _findMain(AzData data, String side, int id) {
 /// 【所属模块】screens/ledger · 新增表单
 /// 【实现功能】按 AzFieldKind 分派控件：金额/整数/百分数走数字输入，日期走日历，外键走选择器，图标走网格。
 /// 【使用限制】account 字段必须按 accountKinds 过滤真实账户；asset 字段必须按 assetKinds 过滤真实资产；不得退回文本输入。
-/// 【入参与结果】收策略 / 主表与次表已有记录 / 账户列表 / 资产列表；返回 List<SheetFormItem>。
+/// 【入参与结果】收策略 / 主表与次表已有记录 / 账户列表 / 资产列表；返回 `List<SheetFormItem>`。
 /// 【异常与调用方处理】不抛异常；未登记种类按穷尽 switch 在编译期报错。
 List<SheetFormItem> _policyItems(
   AzTypePolicy policy,

@@ -15,7 +15,7 @@ const String _kSubSection = '专属信息';
 /// 【所属模块】screens/ledger/asset_detail · 兜底
 /// 【实现功能】按 AzAssetDetailSections 契约交出一段「类型 · 专属信息」；无次表时给空态文案。
 /// 【使用限制】只在注册表未命中 A3/A4/A5 时返回；纯展示，不写库。
-/// 【入参与结果】收 context / AzAssetDetailContext；返回 List<Widget>（恒 1 项）。
+/// 【入参与结果】收 context / AzAssetDetailContext；返回 `List<Widget>`（恒 1 项）。
 /// 【异常与调用方处理】不抛异常。
 class AzDefaultAssetSections extends AzAssetDetailSections {
   const AzDefaultAssetSections();

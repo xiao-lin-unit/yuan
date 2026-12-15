@@ -87,7 +87,7 @@ int azTradeCount(List<AzTradeRow> rows, AzTradeFilter f) {
 /// 【所属模块】screens/ledger/asset_detail · 共享
 /// 【实现功能】把归一化交易行按 YYYY-MM-DD 分组；无日期归入「未标日期」。
 /// 【使用限制】只读；入参须已按时间倒序。
-/// 【入参与结果】收 List<AzTradeRow>；返回 List<AppLedgerGroupData>。
+/// 【入参与结果】收 `List<AzTradeRow>`；返回 `List<AppLedgerGroupData>`。
 /// 【异常与调用方处理】不抛异常。
 List<AppLedgerGroupData> azTradeGroups(List<AzTradeRow> rows) {
   final Map<String, List<AppLedgerRowData>> grouped =

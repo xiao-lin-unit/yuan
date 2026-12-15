@@ -6,8 +6,8 @@ import 'package:yuan/components/fields/configs.dart';
 import 'package:yuan/styles/spec/app_spec.dart';
 
 /// 【所属模块】components/fields · 字段控件
-/// 【实现功能】单选 / 多选选择器，本地或远程选项共用 AppCollection<T>；BottomSheet 统一外壳，无结果走空态。
-/// 【使用限制】远程选项可能不在本地列表，`_labelOf` 必须回退显示值本身；禁止各字段自己 showDialog；`multiple` 值为不可变 List<T>。
+/// 【实现功能】单选 / 多选选择器，本地或远程选项共用 `AppCollection<T>`；BottomSheet 统一外壳，无结果走空态。
+/// 【使用限制】远程选项可能不在本地列表，`_labelOf` 必须回退显示值本身；禁止各字段自己 showDialog；`multiple` 值为不可变 `List<T>`。
 /// 【入参与结果】`AppSelect<T>({required config, required ctx})`；点击后在 showModalBottomSheet 内渲染选项，`ctx.onChanged` 回写；返回 Widget。
 /// 【异常与调用方处理】`config.remote` 抛异常时本控件捕获并展示空态，调用方需自行决定是否再提示；不吞掉后继续用旧数据当新数据。
 class AppSelect<T> extends StatelessWidget {

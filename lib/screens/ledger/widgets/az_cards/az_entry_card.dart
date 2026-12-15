@@ -135,5 +135,5 @@ const Map<String, String> _kDetailLabels = <String, String>{
 /// 【所属模块】screens/ledger/widgets · 资债卡片
 /// 【实现功能】把一条主表 / 次表 / 附表记录按 AzSchema 列清单转成详情信息格，金额列走 MoneyFormat。
 /// 【使用限制】只读派生；不含 BuildContext；未登记列返回空列表。
-/// 【入参与结果】收 AzRecord；返回 List<AppInfoItem>。
+/// 【入参与结果】收 AzRecord；返回 `List<AppInfoItem>`。
 /// 【异常与调用方处理】不抛异常；空值显示「—」。

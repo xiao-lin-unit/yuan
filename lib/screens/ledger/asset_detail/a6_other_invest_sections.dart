@@ -268,7 +268,7 @@ class _AzA6HistoryState extends State<AzA6History> {
 /// 【所属模块】screens/ledger/asset_detail · A6
 /// 【实现功能】按契约交出三段内容；收益确认动作由骨架注入回调，本文件不读 Provider、不写库。
 /// 【使用限制】只在 asset_class='A6' 时由注册表返回；sub 为空时返回空列表。
-/// 【入参与结果】收 context / AzAssetDetailContext；返回 List<Widget>。
+/// 【入参与结果】收 context / AzAssetDetailContext；返回 `List<Widget>`。
 /// 【异常与调用方处理】不抛异常；缺次表不渲染。
 class AzA6AssetSections extends AzAssetDetailSections {
   const AzA6AssetSections();
@@ -278,7 +278,7 @@ class AzA6AssetSections extends AzAssetDetailSections {
 /// 【所属模块】screens/ledger/asset_detail · A6
 /// 【实现功能】按契约装配 A6 详情页区块：持仓概览、买入 / 卖出 / 收益动作格、记录概览与历史记录。
 /// 【使用限制】覆写实现，不得改为在骨架内按类型分支；纯展示，收益确认只调骨架注入的回调。
-/// 【入参与结果】收 context / AzAssetDetailContext；返回 List<Widget>。
+/// 【入参与结果】收 context / AzAssetDetailContext；返回 `List<Widget>`。
 /// 【异常与调用方处理】不抛异常；sub 为 null 时返回空列表。
   List<Widget> build(BuildContext context, AzAssetDetailContext ctx) {
     final AzRecord? sub = ctx.sub;

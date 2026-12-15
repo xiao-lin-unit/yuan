@@ -62,7 +62,7 @@ Widget accountKindBadge(BuildContext context, AccountRecord account) {
 /// 【所属模块】screens/accounts/account_detail · 共享
 /// 【实现功能】按策略生成两个转账入口；supportsTransfer=false 时返回空列表。
 /// 【使用限制】只由 AccountDetailSectionsBase.buildActions 调用；不得在别处重复生成。
-/// 【入参与结果】收 BuildContext / AccountDetailContext；返回 List<AppFloatingAction>。
+/// 【入参与结果】收 BuildContext / AccountDetailContext；返回 `List<AppFloatingAction>`。
 /// 【异常与调用方处理】不抛异常。
 List<AppFloatingAction> accountTransferActions(
   BuildContext context,

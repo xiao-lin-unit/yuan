@@ -12,7 +12,7 @@ import 'package:yuan/styles/spec/app_spec.dart';
 /// 【所属模块】components/form · 配置驱动表单容器（核心目标）
 /// 【实现功能】使用侧只传「内容」：`AppForm(fields: [...], onSubmit: ...)`；字段自己描述、自己渲染、自己校验，容器按 sections / layout 排布并统一提交锁与焦点链。
 /// 【使用限制】`fields` 的 key 必须唯一且与后端字段名对齐；`sections` 的 keys 必须都在 fields 中（debug 断言）；外部持有的 controller 走 `.value` 构造不接管生命周期；容器里禁止 `switch (field.type)`。
-/// 【入参与结果】`AppForm({required fields, required onSubmit, controller, sections, layout, slots, submitLabel, showSubmit})`；`onSubmit` 为 Future<void> Function(Map, FormController)，校验通过后才调用；`slots` 按 key 覆盖渲染。
+/// 【入参与结果】`AppForm({required fields, required onSubmit, controller, sections, layout, slots, submitLabel, showSubmit})`；`onSubmit` 为 `Future<void>` Function(Map, FormController)，校验通过后才调用；`slots` 按 key 覆盖渲染。
 /// 【异常与调用方处理】`onSubmit` 内部异常原样上抛但提交锁一定在 finally 中解除，调用方需自行 try/catch 并用 `setErrors` 回填后端错误；await 后使用 context 必须自行检查 mounted。
 enum FormLayout { singleColumn, twoColumn, compact }
 

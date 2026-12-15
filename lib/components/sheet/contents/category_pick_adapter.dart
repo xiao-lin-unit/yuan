@@ -13,7 +13,7 @@ import 'package:yuan/service/category/category_controller.dart';
 ///   `AppIcons.categoryIcon`、上传图片走 `ImageRef`、坏数据退名称首字。
 ///   账户绑定支出类型与后续「记支出选分类」共用这一处映射，**图标永远是
 ///   用户在新增分类里选/传的那个**，不在业务页重复写一套图标表。
-/// 【使用限制】必须在有 Provider<CategoryController> 的页面上下文调用
+/// 【使用限制】必须在有 `Provider<CategoryController>` 的页面上下文调用
 ///   （内部 `context.read`）；只读，不修改分类、不写库。本适配器依赖
 ///   database / service 层，故刻意**不进** `components.dart` 桶导出，业务页
 ///   需显式 `import 'package:yuan/components/sheet/contents/category_pick_adapter.dart';`。

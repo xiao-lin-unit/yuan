@@ -363,7 +363,7 @@ class AccountEntryDao {
   /// 【使用限制】只读；`before` 是出账日 00:00（不含），不要传闭区间；
   ///             查的是累计欠款而非本期消费额，不得拿它替代
   ///             `current_period_spent` 做方案 A 校验。
-  /// 【入参与结果】db / accountId / before 必填；返回 Future<double>，
+  /// 【入参与结果】db / accountId / before 必填；返回 `Future<double>`，
   ///             调用方必须 await。
   /// 【异常与调用方处理】`balance_after` 格式非法由 Money.parse 抛
   ///             ArgumentError 并原样上抛；调用方需自行 try/catch 提示用户。
@@ -390,7 +390,7 @@ class AccountEntryDao {
   ///             出账日之后的信用卡侧还款入账，返回金额（元）。
   /// 【使用限制】只读；金额列是 TEXT，须 CAST 后再 SUM；不含校准 / 退款 /
   ///             转账入账，故只作「本期已还」展示，不参与恒等式审计。
-  /// 【入参与结果】db / accountId / from 必填；返回 Future<double>，
+  /// 【入参与结果】db / accountId / from 必填；返回 `Future<double>`，
   ///             调用方必须 await；无还款返回 0。
   /// 【异常与调用方处理】DB 异常原样上抛；调用方需自行 try/catch 提示用户。
   Future<double> repaidSince(

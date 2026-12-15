@@ -112,7 +112,7 @@ List<AzOtherInvestPeriod> azOtherInvestPeriods({
 /// 【所属模块】service/ledger · 其他投资
 /// 【实现功能】同事务写记录表、按周期补齐已到期收益记录、校验资金上限并写账户流水；收益只补齐到今天，不预排未来。
 /// 【使用限制】只处理 asset_class='A6'；页面不得分别调用资债与账户两个接口；不自建事务；不在事务 body 内刷新快照；软件不联网取行情。
-/// 【入参与结果】构造收 uow / dao / catalog / ledger / refreshAccounts；四个公开动作返回 Future<void>，必须 await。
+/// 【入参与结果】构造收 uow / dao / catalog / ledger / refreshAccounts；四个公开动作返回 `Future<void>`，必须 await。
 /// 【异常与调用方处理】金额 <=0、超账面市值但未确认、账户非法、记录不属于该资产或 SQL 失败均抛错并整体回滚；调用方自行 try/catch 提示用户。
 class AzOtherInvestService {
   const AzOtherInvestService({
@@ -139,7 +139,7 @@ class AzOtherInvestService {
   /// 【所属模块】service/ledger · 其他投资
   /// 【实现功能】补齐已到期收益周期 → 写买入记录 → 可选 asset_buy 出账 → 提交后刷新两侧快照。
   /// 【使用限制】amount 必须 > 0；debit=true 时 accountId 必须是存在、未归档、种类符合 A6 策略的账户。
-  /// 【入参与结果】收 assetId / amount / debit / 可选 accountId / occurredAt / note；返回 Future<void>。
+  /// 【入参与结果】收 assetId / amount / debit / 可选 accountId / occurredAt / note；返回 `Future<void>`。
   /// 【异常与调用方处理】任一步校验或 SQL 失败整体回滚；异常原样上抛。
   Future<void> buy({
     required int assetId,
@@ -194,7 +194,7 @@ class AzOtherInvestService {
   /// 【所属模块】service/ledger · 其他投资
   /// 【实现功能】补齐已到期收益周期 → 同事务自动确认已到账收益 → 按确认后的可卖出额度校验 → 写 sell 记录与 asset_sell 入账 → 提交后刷新。
   /// 【使用限制】accountId 必须是可用账户；allowOver 由弹层确认后置 true，默认 false 只作提示不禁止。
-  /// 【入参与结果】收 assetId / amount / accountId / 可选 occurredAt / note / allowOver；返回 Future<void>。
+  /// 【入参与结果】收 assetId / amount / accountId / 可选 occurredAt / note / allowOver；返回 `Future<void>`。
   /// 【异常与调用方处理】未确认且超市值、账户非法、SQL 失败整体回滚；异常原样上抛。
   Future<void> sell({
     required int assetId,
@@ -273,7 +273,7 @@ class AzOtherInvestService {
   /// 【所属模块】service/ledger · 其他投资
   /// 【实现功能】收益留在投资里继续计市值，只有卖出才写账户流水；已确认的收益计入当前市值与总收益。
   /// 【使用限制】记录必须属于该资产、kind=income 且 state=pending；重复确认直接返回。
-  /// 【入参与结果】收 assetId / recordId；返回 Future<void>。
+  /// 【入参与结果】收 assetId / recordId；返回 `Future<void>`。
   /// 【异常与调用方处理】记录不存在或不属于该资产抛 ArgumentError；SQL 失败整体回滚。
   Future<void> confirmIncome({
     required int assetId,
@@ -314,7 +314,7 @@ class AzOtherInvestService {
   /// 【所属模块】service/ledger · 其他投资
   /// 【实现功能】给新增或历史数据补收益周期，复用事务内同一份生成逻辑。
   /// 【使用限制】不在另一个 uow.run 内调用；需要事务内补请用 syncIncomeIn。
-  /// 【入参与结果】收 assetId；返回 Future<void>。
+  /// 【入参与结果】收 assetId；返回 `Future<void>`。
   /// 【异常与调用方处理】资产不存在抛 StateError；SQL 失败整体回滚。
   Future<void> syncIncome({required int assetId}) async {
     await uow.run(
@@ -330,7 +330,7 @@ class AzOtherInvestService {
   /// 【所属模块】service/ledger · 其他投资
   /// 【实现功能】读主表 start_date 与次表周期 / 收益率 / 到期日，按周期逐期写 pending 收益记录；已有 period 跳过，幂等。
   /// 【使用限制】必须在 uow.run 事务内调用；周期配置不全或无收益率与到期收入时不生成；生成时算定金额，往期不重算。
-  /// 【入参与结果】收 txn / assetId / 可选 now；返回 Future<void>。
+  /// 【入参与结果】收 txn / assetId / 可选 now；返回 `Future<void>`。
   /// 【异常与调用方处理】SQL 异常上抛并整体回滚；资产不存在抛 StateError。
   Future<void> syncIncomeIn(
     DatabaseExecutor txn,
@@ -467,7 +467,7 @@ class AzOtherInvestService {
   /// 【所属模块】service/ledger · 其他投资
   /// 【实现功能】只认周期末不晚于本次卖出日的待到账收益；与 syncIncomeIn 同基准，未来周期不预排、不确认。
   /// 【使用限制】必须在 uow.run 事务内调用，且在 syncIncomeIn 之后、算可卖出额度之前；与卖出记录同一事务，失败整体回滚。
-  /// 【入参与结果】收 txn / assetId / 本次发生日 / 已读主次表；返回 Future<void>。
+  /// 【入参与结果】收 txn / assetId / 本次发生日 / 已读主次表；返回 `Future<void>`。
   /// 【异常与调用方处理】SQL 异常上抛并整体回滚；无待确认记录直接返回。
   Future<void> _confirmDueIncomeIn(
     DatabaseExecutor txn,

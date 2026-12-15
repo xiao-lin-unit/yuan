@@ -16,7 +16,7 @@ import 'package:yuan/service/ledger/az_type_policy.dart';
 /// 【所属模块】service/ledger · 实物经营其他资产交易
 /// 【实现功能】单一 record 接口按类型策略分派可用动作；同事务写交易记录、账户资金流水与策略声明的累加列，整笔卖出还软删主表，提交后刷新两侧快照。
 /// 【使用限制】只处理 AzTypePolicy.tradeKinds 已登记的类型；不自建事务；不在事务 body 内刷新快照；绝不改写次表估值列与市值现算公式。
-/// 【入参与结果】构造收 uow / dao / catalog / ledger / lifecycle / refreshAccounts；record 收 assetId / kind / amount / accountId / 可选 shareRatio 等，返回 Future<void>。
+/// 【入参与结果】构造收 uow / dao / catalog / ledger / lifecycle / refreshAccounts；record 收 assetId / kind / amount / accountId / 可选 shareRatio 等，返回 `Future<void>`。
 /// 【异常与调用方处理】金额 <= 0、动作不被该类型允许、账户非法、资产不存在或 SQL 失败均抛错并整体回滚；调用方自行 try/catch 提示用户。
 class AzPhysicalTradeService {
   const AzPhysicalTradeService({
@@ -46,7 +46,7 @@ class AzPhysicalTradeService {
   /// 【所属模块】service/ledger · 实物经营其他资产交易
   /// 【实现功能】读主表取 asset_class → 由策略校验 kind → 按策略声明定出本次金额 → 写交易记录与账户流水 → 买入累加投入/占比、出租累加总收益、整笔卖出软删主表。
   /// 【使用限制】必须在 uow.run 之外调用；accountId 必须是存在、未归档的储蓄账户；只改策略声明的累加列，不改写估值列。
-  /// 【入参与结果】收 assetId / 动作 code / 金额 / 账户 id / 可选本次买入占比 / 发生日 / 备注；返回 Future<void>。
+  /// 【入参与结果】收 assetId / 动作 code / 金额 / 账户 id / 可选本次买入占比 / 发生日 / 备注；返回 `Future<void>`。
   /// 【异常与调用方处理】任一步校验或 SQL 失败整体回滚；异常原样上抛。
   Future<void> record({
     required int assetId,
@@ -190,7 +190,7 @@ class AzPhysicalTradeService {
   /// 【所属模块】service/ledger · 实物经营其他资产交易
   /// 【实现功能】与账户侧入账 / 出账接口共用一套账户前置条件，避免写流水时才失败。
   /// 【使用限制】必须在 uow.run 事务内调用；纯读。
-  /// 【入参与结果】收 txn / 账户 id；返回 Future<void>。
+  /// 【入参与结果】收 txn / 账户 id；返回 `Future<void>`。
   /// 【异常与调用方处理】账户非法抛 ArgumentError 并整体回滚。
   Future<void> _assertAccount(DatabaseExecutor txn, int id) async {
     if (id <= 0) throw ArgumentError('请选择资金账户');

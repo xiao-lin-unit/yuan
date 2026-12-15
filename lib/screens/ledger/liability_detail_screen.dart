@@ -221,7 +221,7 @@ class LiabilityDetailScreen extends StatelessWidget {
   /// 【所属模块】screens/ledger · 详情
   /// 【实现功能】常规还本期调 repayLoanInstallment；主动提前还款 / 分期结清调 prepay；写库失败只提示、不跳页。
   /// 【使用限制】页面不拆金额、不判断该不该收违约金、不直接调账户出账；写库异常不吞。
-  /// 【入参与结果】收 context / 主表行 / 当期计划 / 建议金额 / 是否分期 / 是否提前；返回 Future<void>。
+  /// 【入参与结果】收 context / 主表行 / 当期计划 / 建议金额 / 是否分期 / 是否提前；返回 `Future<void>`。
   /// 【异常与调用方处理】服务抛异常时 SnackBar 提示「还款未生效」，保持页面与旧快照；调用方必须判 mounted。
   Future<void> _repay(
     BuildContext context,
@@ -294,7 +294,7 @@ class LiabilityDetailScreen extends StatelessWidget {
   /// 【所属模块】screens/ledger · 详情
   /// 【实现功能】调 AzWriteController.scanOverdue 在唯一事务里标逾期、算罚息与复利、累加总亏损。
   /// 【使用限制】不做定时跨天累计；quiet=true 时不弹提示。
-  /// 【入参与结果】收 context / liabilityId / 是否分期 / quiet；返回 Future<void>。
+  /// 【入参与结果】收 context / liabilityId / 是否分期 / quiet；返回 `Future<void>`。
   /// 【异常与调用方处理】DAO 异常只提示、不吞后继续走还款流程之外的其它动作。
   Future<void> _scanOverdue(
     BuildContext context,

@@ -38,7 +38,7 @@ IconData _kindIcon(AzTradeKind kind) => switch (kind) {
 /// 【所属模块】screens/ledger/asset_detail · A7~A11 共用
 /// 【实现功能】读共享账本中的交易记录表，倒序排列；历史资产没有买入记录时，取该类型次表的初始金额与资产起始日生成一条只读兜底行，不写库。
 /// 【使用限制】纯内存派生；kinds 必须由类型策略给；兜底行只是展示，不生成账户流水。
-/// 【入参与结果】收 ctx / 允许的动作 / 次表初始金额列名；返回 List<AzTradeRow>。
+/// 【入参与结果】收 ctx / 允许的动作 / 次表初始金额列名；返回 `List<AzTradeRow>`。
 /// 【异常与调用方处理】不抛异常；缺次表或金额为 0 时不补兜底行。
 ///   兜底行来源标记为 [AzEntryType.opening]（期初事实），与真实交易动作区分。
 List<AzTradeRow> azPhysicalTradeRows(
@@ -96,7 +96,7 @@ List<AzTradeRow> azPhysicalTradeRows(
 /// 【所属模块】screens/ledger/asset_detail · A7~A11 共用
 /// 【实现功能】从共享账本现算各动作合计，供记录概览展示；与历史区兜底行同源，不从展示文本反推数字。
 /// 【使用限制】纯内存派生；不写库。
-/// 【入参与结果】收 ctx / 允许的动作 / 次表初始金额列名；返回 Map<AzTradeKind, double>。
+/// 【入参与结果】收 ctx / 允许的动作 / 次表初始金额列名；返回 `Map<AzTradeKind, double>`。
 /// 【异常与调用方处理】不抛异常；缺记录返回 0。
 Map<AzTradeKind, double> azPhysicalTradeTotals(
   AzAssetDetailContext ctx,
@@ -129,7 +129,7 @@ Map<AzTradeKind, double> azPhysicalTradeTotals(
 /// 【所属模块】screens/ledger/asset_detail · A7~A11 共用
 /// 【实现功能】五个薄 section 只需给允许的动作与次表初始金额列名，装配、筛选与兜底都在这里；不在页面写类型判断。
 /// 【使用限制】纯展示；不写库；区块级留白由详情页骨架统一插入。
-/// 【入参与结果】收 context / AzAssetDetailContext / kinds / initialAmountColumn；返回 List<Widget>。
+/// 【入参与结果】收 context / AzAssetDetailContext / kinds / initialAmountColumn；返回 `List<Widget>`。
 /// 【异常与调用方处理】不抛异常；策略缺失时降级为只展示次表信息。
 List<Widget> azPhysicalSections(
   BuildContext context,

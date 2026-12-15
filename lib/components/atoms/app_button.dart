@@ -5,7 +5,7 @@ import 'package:yuan/styles/spec/app_spec.dart';
 /// 【所属模块】components/atoms · 基础族
 /// 【实现功能】统一按钮；variant 枚举 + builder 逃生口，不抄 50 个原生参数；异步期间锁 busy、展示 loading 并禁点。
 /// 【使用限制】状态由 AppControlBase.derive 推导，禁止布尔三连；最小触控区 48dp；必须包 Semantics(label/enabled)；`onPressed` 为 null 自动 disabled。
-/// 【入参与结果】`AppButton(label, {onPressed, variant, size, busy, enabled, errorText, icon, builder})`；onPressed 可为 Future<void> Function()，组件内部 await 后自行解锁。
+/// 【入参与结果】`AppButton(label, {onPressed, variant, size, busy, enabled, errorText, icon, builder})`；onPressed 可为 `Future<void>` Function()，组件内部 await 后自行解锁。
 /// 【异常与调用方处理】`onPressed` 内部异常原样上抛但 busy 锁一定在 finally 中解除，调用方需自行 try/catch 提示用户；不吞异常后继续后续流程。
 class AppButton extends StatefulWidget {
   const AppButton(

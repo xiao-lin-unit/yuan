@@ -142,7 +142,7 @@ AzFundSellable azFundSellableOf({
 /// 【所属模块】service/ledger · 基金交易
 /// 【实现功能】同事务处理买入批次 / 加权成本 / FIFO 卖出分摊 / 封闭期校验 / 当前净值更新与账户流水；全部动作与账户流水同处一个 UnitOfWork.run。
 /// 【使用限制】只处理 asset_class='A5'；页面不得分别调用资债与账户两个接口；不自建事务；不在事务 body 内刷新快照；软件不联网取净值；分红暂未实现。
-/// 【入参与结果】构造收 uow / dao / catalog / ledger / refreshAccounts；buyAgain / sell / updateCurrentNav 返回 Future<void>，必须 await。
+/// 【入参与结果】构造收 uow / dao / catalog / ledger / refreshAccounts；buyAgain / sell / updateCurrentNav 返回 `Future<void>`，必须 await。
 /// 【异常与调用方处理】净值、金额、份额 <= 0，费率越界，超出可卖份额，账户非法，批次不足或 SQL 失败均抛错并整体回滚；调用方自行 try/catch 提示用户并保持旧快照。
 class AzFundTradeService {
   const AzFundTradeService({
@@ -171,7 +171,7 @@ class AzFundTradeService {
   /// 【所属模块】service/ledger · 基金交易
   /// 【实现功能】按买入金额与费率算出本次份额，写买入批次并更新次表汇总；debit=true 时按买入金额从默认扣款账户出账。
   /// 【使用限制】debit=true 时 accountId 必须是存在、未归档且符合 A5 策略账户种类的账户；debit=false 只补登历史批次，不写账户流水。
-  /// 【入参与结果】收 assetId / nav / amount / feeRate / debit / 可选 accountId 与 occurredAt；返回 Future<void>，调用方必须 await。
+  /// 【入参与结果】收 assetId / nav / amount / feeRate / debit / 可选 accountId 与 occurredAt；返回 `Future<void>`，调用方必须 await。
   /// 【异常与调用方处理】任一步校验或 SQL 失败整体回滚；异常原样上抛，调用方需自行 try/catch。
   Future<void> buyAgain({
     required int assetId,
@@ -250,7 +250,7 @@ class AzFundTradeService {
   /// 【所属模块】service/ledger · 基金交易
   /// 【实现功能】同事务写卖出记录与 sell_fill 分摊、按封闭期逐笔算可卖份额、结转已售成本并写回收益 / 确认收入 / 累计赎回费，再写一条 asset_sell 入账。
   /// 【使用限制】quantity 不得超过当前份额；未确认封闭期份额时还不得超过已解锁份额；净额必须 > 0；accountId 必须是可用流动资金账户；cost_nav 与 current_nav 不因卖出改变。
-  /// 【入参与结果】收 assetId / nav / quantity / redemptionFee / accountId / 可选 allowLocked / occurredAt；返回 Future<void>。
+  /// 【入参与结果】收 assetId / nav / quantity / redemptionFee / accountId / 可选 allowLocked / occurredAt；返回 `Future<void>`。
   /// 【异常与调用方处理】未确认时封闭期未解锁、批次不足、账户非法、SQL 失败均整体回滚并原样上抛。
   Future<void> sell({
     required int assetId,
@@ -381,7 +381,7 @@ class AzFundTradeService {
   /// 【所属模块】service/ledger · 基金交易
   /// 【实现功能】更新次表当前净值，不改成本净值 / 份额 / 总成本 / 收益，也不写账户流水。
   /// 【使用限制】nav 必须 > 0（列是 NOT NULL CHECK > 0，不能清空）；只处理 A5。
-  /// 【入参与结果】收 assetId 与 nav；返回 Future<void>。
+  /// 【入参与结果】收 assetId 与 nav；返回 `Future<void>`。
   /// 【异常与调用方处理】记录不存在抛 StateError；SQL 异常上抛并整体回滚。
   Future<void> updateCurrentNav({
     required int assetId,
@@ -494,7 +494,7 @@ class AzFundTradeService {
   /// 【所属模块】service/ledger · 基金交易
   /// 【实现功能】事务内校验账户，账户种类按 AzTypePolicies 的 accountKinds 读，不在服务里写死。
   /// 【使用限制】只在需要账户动作时调用；必须在 uow.run 事务内；不写库。
-  /// 【入参与结果】收 txn / accountId / 动作名（扣款 / 到账）；返回 Future<void>，无异常即合法。
+  /// 【入参与结果】收 txn / accountId / 动作名（扣款 / 到账）；返回 `Future<void>`，无异常即合法。
   /// 【异常与调用方处理】账户不存在、已归档或种类不符抛 ArgumentError，整笔交易回滚。
   Future<void> _assertAccount(
     DatabaseExecutor txn,

@@ -9,7 +9,7 @@ import 'package:yuan/styles/theme_tokens.dart' show AppIconSize;
 /// 【所属模块】components/feedback · 反馈 Holder
 /// 【实现功能】反馈族唯一 context 入口，统一 message / success / error / warning / confirm / notify / loading；业务页面禁止直接调 showDialog 或 ScaffoldMessenger。SnackBar 色对统一从 `AppColorSpec.feedback(context)` 取（⑥ 反馈浮层色组），四档共用主题色底、语义靠 accent 图标表达；**所有文案先经 `AppErrorText.sanitize` 清洗**，杜绝 `Invalid argument(s)` / `Bad state` 等 Dart 运行时英文前缀漏到界面。
 /// 【使用限制】默认实现读取当前 ThemeData 计算色对；**背景与文字必须成对取同一档 `AppFeedbackTone`**，不得只设 backgroundColor 而让文字继承 `snackBarTheme.contentTextStyle`（那是 `onInverseSurface` 白字，配浅色容器底会看不清）。宿主可通过 AppFeedbackScope 注入自定义实现；HUD 必须成对 show:true/false，异常分支用 finally 关闭；异步后必须检查 context.mounted。
-/// 【入参与结果】`of(BuildContext)` 返回 AppFeedback（永不为空）；`confirm(title, {content, danger})` 返回 Future<bool>；`notify(AppNotice)` 收应用内通知载荷；`loading({show})` 控制全局阻塞 HUD。
+/// 【入参与结果】`of(BuildContext)` 返回 AppFeedback（永不为空）；`confirm(title, {content, danger})` 返回 `Future<bool>`；`notify(AppNotice)` 收应用内通知载荷；`loading({show})` 控制全局阻塞 HUD。
 /// 【异常与调用方处理】`ScaffoldMessenger.maybeOf` 可能返回 null，默认实现已判空并静默跳过；`showDialog` 在 context 不可用时抛异常，调用方需自行 try/catch；HUD 的 Overlay 缺失时抛异常，调用方需自行保证在 MaterialApp 之下调用。宿主注入自定义实现时须实现全部 7 个方法（Dart 的 implements 不继承接口默认方法体，不能用 implements 只写 3 个）。
 @immutable
 class AppNotice {

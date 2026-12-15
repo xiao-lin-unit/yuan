@@ -197,7 +197,7 @@ class AzLoanRepayHistory extends StatelessWidget {
 /// 【所属模块】screens/ledger/asset_detail · A3
 /// 【实现功能】按 AzAssetDetailSections 契约交出三段内容；全部只读，不读 Provider、不写库。
 /// 【使用限制】只在 asset_class='A3' 时由注册表返回；sub 为空时返回空列表，由骨架兜底。
-/// 【入参与结果】收 context / AzAssetDetailContext；返回 List<Widget>。
+/// 【入参与结果】收 context / AzAssetDetailContext；返回 `List<Widget>`。
 /// 【异常与调用方处理】不抛异常；缺次表不渲染。
 class AzLoanAssetSections extends AzAssetDetailSections {
   const AzLoanAssetSections();

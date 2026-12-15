@@ -26,7 +26,7 @@ import 'package:yuan/database/account/account_record.dart';
 /// 【所属模块】service/core · 账户资金
 /// 【实现功能】账户资金变动的唯一门面：debit / credit 两个根接口，所有涉及余额的功能（开户 / 消费 / 转账 / 还款 / 调整 / 账单息费）都组合它们；规则按账户 kind 统一推导。
 /// 【使用限制】全库 AccountEntryDao.append 只在本类调用 1 次；本类不自建事务，第一参数收 DatabaseExecutor；不得在 Controller 或页面里直接拼流水；金额必须为正；rule 为空时按账户 kind 现查。
-/// 【入参与结果】构造收 AccountEntryDao；根接口返回 Future<double>（追加后的余额），组合动作返回 Future<double> / Future<void>；调用方必须 await。
+/// 【入参与结果】构造收 AccountEntryDao；根接口返回 `Future<double>`（追加后的余额），组合动作返回 `Future<double>` / `Future<void>`；调用方必须 await。
 /// 【异常与调用方处理】amount<=0 抛 ArgumentError；账户不存在抛 StateError；DAO / SQL 异常原样上抛并回滚整个 uow.run 事务。调用方需自行 try/catch 提示用户、保持快照旧值，不得吞掉异常后继续刷新。
 class AccountLedger {
   /// 【所属模块】service/core · 账户资金
@@ -41,7 +41,7 @@ class AccountLedger {
   /// 【所属模块】service/core · 账户资金（唯一出账接口）
   /// 【实现功能】记一条出账流水：所有账户的支出类动作都必须经此接口，由 append 在同事务内重算余额并联动次表列。
   /// 【使用限制】必须在 uow.run 事务内调用；amount 必须 > 0；rule 为空时按 accountId 现查 kind 推导（信用卡 / 储蓄方向不同）；不得用 credit(amount 取负) 代替出账。
-  /// 【入参与结果】txn / accountId / amount / entryType 必填；rule / occurredAt / counterpartyAccountId / transferGroupId / categoryId / payee / note / reason / nonBinding / imageRef / refType / refId / recordSource 可选。返回 Future<double>（追加后 balanceAfter），调用方必须 await；结果只用于对账，刷新放 afterCommit。
+  /// 【入参与结果】txn / accountId / amount / entryType 必填；rule / occurredAt / counterpartyAccountId / transferGroupId / categoryId / payee / note / reason / nonBinding / imageRef / refType / refId / recordSource 可选。返回 `Future<double>`（追加后 balanceAfter），调用方必须 await；结果只用于对账，刷新放 afterCommit。
   /// 【异常与调用方处理】amount<=0 抛 ArgumentError「流水金额必须大于 0」；账户不存在抛 StateError；DAO / CHECK 异常原样上抛并整体回滚。调用方需自行 try/catch 提示用户，不要吞掉异常后继续走后续接口。
   Future<double> debit(
     DatabaseExecutor txn, {
@@ -86,7 +86,7 @@ class AccountLedger {
   /// 【所属模块】service/core · 账户资金（唯一入账接口）
   /// 【实现功能】记一条入账流水：所有账户的收入 / 回款类动作都必须经此接口，与 debit 共用同一套规则推导与 append。
   /// 【使用限制】必须在 uow.run 事务内调用；amount 必须 > 0；不得用 debit 取负代替入账；还款卡腿、转账入腿都走它。
-  /// 【入参与结果】入参与 debit 完全对称。返回 Future<double>（追加后 balanceAfter），调用方必须 await；结果只用于对账，刷新放 afterCommit。
+  /// 【入参与结果】入参与 debit 完全对称。返回 `Future<double>`（追加后 balanceAfter），调用方必须 await；结果只用于对账，刷新放 afterCommit。
   /// 【异常与调用方处理】amount<=0 抛 ArgumentError；账户不存在抛 StateError；DAO / CHECK 异常原样上抛并整体回滚。调用方需自行 try/catch。
   Future<double> credit(
     DatabaseExecutor txn, {
@@ -203,7 +203,7 @@ class AccountLedger {
   /// 【所属模块】service/core · 账户资金（组合动作）
   /// 【实现功能】开户期初：组合 credit 写一条 AccountEntryType.opening 入账流水。
   /// 【使用限制】仅新建账户首次录入期初时调用；编辑账户禁止改期初；K4 投资账户的「可用金额」属有意的期初事实录入，与历史持仓补录（契-14，不写流水）不同。
-  /// 【入参与结果】txn / accountId / amount 必填；occurredAt 可选。返回 Future<double>（期初后余额），调用方必须 await。
+  /// 【入参与结果】txn / accountId / amount 必填；occurredAt 可选。返回 `Future<double>`（期初后余额），调用方必须 await。
   /// 【异常与调用方处理】amount<=0 抛 ArgumentError；账户不存在 / DAO 异常上抛并回滚。调用方需自行 try/catch，失败时账户插入也应一并回滚（同事务）。
   Future<double> opening(
     DatabaseExecutor txn, {
@@ -222,7 +222,7 @@ class AccountLedger {
   /// 【所属模块】service/core · 账户资金（组合动作）
   /// 【实现功能】消费：组合 debit 写一条 creditSpend 出账流水（契-17：消费与还款不各写一套出账）。
   /// 【使用限制】仅信用卡消费入口；储蓄类支出走同一 debit 根接口但由各自 Controller 组装；必须在事务内调用。
-  /// 【入参与结果】txn / accountId / amount 必填；note / categoryId / payee / occurredAt 可选。返回 Future<double>，调用方必须 await。
+  /// 【入参与结果】txn / accountId / amount 必填；note / categoryId / payee / occurredAt 可选。返回 `Future<double>`，调用方必须 await。
   /// 【异常与调用方处理】amount<=0 抛 ArgumentError；账户不存在 / DAO 异常上抛并回滚。调用方需自行 try/catch 提示用户。
   Future<double> spend(
     DatabaseExecutor txn, {
@@ -247,7 +247,7 @@ class AccountLedger {
   /// 【所属模块】service/core · 账户资金（组合动作）
   /// 【实现功能】转账：同事务先 debit(transferOut) 再 credit(transferIn)，两条用同一个 transferGroupId 配对、金额相等。
   /// 【使用限制】两腿必须在同一 uow.run 里（本接口已保证）；禁止指向 kind=credit 的账户（C9-b）；不得用本接口实现还款（还款走 repay）。
-  /// 【入参与结果】txn / fromId / toId / amount / note 必填；occurredAt 可选。返回 Future<void>，调用方必须 await；刷新放 afterCommit。
+  /// 【入参与结果】txn / fromId / toId / amount / note 必填；occurredAt 可选。返回 `Future<void>`，调用方必须 await；刷新放 afterCommit。
   /// 【异常与调用方处理】任一腿失败（含第二腿）整体回滚，不会留下"只扣了来源账户"的半写；amount<=0 / 账户不存在 / DAO 异常上抛。调用方需自行 try/catch 提示用户。
   Future<void> transfer(
     DatabaseExecutor txn, {
@@ -287,7 +287,7 @@ class AccountLedger {
   /// 【所属模块】service/core · 账户资金（组合动作）
   /// 【实现功能】信用卡还款 C9-c：来源账户 debit + 信用卡 credit 两条等值 creditRepay 流水，用同一 group 配对。
   /// 【使用限制】绝不调用 transfer；软件不算息费，用户填的「其中利息」只是还款金额的一部分、不另记流水；必须在事务内调用。
-  /// 【入参与结果】txn / creditCardId / fromAccountId / amount / note 必填；occurredAt 可选。返回 Future<void>，调用方必须 await；刷新放 afterCommit。
+  /// 【入参与结果】txn / creditCardId / fromAccountId / amount / note 必填；occurredAt 可选。返回 `Future<void>`，调用方必须 await；刷新放 afterCommit。
   /// 【异常与调用方处理】任一腿失败整体回滚；amount<=0 / 账户不存在 / DAO 异常上抛。调用方需自行 try/catch 提示用户。
   Future<void> repay(
     DatabaseExecutor txn, {
@@ -328,7 +328,7 @@ class AccountLedger {
   /// 【所属模块】service/core · 账户资金（组合动作）
   /// 【实现功能】余额调整（K4 为可用金额调整）：按 delta 正负组合 credit / debit 写一条 adjustment 流水，净转入额由 append 同事务联动。
   /// 【使用限制】delta 不得为 0 的语义由调用方保证（本接口取 abs）；必须填 reason（account_entries 有 CHECK）；必须在事务内调用。
-  /// 【入参与结果】txn / accountId / delta / reason 必填；occurredAt 可选。返回 Future<double>（调整后余额），调用方必须 await。
+  /// 【入参与结果】txn / accountId / delta / reason 必填；occurredAt 可选。返回 `Future<double>`（调整后余额），调用方必须 await。
   /// 【异常与调用方处理】amount<=0 抛 ArgumentError；reason 为空会触发 DB CHECK 异常；账户不存在 / DAO 异常上抛并回滚。调用方需自行 try/catch 提示用户。
   Future<double> adjust(
     DatabaseExecutor txn, {

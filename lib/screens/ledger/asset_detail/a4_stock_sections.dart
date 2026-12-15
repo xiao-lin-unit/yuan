@@ -23,7 +23,7 @@ import 'package:yuan/screens/ledger/asset_detail/az_asset_detail_shared.dart';
 /// 【所属模块】screens/ledger · 详情
 /// 【实现功能】把股票次表五行换算成持仓概览：成本价 / 实时价 / 持股数 / 市值 / 浮动盈亏。
 /// 【使用限制】只读；实时价为空时市值与浮盈为「—」。
-/// 【入参与结果】收次表记录；返回 List<AppInfoItem>。
+/// 【入参与结果】收次表记录；返回 `List<AppInfoItem>`。
 /// 【异常与调用方处理】不抛异常；非法数值按 0 处理。
 List<AppInfoItem> _stockOverviewItems(AzRecord sub) {
   final double qty = sub.money('total_quantity');
@@ -57,7 +57,7 @@ List<AppInfoItem> _stockOverviewItems(AzRecord sub) {
 /// 【所属模块】screens/ledger · 详情
 /// 【实现功能】从共享账本三张股票附表按 asset_id 收集并归一化交易行；无买入批次时用次表补一条。
 /// 【使用限制】只读；不写库；sell_fill 是 FIFO 内部分摊，不展示。
-/// 【入参与结果】收 data / assetId / 可选次表记录；返回按时间倒序的 List<AzTradeRow>。
+/// 【入参与结果】收 data / assetId / 可选次表记录；返回按时间倒序的 `List<AzTradeRow>`。
 /// 【异常与调用方处理】不抛异常；缺失列按 0 处理。
 List<AzTradeRow> _collectStockTrades(
   AzData data,
@@ -221,7 +221,7 @@ class AzStockTradeHistoryState extends State<AzStockTradeHistory> {
 /// 【所属模块】screens/ledger/asset_detail · A4
 /// 【实现功能】按 AzAssetDetailSections 契约交出两段内容；行情更新回调由骨架注入，本文件不读 Provider、不写库。
 /// 【使用限制】只在 asset_class='A4' 时由注册表返回；sub 为空时返回空列表，由骨架兜底。
-/// 【入参与结果】收 context / AzAssetDetailContext；返回 List<Widget>。
+/// 【入参与结果】收 context / AzAssetDetailContext；返回 `List<Widget>`。
 /// 【异常与调用方处理】不抛异常；缺次表不渲染。
 class AzStockAssetSections extends AzAssetDetailSections {
   const AzStockAssetSections();

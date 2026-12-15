@@ -9,7 +9,7 @@ import 'package:yuan/screens/ledger/asset_detail/az_physical_trade_sections.dart
 /// 【所属模块】screens/ledger/asset_detail · A10
 /// 【实现功能】只声明该类型允许的交易动作与次表初始金额列；专属信息、记录概览、历史记录由 azPhysicalSections 装配。
 /// 【使用限制】只在 A10 时由注册表返回；纯展示，不写库，不反向 import 骨架。
-/// 【入参与结果】收 context / AzAssetDetailContext；返回 List<Widget>。
+/// 【入参与结果】收 context / AzAssetDetailContext；返回 `List<Widget>`。
 /// 【异常与调用方处理】不抛异常。
 class AzA10AssetSections extends AzAssetDetailSections {
   const AzA10AssetSections();
@@ -18,7 +18,7 @@ class AzA10AssetSections extends AzAssetDetailSections {
 /// 【所属模块】screens/ledger/asset_detail · A10
 /// 【实现功能】按契约装配 A10 详情页区块：专属信息、买入（收购，累加占比）/ 卖出（按估值兑现）两类动作格、记录概览与历史记录。
 /// 【使用限制】覆写实现，不得改为在骨架内按类型分支；纯展示，不写库，不反向 import 骨架。
-/// 【入参与结果】收 context / AzAssetDetailContext；返回 List<Widget>。
+/// 【入参与结果】收 context / AzAssetDetailContext；返回 `List<Widget>`。
 /// 【异常与调用方处理】不抛异常；缺次表时由共用装配函数返回空列表。
   @override
   List<Widget> build(BuildContext context, AzAssetDetailContext ctx) =>

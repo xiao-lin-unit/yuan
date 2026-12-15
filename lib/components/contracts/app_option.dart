@@ -3,7 +3,7 @@ import 'package:yuan/components/contracts/app_content_status.dart';
 
 /// 【所属模块】components/contracts · 统一契约（数据族）
 /// 【实现功能】AppSelect / AppCascader / AppTree / AppTable / AppSegmented / AppRadio / AppCheckbox 等共用的选项与集合结构，含四态与分页。
-/// 【使用限制】集合值必须不可变（单选 T / 多选 List<T>）；`status` 一律走 AppCollectionStatus，不得另起 loading 布尔；`itemBuilder` 不得在组件外重复实现一套。
+/// 【使用限制】集合值必须不可变（单选 T / 多选 `List<T>`）；`status` 一律走 AppCollectionStatus，不得另起 loading 布尔；`itemBuilder` 不得在组件外重复实现一套。
 /// 【入参与结果】`AppOption(label, value, {disabled, children, extra})`；`AppCollection({items, value, onChanged, ...})` 的 `hasMore` 由 total/page/pageSize 派生；`contentStatus` 映射到 AppContentStatus 供四态渲染。
 /// 【异常与调用方处理】不抛异常；`onChanged` 为 null 时集合为只读，调用方需自行保证只读态下不展示「可点击」 affordance。
 @immutable

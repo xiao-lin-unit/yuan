@@ -23,7 +23,7 @@ import 'package:sqflite/sqflite.dart';
 /// 【所属模块】service/core · 事务编排
 /// 【实现功能】全库唯一业务事务入口：在一个事务里编排任意多个功能接口，嵌套调用自动并入外层事务，提交后统一执行 afterCommit、回滚时统一执行 onRollback，保证跨接口 SQL 共进退。
 /// 【使用限制】功能接口与 DAO 不得自建 db.transaction；afterCommit / onRollback 不得再写库；database_shell 的建表事务属 Schema 装配，不走本接口；与页面无关，不 import screens、不持有 BuildContext。
-/// 【入参与结果】构造入参为已打开的 Database，全局只建一份实例并由 components.dart 注入所有 Controller；实例方法收 DatabaseExecutor 或异步回调，返回 Future<void> / DatabaseExecutor。
+/// 【入参与结果】构造入参为已打开的 Database，全局只建一份实例并由 components.dart 注入所有 Controller；实例方法收 DatabaseExecutor 或异步回调，返回 `Future<void>` / DatabaseExecutor。
 /// 【异常与调用方处理】body 内任一异常原样上抛并整体回滚；onRollback 自身异常也会上抛。调用方必须自行 try/catch 提示用户、保持界面旧值，不要在 catch 里重试写库。
 class UnitOfWork {
   /// 【所属模块】service/core · 事务编排
@@ -60,7 +60,7 @@ class UnitOfWork {
   /// 【所属模块】service/core · 事务编排
   /// 【实现功能】在一个事务里执行 body；嵌套调用复用同一个 txn 不新开事务；事务提交成功后依次执行 afterCommit，回滚时依次执行 onRollback。
   /// 【使用限制】全库唯一业务事务入口；body 内所有写库必须用传入的 txn；afterCommit 只做刷新 / 通知 / 删旧图，onRollback 只做补偿；不得在 body 里调 refresh / notifyListeners。
-  /// 【入参与结果】body 必填，收 DatabaseExecutor txn；afterCommit / onRollback 可选、须为 Future<void> Function()。返回 Future<void>，调用方必须 await；返回时事务已提交（或已回滚并完成补偿）。
+  /// 【入参与结果】body 必填，收 DatabaseExecutor txn；afterCommit / onRollback 可选、须为 `Future<void>` Function()。返回 `Future<void>`，调用方必须 await；返回时事务已提交（或已回滚并完成补偿）。
   /// 【异常与调用方处理】body 内任一异常导致最外层事务整体回滚并原样上抛，已执行 SQL 全部撤销；onRollback 异常同样上抛。调用方需自行 try/catch 提示用户、保持内存快照旧值，不要吞掉异常后继续用半写状态。
   Future<void> run(
     Future<void> Function(DatabaseExecutor txn) body, {

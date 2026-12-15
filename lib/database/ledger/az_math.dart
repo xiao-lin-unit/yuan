@@ -43,7 +43,7 @@ class AzTypeBlock {
 /// 【所属模块】database/ledger · 资债统计
 /// 【实现功能】把 AzData 按 AzSchema.groups 整理成 home 页要的类型组汇总；资产侧按类型现算当前值，负债侧取剩余待还本金，再算总资产 / 总负债 / 净资产。
 /// 【使用限制】纯内存派生，不写库、不通知；金额列一律经 AzRecord.money 解析；挂卡分期不进总负债合计（草案主表标注 2）。
-/// 【入参与结果】groupStats 收 AzData 与 side，返回 List<AzGroupStat>；assetCurrentValueOf 收主表行与类型返回 double?；assetsTotal / liabilitiesTotal / netWorth 收 AzData 返回 double。
+/// 【入参与结果】groupStats 收 AzData 与 side，返回 `List<AzGroupStat>`；assetCurrentValueOf 收主表行与类型返回 double?；assetsTotal / liabilitiesTotal / netWorth 收 AzData 返回 double。
 /// 【异常与调用方处理】不抛异常；金额字符串非法按 0 处理，调用方需保证录入层已校验格式。
 class AzMath {
   const AzMath._();
@@ -217,7 +217,7 @@ class AzMath {
   /// 【所属模块】database/ledger · 资债统计
   /// 【实现功能】按 side（asset / liability）把主表行整理成类型组 → 具体类型 → 条目三级结构，供 home 页「按类型组分类整理」直接渲染。
   /// 【使用限制】只读；顺序取 AzSchema.groups，组内顺序取 members；未知类型编码的行会被跳过。
-  /// 【入参与结果】收 data 与 side；返回 List<AzGroupStat>，调用方必须 await 之外无异步；空组也会返回（entryCount=0）。
+  /// 【入参与结果】收 data 与 side；返回 `List<AzGroupStat>`，调用方必须 await 之外无异步；空组也会返回（entryCount=0）。
   /// 【异常与调用方处理】不抛异常；调用方按 entryCount 渲染空态，不得假设每组都有数据。
   static List<AzGroupStat> groupStats(AzData data, String side) {
     final List<AzRecord> all =

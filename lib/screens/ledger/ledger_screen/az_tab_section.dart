@@ -66,5 +66,5 @@ class _AzSection {
 /// 【所属模块】screens/ledger · 资债 Home
 /// 【实现功能】按类型组分类整理资产 / 负债、摘要卡、搜索、快筛、折叠、归档段与拖拽排序；写操作一律交给 AzWriteController。
 /// 【使用限制】页面不 import DAO、不直接写库、不持有第二份数据副本；新增流程异步回来必须判 mounted。
-/// 【入参与结果】无构造入参；build 返回 AppPageScaffold；动作回调收 groupKey / id / keyword，新增返回 Future<void>。
+/// 【入参与结果】无构造入参；build 返回 AppPageScaffold；动作回调收 groupKey / id / keyword，新增返回 `Future<void>`。
 /// 【异常与调用方处理】createEntry / reorderEntries 的异常由本页 try/catch 后用 SnackBar 提示，保持旧快照；读库失败由 AzController.load 上抛，页面仍展示旧快照。

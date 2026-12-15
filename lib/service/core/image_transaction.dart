@@ -35,7 +35,7 @@ class ImageTransaction {
   /// 【所属模块】service/core · 图片两阶段提交
   /// 【实现功能】落盘新图 → 在 uow.run 的一个事务里执行 body（写 DB）→ 提交后 plan.commit() 删旧图、afterCommit 刷新；任一 DB 操作回滚则 plan.discard() 删新图。
   /// 【使用限制】body 内写库必须用传入的 txn；不得在 body 里删旧图或落盘新图；afterCommit 只做刷新 / 通知。
-  /// 【入参与结果】category / entries / existing / body 必填；ownerId 可选；body 收 (ImageCommitPlan plan, DatabaseExecutor txn) 并返回 T；方法返回 Future<T>，调用方必须 await 后再使用结果。
+  /// 【入参与结果】category / entries / existing / body 必填；ownerId 可选；body 收 (ImageCommitPlan plan, DatabaseExecutor txn) 并返回 T；方法返回 `Future<T>`，调用方必须 await 后再使用结果。
   /// 【异常与调用方处理】落盘失败抛 ImageService 的异常；body 内异常导致事务回滚且新图被删除后原样上抛；commit 删旧图异常上抛。调用方需自行 try/catch 提示用户、保持界面旧值。
   Future<T> run<T>({
     required ImageCategory category,

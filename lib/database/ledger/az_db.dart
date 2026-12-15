@@ -10,7 +10,7 @@ import 'package:yuan/database/db_module.dart';
 /// 【所属模块】database/ledger · 资债 Schema
 /// 【实现功能】作为 DbModule 登记进 DatabaseService._onCreate，一次建齐 34 张表与全部索引；DDL 逐字取自草案，不写 CHECK 约束枚举取值。
 /// 【使用限制】只由 DatabaseService 传入的 DatabaseExecutor 调用（全新安装或 v3→v4 幂等补建），不自建事务；表名常量是 EntityKind 与 DAO 的唯一真源，不得在别处拼字符串。
-/// 【入参与结果】create / onCreate 收 DatabaseExecutor db；返回 Future<void>，必须 await；建表失败原样上抛，由 DatabaseService 打印并 rethrow。
+/// 【入参与结果】create / onCreate 收 DatabaseExecutor db；返回 `Future<void>`，必须 await；建表失败原样上抛，由 DatabaseService 打印并 rethrow。
 /// 【异常与调用方处理】SQL 语法错误、表已存在但结构不符、磁盘 IO 异常均上抛；调用方（DatabaseService._onCreate）在同一事务里整体回滚，需自行 try/catch 并提示初始化失败，不得吞掉后继续启动。
 class AzDb implements DbModule {
   static const String az_assets = 'az_assets';
@@ -96,7 +96,7 @@ class AzDb implements DbModule {
   /// 【所属模块】database/ledger · 资债 Schema
   /// 【实现功能】DbModule 装配入口，转调 [create] 建齐本模块全部表。
   /// 【使用限制】只在全库 _onCreate 事务内调用；不得在升级路径调用。
-  /// 【入参与结果】收 DatabaseExecutor db；返回 Future<void>，必须 await。
+  /// 【入参与结果】收 DatabaseExecutor db；返回 `Future<void>`，必须 await。
   /// 【异常与调用方处理】DDL 异常原样上抛并由外层事务回滚；调用方需自行 try/catch 提示建库失败。
   @override
   Future<void> onCreate(DatabaseExecutor db) => create(db);
@@ -104,7 +104,7 @@ class AzDb implements DbModule {
   /// 【所属模块】database/ledger · 资债 Schema
   /// 【实现功能】按草案顺序执行 24 个 SQL 块拆出的全部 CREATE TABLE / CREATE INDEX 语句，一次建齐 32 张表与索引。
   /// 【使用限制】不自建事务；枚举不写 CHECK，取值合法性由业务层与 AzSchema 校验；金额列为 TEXT 十进制字符串，不得用 REAL 覆盖。
-  /// 【入参与结果】收 DatabaseExecutor db（通常是 _onCreate 的 txn）；返回 Future<void>，调用方必须 await；无返回值，建表结果以 sqlite_master 为准。
+  /// 【入参与结果】收 DatabaseExecutor db（通常是 _onCreate 的 txn）；返回 `Future<void>`，调用方必须 await；无返回值，建表结果以 sqlite_master 为准。
   /// 【异常与调用方处理】任一语句失败上抛 DatabaseException，外层事务整体回滚；调用方需自行 try/catch 并提示初始化失败，不能继续使用半套 Schema。
   static Future<void> create(DatabaseExecutor db) async {
     await db.execute('''CREATE TABLE IF NOT EXISTS az_assets (
