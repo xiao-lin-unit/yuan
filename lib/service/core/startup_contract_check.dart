@@ -16,12 +16,12 @@ import 'package:yuan/service/core/unit_of_work.dart';
 //      context.read<Xxx>() 运行时抛 ProviderNotFoundException，
 //      定位成本远高于启动期一行报错。
 //
-// 为什么不改成数据驱动注册表：多一层间接、出错时栈更深，还要动全部页面
-// 取用方式。这里只在装配点加一次比对，结构不动、成本最低。
-//
-// 为什么用显式描述符而不是反射：Flutter 禁用 dart:mirrors，且 dynamic
-// 取私有字段在 release 下不可靠；装配点本来就知道谁注入了什么，
-// 由它填一张表最准、零魔法。
+//  · 必须看懂】Provider 的 runtimeType 不是 `Provider<T>`，而是
+//   `_ValueInheritedProvider<UnitOfWork>`（.value 构造）或
+//   `_CreateInheritedProvider<AppConfig>`（create 构造）这类**实现类名**。
+//   因此不能用 "Provider<" 去 indexOf 匹配 —— 那样会匹配失败或截到实现类名，
+//   导致"明明注册了却报缺注册"的假阳性。这里改为：取**最外层**泛型参数，
+//   再剥掉 `.value` / `?` 等后缀，得到与 `Type.toString()` 同形的规范名。
 // ════════════════════════════════════════════════════════════════
 
 /// 【所属模块】service/core · 启动期契约校验
@@ -157,34 +157,33 @@ void _checkProviderRegistry(
 }
 
 /// 【所属模块】service/core · 启动期契约校验
-/// 【实现功能】取 SingleChildWidget 实际注册的 Provider 类型。
-/// 【使用限制】内部函数；识别 `Provider<T>` / `ChangeNotifierProvider<T>` 等形态，
-///   取第一个泛型参数；无法识别时返回 null（调用方跳过该项）。
-/// 【入参与结果】返回注册类型或 null。
+/// 【实现功能】取 SingleChildWidget 实际注册的 Provider 类型名。
+/// 【使用限制】内部函数；不依赖 Provider 的实现类名，只认泛型实参。
+/// 【入参与结果】返回规范化的类型名（与 `Type.toString()` 同形）；
+///   取不到泛型实参时返回 null（调用方跳过该项）。
 /// 【异常与调用方处理】不抛异常。
 Type? providerTypeOf(SingleChildWidget p) {
-  // runtimeType.toString() 形如
-  //   "Provider<UnitOfWork>" / "ChangeNotifierProvider<UserController>"
-  //   "_ValueInheritedProvider<...>"（.value 构造的内部包装）
+  // runtimeType.toString() 的真实形态（provider 包 6.x）：
+  //   .value 构造  -> "_ValueInheritedProvider<UnitOfWork>"
+  //   create 构造  -> "_CreateInheritedProvider<AppConfig>"（或同类实现类名）
+  //   ProxyProvider -> 泛型可能有多个实参，取第一个（被提供/被消费的类型）
+  // 注意：**不会**是 "Provider<X>" / "ChangeNotifierProvider<X>"，
+  // 所以绝不能用 "Provider<" 这类前缀去匹配 —— 那是本文件早期版本的 bug，
+  // 会让全部注册项都解析失败，表现为"明明注册了却报缺注册"。
   final s = p.runtimeType.toString();
-  const markers = <String>[
-    'ChangeNotifierProvider<',
-    'NotifierProvider<',
-    'ProxyProvider<',
-    'Provider<',
-  ];
-  for (final m in markers) {
-    final i = s.indexOf(m);
-    if (i < 0) continue;
-    final rest = s.substring(i + m.length);
-    final end = rest.indexOf(',');
-    final name = (end < 0 ? rest : rest.substring(0, end)).trim();
-    if (name.isEmpty) continue;
-    // Dart 无法从 String 反查 Type，这里返回规范化的类型名字符串包装：
-    // 调用方用 toString() 比对，效果等价于类型比对（名字全局唯一）。
-    return _TypeName(name);
-  }
-  return null;
+  final open = s.indexOf('<');
+  if (open < 0) return null;
+  final close = s.indexOf('>', open + 1);
+  final inner = (close < 0 ? s.substring(open + 1) : s.substring(open + 1, close))
+      .trim();
+  if (inner.isEmpty) return null;
+  // 多泛型实参（如 ProxyProvider<A, B>）取第一个：它就是被提供的类型。
+  final comma = inner.indexOf(',');
+  final name = (comma < 0 ? inner : inner.substring(0, comma)).trim();
+  if (name.isEmpty) return null;
+  // 剥掉可能残留的构造后缀（`.value` 等）与可空标记，保证与 Type.toString 同形。
+  final cleaned = name.replaceAll('.value', '').replaceAll('?', '').trim();
+  return cleaned.isEmpty ? null : _TypeName(cleaned);
 }
 
 /// 【所属模块】service/core · 启动期契约校验
