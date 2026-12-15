@@ -1,4 +1,6 @@
 import 'package:sqflite/sqflite.dart';
+import 'package:yuan/database/account/record_source.dart';
+import 'package:yuan/utils/money_guard.dart';
 
 import 'package:yuan/database/account/account_db.dart';
 import 'package:yuan/database/account/account_entry_dao.dart';
@@ -58,7 +60,7 @@ class AccountLedger {
     String? imageRef,
     String? refType,
     int? refId,
-    String recordSource = 'user',
+    String recordSource = RecordSource.user,
   }) =>
       _write(
         txn,
@@ -103,7 +105,7 @@ class AccountLedger {
     String? imageRef,
     String? refType,
     int? refId,
-    String recordSource = 'user',
+    String recordSource = RecordSource.user,
   }) =>
       _write(
         txn,
@@ -147,6 +149,9 @@ class AccountLedger {
     required String recordSource,
   }) async {
     if (amount <= 0) throw ArgumentError('流水金额必须大于 0');
+    // 【边界守卫】NaN / 无穷 / 超单笔上限在这里就拦下，不让脏值进累加链路；
+    // centsOf 内部同样有守卫，这里是「入口即拒」，错误信息更贴近调用方。
+    MoneyGuard.centsOf(amount, field: '流水金额');
     final DateTime at = occurredAt ?? DateTime.now();
     final AccountBalanceRule effective =
         rule ?? await _ruleFor(txn, accountId);

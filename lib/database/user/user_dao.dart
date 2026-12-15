@@ -3,13 +3,11 @@ import 'package:yuan/database/user/user_info.dart';
 
 import 'package:yuan/components.dart';
 
-class UserInfoDao implements BaseDao {
+class UserInfoDao {
   static const table = 'user_info';
   static const defaultId = 1;
 
   @override
-  String get name => "user";
-
   Future<UserInfo> getUser(DatabaseExecutor db) async {
     final rows = await db.query(
       table,

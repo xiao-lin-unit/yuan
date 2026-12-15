@@ -8,15 +8,13 @@ import 'package:yuan/utils/money.dart';
 /// 账户主表 / 绑定表的纯 SQL 层：**不含业务规则**（余额联动在
 /// AccountEntryDao.append，校验与事务编排在两个业务 Controller：
 /// SavingsAccountController / CreditCardAccountController）。
-class AccountDao implements BaseDao {
+class AccountDao {
   static const String table = AccountDb.accountsTable;
   static const String bindingsTable = AccountDb.bindingsTable;
   static const String entriesTable = AccountDb.entriesTable;
   static const String defaultBookId = 'default';
 
   @override
-  String get name => 'account';
-
   /// 取一个账本下全部账户。默认排除回收站与归档（3.7「归档后不出现在
   /// 日常列表，但历史记录保留」）；两个开关给「已归档」视图和回收站用。
   Future<List<AccountRecord>> listAll(

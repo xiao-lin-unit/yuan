@@ -28,14 +28,6 @@ import 'package:yuan/service/ledger/az_stock_trade_service.dart';
 
 import 'package:yuan/database/user/user_dao.dart';
 
-class Components {
-  static final Map<String, BaseDao> components = <String, BaseDao>{};
-}
-
-abstract class BaseDao {
-  String get name;
-}
-
 /// 全局装配点。
 ///
 /// 【项目检查 1 / 2 / 3 的落点】
@@ -189,11 +181,6 @@ class Services {
       ledger: accountLedger,
       refreshAccounts: () => accountController.load(),
     );
-
-    Components.components.putIfAbsent("user", () => userDao);
-    Components.components.putIfAbsent("category", () => categoryDao);
-    Components.components.putIfAbsent("account", () => accountDao);
-    Components.components.putIfAbsent("account_entry", () => accountEntryDao);
 
     return <SingleChildWidget>[
       // 组件库全局配置：注入后 AppConfig.of/watch 生效，

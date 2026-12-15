@@ -7,13 +7,11 @@ import 'package:yuan/database/category/category_record.dart';
 /// 分类表的纯 SQL 层：**不含业务规则**（预设不可删、重名提示、30 天清理
 /// 都在 CategoryController），只负责把行搬进搬出。
 /// 【本轮】所有方法收 [DatabaseExecutor]，可在跨模块事务里复用同一个 txn。
-class CategoryDao implements BaseDao {
+class CategoryDao {
   static const table = CategoryDb.tableName;
   static const defaultBookId = 'default';
 
   @override
-  String get name => 'category';
-
   /// 取一个账本下全部未软删的分类（两种类型一起取，Controller 再分组）。
   Future<List<CategoryRecord>> listAll(
     DatabaseExecutor db, {

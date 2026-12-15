@@ -1,3 +1,5 @@
+import 'package:yuan/utils/money_guard.dart';
+
 /// 全库唯一的金额工具类（《账户表结构草案》全局约定 2 / 要-6b）。
 ///
 /// 【为什么落库是字符串、计算是整数】
@@ -10,6 +12,9 @@
 /// toMap 的边界做转换；[AccountEntryDao.append] 的累加链路全程走
 /// [parse] / [format] 的整数分，所以「保存不丢精度」与「现有页面零改动」
 /// 同时成立。利率、比例、数量不是金额，仍用 REAL 小数。
+///
+/// 【边界守卫】[centsOf] 已接入 [MoneyGuard]：NaN / 无穷 / 超单笔上限
+/// 会抛 [ArgumentError]，不再静默落库。此前这条边界只靠注释与审查维持。
 abstract final class Money {
   /// 落库格式：最多 2 位小数、允许负号、禁千分位 / 科学计数法 / 前导 +。
   static final RegExp _format = RegExp(r'^-?\d+(\.\d{1,2})?$');
@@ -57,7 +62,13 @@ abstract final class Money {
   static String fromYuan(num v) => format((v * scale).round());
 
   /// double 元 → 分，供 append 计算增量。
-  static int centsOf(num v) => (v * scale).round();
+  ///
+  /// 【边界守卫】换算本身只做四舍五入，合法性由 [MoneyGuard.centsOf]
+  /// 在累加入口把关（NaN / 无穷 / 超量级抛 ArgumentError）。本方法保留
+  /// 为纯换算，内部已转调守卫，因此所有走到 [centsOf] 的调用点自动受保护；
+  /// 若某处确实需要跳过校验（仅有展示用途），改用 `fromYuan` 或
+  /// `parse(fromYuan(v))`，不要另开一条换算口子。
+  static int centsOf(num v) => MoneyGuard.centsOf(v);
 
   /// 分 → double 元，供 append 返回值 / 展示。
   static double toYuan(int cents) => cents / scale;

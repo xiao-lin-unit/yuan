@@ -4,7 +4,9 @@ import 'package:yuan/components.dart';
 import 'package:yuan/database/account/account_dao.dart';
 import 'package:yuan/database/account/account_db.dart';
 import 'package:yuan/database/account/account_record.dart';
+import 'package:yuan/database/account/record_source.dart';
 import 'package:yuan/utils/money.dart';
+import 'package:yuan/utils/money_guard.dart';
 
 /// 出入流水的纯 SQL 层，也是**账户累计值的唯一写入点**。
 ///
@@ -25,13 +27,11 @@ import 'package:yuan/utils/money.dart';
 ///
 /// 【规则由调用方显式传，DAO 不读账户类别】见 [AccountBalanceRule] 注释：
 /// 储蓄类与信用卡的累计值方向相反，`rule` 没有默认值，漏传就编译不过。
-class AccountEntryDao implements BaseDao {
+class AccountEntryDao {
   static const String table = AccountDb.entriesTable;
   static const String accountsTable = AccountDb.accountsTable;
 
   @override
-  String get name => 'account_entry';
-
   /// 追加一条流水并同步账户累计值。
   ///
   /// 工作逻辑（4 步，全部在调用方给的事务执行器 [txn] 内）：
@@ -54,7 +54,7 @@ class AccountEntryDao implements BaseDao {
     DatabaseExecutor txn,
     AccountEntryRecord entry, {
     required AccountBalanceRule rule,
-    String recordSource = 'user',
+    String recordSource = RecordSource.user,
   }) async {
     // 【B2 阻断级】credit_limit 已下放 account_credit 次表：按 rule 分路
     // JOIN 取额度，不再从主表读；同时取 book_id（B15）与本期消费额。
@@ -82,8 +82,13 @@ class AccountEntryDao implements BaseDao {
     }
     // 【全局约定 2】DB 是 TEXT、累加全程 int 分，绝不走 double。
     final int before = Money.parse(rows.first['balance'] as String?);
-    final int after = before +
+    // 【边界守卫】centsOf 内部已校验「元」合法；这里再对「分」的累加结果
+    // 自检一次：余额一旦越过单笔上限，说明上游单位传错或链路被污染，
+    // 宁可整条事务回滚，也不把脏余额落库（余额恒等式不可污染）。
+    final int deltaCents =
         rule.deltaCents(entry.direction, Money.centsOf(entry.amount));
+    final int after =
+        MoneyGuard.checkCents(before + deltaCents, field: '账户余额');
     final String? limitAfter =
         isCredit ? rows.first['credit_limit'] as String? : null;
 
@@ -100,8 +105,8 @@ class AccountEntryDao implements BaseDao {
             entry.entryType == AccountEntryType.transferOut ||
             entry.entryType == AccountEntryType.adjustment;
     if (netTransferIn != null && netTransferChanged) {
-      final int signedDelta =
-          rule.deltaCents(entry.direction, Money.centsOf(entry.amount));
+      // 复用上面已算好的增量，避免同一笔金额二次换算（口径必须一致）。
+      final int signedDelta = deltaCents;
       final int net = Money.parse(netTransferIn) + signedDelta;
       await txn.rawUpdate(
         'UPDATE ${AccountDb.investmentTable} SET net_transfer_in = ?, '
