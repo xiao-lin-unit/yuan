@@ -59,6 +59,10 @@ class CreditCardAccountController {
   /// 与储蓄类处理器共享同一个事务编排入口，跨模块组合才能同事务。
   final UnitOfWork uow;
 
+  /// 启动期契约校验用：暴露实际持有的 UnitOfWork，供装配点做 identical 判定。
+  /// 生产代码不要用它取 uow 自己开事务，一律注入装配点那份。
+  UnitOfWork get uowForCheck => uow;
+
   /// 与储蓄类处理器共享同一个记账功能接口：出账 / 入账只有一套。
   final AccountLedger ledger;
 

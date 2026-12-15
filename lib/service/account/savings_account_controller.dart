@@ -51,6 +51,10 @@ class SavingsAccountController {
   /// 全库唯一的事务编排入口：跨接口组合时与其他模块共享同一个实例。
   final UnitOfWork uow;
 
+  /// 启动期契约校验用：暴露实际持有的 UnitOfWork，供装配点做 identical 判定。
+  /// 生产代码不要用它取 uow 自己开事务，一律注入装配点那份。
+  UnitOfWork get uowForCheck => uow;
+
   /// 全库唯一的账户记账功能接口（出账 / 入账 / 组合动作）。
   final AccountLedger ledger;
 

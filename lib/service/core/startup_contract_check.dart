@@ -1,0 +1,200 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:provider/single_child_widget.dart';
+import 'package:yuan/service/core/unit_of_work.dart';
+
+// ════════════════════════════════════════════════════════════════
+// 启动期契约校验（第 2 / 6 项的落点）
+//
+// 为什么需要：
+//   ① 第 2 项 —— 若干 Controller 的构造留了 `uow ?? UnitOfWork(db)` 后备
+//      （方便单测）。生产路径若绕过 Services.initServices 自行 new
+//      Controller，就会各自 new 出独立 UnitOfWork：Zone 传递的事务互不可见，
+//      「债务处理 + 账户出账」不再共进退，而且不报错，只在真实写库时
+//      表现为"另一半没回滚"。这类问题必须启动期暴露。
+//   ② 第 6 项 —— initServices 尾部那张手写 Provider 列表有 20+ 行，
+//      新增模块时"构造了实例但忘了注册"是高频失误，后果是页面
+//      context.read<Xxx>() 运行时抛 ProviderNotFoundException，
+//      定位成本远高于启动期一行报错。
+//
+// 为什么不改成数据驱动注册表：多一层间接、出错时栈更深，还要动全部页面
+// 取用方式。这里只在装配点加一次比对，结构不动、成本最低。
+//
+// 为什么用显式描述符而不是反射：Flutter 禁用 dart:mirrors，且 dynamic
+// 取私有字段在 release 下不可靠；装配点本来就知道谁注入了什么，
+// 由它填一张表最准、零魔法。
+// ════════════════════════════════════════════════════════════════
+
+/// 【所属模块】service/core · 启动期契约校验
+/// 【实现功能】一个已构造实例及其被注入的 UnitOfWork 的显式描述。
+/// 【使用限制】只由 Services.initServices 构造；name 仅用于报错文案。
+/// 【入参与结果】type 为注册/取用类型，instance 为实例本身，
+///   uow 为该实例实际持有的 UnitOfWork（没注入 uow 的实例填 null）。
+/// 【异常与调用方处理】无异常。
+class ServiceInstance {
+  /// 【所属模块】service/core · 启动期契约校验
+  /// 【实现功能】记录一个待校验的已构造实例。
+  /// 【使用限制】仅装配点使用。
+  /// 【入参与结果】见类注释。
+  /// 【异常与调用方处理】无异常。
+  const ServiceInstance(this.type, this.instance, {this.name, this.uow});
+
+  /// 页面 `context.read<T>()` 用的类型。
+  final Type type;
+
+  /// 实例本身（用于 identical 判定唯一性）。
+  final Object instance;
+
+  /// 报错文案里的可读名；为空时用 type.toString()。
+  final String? name;
+
+  /// 该实例实际持有的 UnitOfWork；未注入 uow 的实例为 null。
+  final UnitOfWork? uow;
+
+  String get label => name ?? type.toString();
+}
+
+/// 【所属模块】service/core · 启动期契约校验
+/// 【实现功能】在 Services.initServices 返回前做两项一致性校验：
+///   ① 所有注入到业务处理器的 UnitOfWork 必须与装配点那份 identical；
+///   ② 已构造实例对应的 Provider 类型必须都已注册、且不重复注册。
+/// 【使用限制】只在装配点末尾调用一次，不要在运行期反复调用。
+/// 【入参与结果】instances 为装配点填的已构造清单，providers 为待返回列表，
+///   uow 为装配点新建的那份事务编排器。通过时静默返回。
+/// 【异常与调用方处理】kDebugMode 下抛 ArgumentError（文案列出缺漏项），
+///   让开发期立即暴露；release 下只经 FlutterError.reportError 上报、
+///   不阻断启动——契约校验不应成为线上闪退的新来源。装配点无需 catch。
+void checkStartupContracts(
+  UnitOfWork uow,
+  List<ServiceInstance> instances,
+  List<SingleChildWidget> providers,
+) {
+  void run() {
+    _checkUnitOfWorkSingleton(uow, instances);
+    _checkProviderRegistry(instances, providers);
+  }
+
+  if (!kDebugMode) {
+    // release：只上报，不阻断启动。
+    try {
+      run();
+    } catch (e) {
+      FlutterError.reportError(FlutterErrorDetails(
+        exception: e,
+        library: 'startup_contract_check',
+        context: ErrorDescription(
+            '启动期契约校验（release 仅上报，不阻断启动）'),
+      ));
+    }
+    return;
+  }
+  // debug / profile：直接抛，开发期立刻暴露。
+  run();
+}
+
+/// 【所属模块】service/core · 启动期契约校验
+/// 【实现功能】校验注入各处理器的 UnitOfWork 与装配点那份是同一实例。
+/// 【使用限制】内部函数；[ServiceInstance.uow] 必须由装配点如实填写。
+/// 【入参与结果】不一致时抛 ArgumentError，文案列出哪些处理器用了别的实例。
+/// 【异常与调用方处理】由 checkStartupContracts 按环境决定抛或上报。
+void _checkUnitOfWorkSingleton(
+  UnitOfWork uow,
+  List<ServiceInstance> instances,
+) {
+  final offenders = <String>[];
+  for (final s in instances) {
+    final held = s.uow;
+    if (held == null) continue;
+    if (!identical(held, uow)) {
+      offenders.add('${s.label}(持有的不是装配点那份 uow)');
+    }
+  }
+  if (offenders.isEmpty) return;
+  throw ArgumentError(
+    '启动期契约校验失败：UnitOfWork 必须是全库唯一实例，但以下位置用的是别的实例'
+    '（多半是走了 `uow ?? UnitOfWork(db)` 后备，或自行 new 了 Controller）：'
+    '${offenders.join(" / ")}。'
+    '请在 Services.initServices 里构造并注入装配点那份 uow。',
+  );
+}
+
+/// 【所属模块】service/core · 启动期契约校验
+/// 【实现功能】Provider 注册一致性：已构造实例都必须有对应 Provider，且不重复。
+/// 【使用限制】内部函数；instances[].type 必须与页面 context.read<T>() 的 T 一致
+///   （Controller 用具体类型，功能接口用抽象类型）。
+/// 【入参与结果】缺注册或重复注册时抛 ArgumentError，文案列出具体类型名。
+/// 【异常与调用方处理】同 _checkUnitOfWorkSingleton。
+void _checkProviderRegistry(
+  List<ServiceInstance> instances,
+  List<SingleChildWidget> providers,
+) {
+  final registered = <String, int>{};
+  for (final p in providers) {
+    final t = providerTypeOf(p);
+    if (t == null) continue;
+    final k = t.toString();
+    registered[k] = (registered[k] ?? 0) + 1;
+  }
+  final missing = <String>[];
+  for (final s in instances) {
+    if (!registered.containsKey(s.type.toString())) missing.add(s.label);
+  }
+  final dup = registered.entries
+      .where((e) => e.value > 1)
+      .map((e) => '${e.key}×${e.value}')
+      .toList();
+  if (missing.isEmpty && dup.isEmpty) return;
+
+  final buf = StringBuffer('启动期契约校验失败：Provider 注册表与已构造实例不一致。');
+  if (missing.isNotEmpty) {
+    buf.write(' 缺注册（页面 context.read 会在运行时抛 ProviderNotFoundException）：'
+        '${missing.join(", ")}。');
+  }
+  if (dup.isNotEmpty) {
+    buf.write(' 重复注册（后注册的会被忽略）：${dup.join(", ")}。');
+  }
+  buf.write(' 请在 Services.initServices 尾部的 Provider 列表补齐。');
+  throw ArgumentError(buf.toString());
+}
+
+/// 【所属模块】service/core · 启动期契约校验
+/// 【实现功能】取 SingleChildWidget 实际注册的 Provider 类型。
+/// 【使用限制】内部函数；识别 `Provider<T>` / `ChangeNotifierProvider<T>` 等形态，
+///   取第一个泛型参数；无法识别时返回 null（调用方跳过该项）。
+/// 【入参与结果】返回注册类型或 null。
+/// 【异常与调用方处理】不抛异常。
+Type? providerTypeOf(SingleChildWidget p) {
+  // runtimeType.toString() 形如
+  //   "Provider<UnitOfWork>" / "ChangeNotifierProvider<UserController>"
+  //   "_ValueInheritedProvider<...>"（.value 构造的内部包装）
+  final s = p.runtimeType.toString();
+  const markers = <String>[
+    'ChangeNotifierProvider<',
+    'NotifierProvider<',
+    'ProxyProvider<',
+    'Provider<',
+  ];
+  for (final m in markers) {
+    final i = s.indexOf(m);
+    if (i < 0) continue;
+    final rest = s.substring(i + m.length);
+    final end = rest.indexOf(',');
+    final name = (end < 0 ? rest : rest.substring(0, end)).trim();
+    if (name.isEmpty) continue;
+    // Dart 无法从 String 反查 Type，这里返回规范化的类型名字符串包装：
+    // 调用方用 toString() 比对，效果等价于类型比对（名字全局唯一）。
+    return _TypeName(name);
+  }
+  return null;
+}
+
+/// 【所属模块】service/core · 启动期契约校验
+/// 【实现功能】用类型名充当比对键（Dart 不能从 String 得 Type）。
+/// 【使用限制】仅本文件内部作 Map 键与文案使用；不要当作真实 Type 做 is 判定。
+/// 【入参与结果】见 [Type.toString]。
+/// 【异常与调用方处理】无异常。
+class _TypeName implements Type {
+  const _TypeName(this._n);
+  final String _n;
+  @override
+  String toString() => _n;
+}

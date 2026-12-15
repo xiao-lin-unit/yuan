@@ -17,6 +17,7 @@ import 'package:yuan/service/core/image_transaction.dart';
 import 'package:yuan/service/core/lifecycle_service.dart';
 import 'package:yuan/service/core/query_facade.dart';
 import 'package:yuan/service/core/uniqueness_service.dart';
+import 'package:yuan/service/core/startup_contract_check.dart';
 import 'package:yuan/service/core/unit_of_work.dart';
 import 'package:yuan/service/image/image_service.dart';
 import 'package:yuan/service/ledger/az_asset_loan_service.dart';
@@ -182,7 +183,10 @@ class Services {
       refreshAccounts: () => accountController.load(),
     );
 
-    return <SingleChildWidget>[
+    // ── 5. 启动期契约校验（第 2 / 6 项）───────────────────────────
+    // uow 唯一性 + Provider 注册一致性：debug 下直接抛，release 只上报。
+    // 描述符由装配点如实填写（Flutter 禁用 dart:mirrors，显式最可靠）。
+    final list = <SingleChildWidget>[
       // 组件库全局配置：注入后 AppConfig.of/watch 生效，
       // 「减少动效 / 默认控件尺寸 / 一键禁用」成为可运行时调整的全局能力。
       // 放在 svc 列表里而不是 main.dart，装配点仍只有这一处。
@@ -210,5 +214,41 @@ class Services {
       Provider<AzAssetLoanService>.value(value: azLoan),
       Provider<AzPhysicalTradeService>.value(value: azPhysicalTrade),
     ];
+
+    checkStartupContracts(
+      uow,
+      <ServiceInstance>[
+        ServiceInstance(UserController, userController, uow: userController.uow),
+        ServiceInstance(CategoryController, categoryController,
+            uow: categoryController.uow),
+        ServiceInstance(AccountController, accountController,
+            uow: accountController.uow),
+        ServiceInstance(SavingsAccountController, savings,
+            uow: savings.uowForCheck),
+        ServiceInstance(CreditCardAccountController, credit,
+            uow: credit.uowForCheck),
+        ServiceInstance(AzController, azController, name: 'AzController(无uow注入)'),
+        ServiceInstance(AzWriteController, azWrite, uow: azWrite.uow),
+        ServiceInstance(AzAssetLoanService, azLoan, uow: azLoan.uow),
+        ServiceInstance(AzPhysicalTradeService, azPhysicalTrade,
+            uow: azPhysicalTrade.uow),
+        ServiceInstance(AzOtherInvestService, azOtherInvest,
+            uow: azOtherInvest.uow),
+        ServiceInstance(AzStockTradeService, azStockTrade,
+            uow: azStockTrade.uow),
+        ServiceInstance(AzFundTradeService, azFundTrade,
+            uow: azFundTrade.uow),
+        ServiceInstance(AzRepaymentService, azRepayment,
+            uow: azRepayment.uow),
+        ServiceInstance(UnitOfWork, uow, name: 'uow(装配点)'),
+        ServiceInstance(AccountLedger, accountLedger, name: 'accountLedger'),
+        ServiceInstance(LifecycleService, lifecycle, name: 'lifecycle'),
+        ServiceInstance(UniquenessService, uniqueness, name: 'uniqueness'),
+        ServiceInstance(QueryFacade, queries, name: 'queries'),
+        ServiceInstance(ImageTransaction, imageTx, name: 'imageTx'),
+      ],
+      list,
+    );
+    return list;
   }
 }
