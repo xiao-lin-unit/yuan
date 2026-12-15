@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/foundation.dart' show kDebugMode, FlutterError, FlutterErrorDetails, ErrorDescription;
 import 'package:provider/single_child_widget.dart';
 import 'package:yuan/service/core/unit_of_work.dart';
 

@@ -10,6 +10,7 @@ import 'package:yuan/screens/ledger/widgets/az_cards.dart';
 import 'package:yuan/styles/app_typography.dart';
 import 'package:yuan/styles/spec/app_spec.dart';
 import 'package:yuan/utils/money_format.dart';
+import 'package:yuan/database/ledger/az_entry_type.dart';
 
 /// A7~A11 交易记录表名，五类共用。
 /// 【所属模块】screens/ledger/asset_detail · A7~A11 共用
@@ -39,6 +40,7 @@ IconData _kindIcon(AzTradeKind kind) => switch (kind) {
 /// 【使用限制】纯内存派生；kinds 必须由类型策略给；兜底行只是展示，不生成账户流水。
 /// 【入参与结果】收 ctx / 允许的动作 / 次表初始金额列名；返回 List<AzTradeRow>。
 /// 【异常与调用方处理】不抛异常；缺次表或金额为 0 时不补兜底行。
+///   兜底行来源标记为 [AzEntryType.opening]（期初事实），与真实交易动作区分。
 List<AzTradeRow> azPhysicalTradeRows(
   AzAssetDetailContext ctx,
   List<AzTradeKind> kinds,
@@ -79,7 +81,7 @@ List<AzTradeRow> azPhysicalTradeRows(
         at: start,
         kind: AzTradeKind.buy,
         title: '新增录入 · ${MoneyFormat.yuan(initial)}',
-        subtitle: '初始买入',
+        subtitle: AzEntryType.openingLabel,
         amountText: '−${MoneyFormat.yuan(initial)}',
         icon: AppIcons.add,
         positive: false,

@@ -1,3 +1,4 @@
+import 'package:yuan/database/ledger/az_entry_type.dart';
 
 /// 字段输入种类：金额一律按 TEXT 十进制字符串存，界面按文本录入。
 /// 【所属模块】database/ledger · 资债元数据
@@ -360,6 +361,7 @@ class AzSchema {
       const AzColumn('asset_id', '关联资产 id', 'INTEGER', required: true, kind: AzInputKind.integer),
       const AzColumn('sub_asset_id', '关联次表 id', 'INTEGER', required: true, kind: AzInputKind.integer),
       const AzColumn('kind', '记录类型', 'TEXT', required: true, kind: AzInputKind.choice, options: const <String>['buy', 'sell', 'income']),
+      const AzColumn('entry_type', '记录来源', 'TEXT', required: true, kind: AzInputKind.choice, options: AzEntryType.all),
       const AzColumn('amount', '金额', 'TEXT', required: true, kind: AzInputKind.money),
       const AzColumn('occurred_at', '发生日', 'INTEGER', required: true, kind: AzInputKind.integer),
       const AzColumn('period', '收益周期', 'TEXT', required: false, kind: AzInputKind.text),
@@ -614,6 +616,7 @@ class AzSchema {
       const AzColumn('asset_id', '关联资产 id', 'INTEGER', required: true, kind: AzInputKind.integer),
       const AzColumn('asset_class', '资产类型', 'TEXT', required: true, kind: AzInputKind.choice, options: const <String>['A7', 'A8', 'A9', 'A10', 'A11']),
       const AzColumn('kind', '记录类型', 'TEXT', required: true, kind: AzInputKind.choice, options: const <String>['buy', 'sell', 'rent']),
+      const AzColumn('entry_type', '记录来源', 'TEXT', required: true, kind: AzInputKind.choice, options: AzEntryType.all),
       const AzColumn('amount', '金额', 'TEXT', required: true, kind: AzInputKind.money),
       const AzColumn('occurred_at', '发生日', 'INTEGER', required: true, kind: AzInputKind.integer),
       const AzColumn('period', '出租期间', 'TEXT', required: false, kind: AzInputKind.text),

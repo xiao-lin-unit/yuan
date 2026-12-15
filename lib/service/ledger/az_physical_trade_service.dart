@@ -1,3 +1,4 @@
+import 'package:yuan/database/ledger/az_entry_type.dart';
 import 'package:sqflite/sqflite.dart';
 
 import 'package:yuan/database/account/account_db.dart';
@@ -94,6 +95,7 @@ class AzPhysicalTradeService {
             'asset_id': assetId,
             'asset_class': rows.assetClass,
             'kind': kind,
+            'entry_type': AzEntryType.trade,
             'amount': _fmt(effectiveAmount, 2),
             'occurred_at': at.millisecondsSinceEpoch,
             'account_id': accountId,

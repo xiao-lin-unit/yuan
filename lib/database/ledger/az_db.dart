@@ -319,6 +319,7 @@ class AzDb implements DbModule {
   asset_id        INTEGER NOT NULL,  -- → az_assets.id
   sub_asset_id    INTEGER NOT NULL,  -- → az_asset_other_invest.id
   kind            TEXT    NOT NULL,  -- buy / sell / income；A6 卖出即资金取回，不另设提现
+  entry_type      TEXT    NOT NULL DEFAULT 'trade',  -- opening 期初 / backlog 补录 / trade 交易 / derived 派生；见 AzEntryType
   amount          TEXT    NOT NULL CHECK (CAST(amount AS REAL) > 0),
   occurred_at     INTEGER NOT NULL,  -- 业务发生日；收益记录取周期末
   period          TEXT,  -- 收益记录专属：周期起止，如 2026-12-11~2027-01-11
@@ -330,7 +331,11 @@ class AzDb implements DbModule {
   revision        INTEGER NOT NULL DEFAULT 1
 );''');
     await db.execute('''CREATE INDEX IF NOT EXISTS idx_az_other_invest_record
-  ON az_asset_other_invest_record (asset_id, occurred_at);''');
+  ON az_asset_other_invest_record (asset_id, occurred_at);
+CREATE INDEX IF NOT EXISTS idx_az_asset_trade_record_src
+  ON az_asset_trade_record (asset_id, entry_type, kind);
+CREATE INDEX IF NOT EXISTS idx_az_other_invest_record_src
+  ON az_asset_other_invest_record (asset_id, entry_type, kind, state);''');
     await db.execute('''CREATE TABLE IF NOT EXISTS az_asset_property (
   id                  INTEGER PRIMARY KEY AUTOINCREMENT,
   asset_id            INTEGER NOT NULL UNIQUE,
@@ -614,6 +619,7 @@ CREATE INDEX IF NOT EXISTS idx_az_liability_installment_repay_due
   asset_id        INTEGER NOT NULL,  -- → az_assets.id
   asset_class     TEXT    NOT NULL,  -- A7~A11；冗余登记，便于按类核对记录归属
   kind            TEXT    NOT NULL,  -- buy / sell / rent
+  entry_type      TEXT    NOT NULL DEFAULT 'trade',  -- opening 期初 / backlog 补录 / trade 交易 / derived 派生；见 AzEntryType
   amount          TEXT    NOT NULL CHECK (CAST(amount AS REAL) > 0),
   occurred_at     INTEGER NOT NULL,  -- 业务发生日
   period          TEXT,  -- 出租期间，如 2026-12 / 5天；仅 rent 用

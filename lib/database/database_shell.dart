@@ -4,6 +4,7 @@ import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 import 'package:yuan/database/account/account_db.dart';
 import 'package:yuan/database/ledger/az_db.dart';
+import 'package:yuan/database/ledger/az_entry_type.dart';
 import 'package:yuan/database/db_module.dart';
 import 'package:yuan/database/category/category_db.dart';
 import 'package:yuan/database/user/user_db.dart';
@@ -44,7 +45,7 @@ class DatabaseService {
   static const _dbName = 'yuan.db';
 
   /// 发布基线：所有表由 `_onCreate` 一次建齐，之后每个版本只追加迁移。
-  static const _dbVersion = 6;
+  static const _dbVersion = 7;
   Database? _db;
 
   /// 全新安装的**唯一 Schema 清单**。新增模块只需登记在这里，
@@ -105,6 +106,9 @@ class DatabaseService {
   /// 全部语句 IF NOT EXISTS，只补建缺失表，不重建已有表。
   /// v4→v5：A6 取消独立「提现」，历史 withdraw 记录按业务含义订正为 sell，
   /// 金额与资金流水不变，避免旧库市值因不识别旧 kind 而虚高。
+  /// v6→v7：两张记录表补 entry_type（记录来源：期初 / 补录 / 交易 / 派生）。
+  ///   SQLite 不能就地改 CHECK 枚举，这里只加列，取值由 AzEntryType 常量约束；
+  ///   历史行靠 DEFAULT 落 trade（交易动作），全新安装走 _onCreate 已含新列。
   /// v5→v6：新增 A7~A11 通用历史记录表；复用 AzDb.onCreate 的 IF NOT EXISTS
   /// 幂等补建，只补缺失表，不重建已有表、不丢数据。
   Future<void> _onUpgrade(Database db, int oldV, int newV) async {
@@ -143,6 +147,24 @@ class DatabaseService {
     if (oldV < 6) {
       await db.transaction((Transaction txn) async {
         await AzDb().onCreate(txn);
+      });
+    }
+    if (oldV < 7) {
+      await db.transaction((Transaction txn) async {
+        for (final String t in const <String>[
+          AzDb.az_asset_trade_record,
+          AzDb.az_asset_other_invest_record,
+        ]) {
+          await txn.execute('ALTER TABLE $t ADD COLUMN entry_type TEXT NOT NULL '
+              "DEFAULT '${AzEntryType.trade}'");
+        }
+        await txn.execute(
+            'CREATE INDEX IF NOT EXISTS idx_az_asset_trade_record_src '
+            'ON ${AzDb.az_asset_trade_record} (asset_id, entry_type, kind)');
+        await txn.execute(
+            'CREATE INDEX IF NOT EXISTS idx_az_other_invest_record_src '
+            'ON ${AzDb.az_asset_other_invest_record} '
+            '(asset_id, entry_type, kind, state)');
       });
     }
   }

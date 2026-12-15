@@ -1,3 +1,4 @@
+import 'package:yuan/database/ledger/az_entry_type.dart';
 import 'package:sqflite/sqflite.dart';
 
 import 'package:yuan/database/account/account_db.dart';
@@ -451,6 +452,7 @@ class AzOtherInvestService {
         'asset_id': rows.assetId,
         'sub_asset_id': _num(rows.sub['id']).toInt(),
         'kind': kind.dbValue,
+        'entry_type': AzEntryType.trade,
         'amount': _fmt(amount, 2),
         'occurred_at': at.millisecondsSinceEpoch,
         'period': null,
