@@ -79,7 +79,7 @@ class AzController extends ChangeNotifier {
 /// 【实现功能】新增 / 修改 / 删除一条资产或负债，主表与对应次表在唯一事务里一起写；支持 chargeAccount 类型的新增同事务写账户出账；还款动作提供 markRepayPaidIn 供跨模块编排服务调用。
 /// 【使用限制】页面不得直接调 AzDao 写方法；所有写必须经本类并放进 UnitOfWork.run；不得自建事务、不得在事务 body 内调 AzController.load。
 /// 【入参与结果】构造收 db / dao / catalog / uow / lifecycle / uniqueness / 可选 ledger 与 refreshAccounts（装配点各建一份实例）；createEntry 收类型、两份字段 Map 与可选 debitFromAccount，返回新主表 id；removeEntry / setArchived 返回 `Future<void>`。
-/// 【异常与调用方处理】类型未登记抛 ArgumentError；名字重复由 UniquenessService 抛 StateError；任一 SQL 失败整体回滚并原样上抛；调用方必须自行 try/catch 提示用户并保持旧快照。
+/// 【异常与调用方处理】类型未登记抛 ArgumentError；负债重名由 UniquenessService 抛 ArgumentError、股票 / 基金同编码抛 StateError；任一 SQL 失败整体回滚并原样上抛；调用方必须自行 try/catch 提示用户并保持旧快照。
 class AzWriteController {
   AzWriteController(
     this.db,
@@ -342,10 +342,10 @@ class AzWriteController {
   }
 
   /// 【所属模块】service/ledger · 资债写入口
-  /// 【实现功能】新增一条资产 / 负债：同事务写主表 + 对应次表，先查名字唯一；股票按「新买入 / 补录」模式算成本价与总成本并落一条买入批次；debitFromAccount=true 时再同事务写一条账户 asset_buy 出账流水（账户列可在主表或次表、种类按策略校验），提交后刷新两侧快照。
+  /// 【实现功能】新增一条资产 / 负债：同事务写主表 + 对应次表；资产不按名称查重，股票 / 基金按「同类型 + 同编码」查重，负债按名称唯一；股票按「新买入 / 补录」模式算成本价与总成本并落一条买入批次；debitFromAccount=true 时再同事务写一条账户 asset_buy 出账流水（账户列可在主表或次表、种类按策略校验），提交后刷新两侧快照。
   /// 【使用限制】必须在 uow.run 内完成全部写；spec 必须来自 AzSchema；mainValues 的 name 必填；次表外键由本方法补，表单不得传；debitFromAccount 只允许 chargeAccount=true 的类型在新建时传 true，编辑不得重扣。
   /// 【入参与结果】收 spec / mainValues / subValues / 可选 debitFromAccount；返回 `Future<int>` 新主表 id，调用方必须 await；返回时事务已提交且两侧快照已刷新。
-  /// 【异常与调用方处理】spec 未登记抛 ArgumentError；重名抛 StateError；扣款但没绑定账户 / 账户不是可用投资账户 / 金额<=0 抛 ArgumentError；任一步 SQL 失败整体回滚（主表、次表、账户流水一起撤销）；调用方需自行 try/catch 提示用户，不得用返回值跳转详情前不判异常。
+  /// 【异常与调用方处理】spec 未登记抛 ArgumentError；负债重名抛 ArgumentError、股票 / 基金同编码抛 StateError；扣款但没绑定账户 / 账户不是可用投资账户 / 金额<=0 抛 ArgumentError；任一步 SQL 失败整体回滚（主表、次表、账户流水一起撤销）；调用方需自行 try/catch 提示用户，不得用返回值跳转详情前不判异常。
   Future<int> createEntry(
     AzTypeSpec spec,
     Map<String, Object?> mainValues,
@@ -361,7 +361,12 @@ class AzWriteController {
     int debitAccountId = 0;
     await uow.run(
       (DatabaseExecutor txn) async {
-        await uniqueness.assertUnique(txn, kind, name: name);
+        // 【查重口径】资产侧不按名称查重（房产 / 车辆等同名是合理事实），
+        // 只有股票 / 基金按「同类型 + 同编码」查重，见下方 _assertCodeUniqueIn；
+        // 负债侧仍保持名称唯一，避免同一笔欠款重复登记。
+        if (kind == EntityKind.liability) {
+          await uniqueness.assertUnique(txn, kind, name: name);
+        }
         // 负债侧先做业务层校验与计算列补齐：实收金额、end_date、枚举、
         // 抵押必选、期数单位都在这里收口，写库前完成（IF-Z13 / IF-Z14）。
         Map<String, Object?> effMain = mainValues;

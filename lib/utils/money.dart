@@ -59,7 +59,34 @@ abstract final class Money {
   static double yuan(String? s) => parse(s) / scale;
 
   /// double 元 → 字符串，供 toMap 落库（四舍五入到分）。
-  static String fromYuan(num v) => format((v * scale).round());
+  ///
+  /// 【为什么按十进制字面量取整，而不是 `(v * 100).round()`】
+  /// `1.005 * 100` 在 IEEE754 里是 `100.49999999999999`，直接 round 会得到
+  /// 1.00，用户看到的「四舍五入」和实际落库差一分。Dart 的 `double.toString()`
+  /// 给的是能往返的最短十进制字面量（1.005 → "1.005"），按这个字符串做
+  /// 「第三位小数 ≥5 进一」才是账面上的四舍五入。极端量级会退化成指数形式，
+  /// 此时回落到浮点换算（金额上限 10 亿元，正常不会走到）。
+  static String fromYuan(num v) {
+    if (v is double && !v.isFinite) {
+      throw ArgumentError('金额必须是有限数: $v');
+    }
+    final String s = v.toString();
+    if (s.contains('e') || s.contains('E')) {
+      return format((v * scale).round());
+    }
+    final bool neg = s.startsWith('-');
+    final String body = neg ? s.substring(1) : s;
+    final int dot = body.indexOf('.');
+    final String intPart = dot < 0 ? body : body.substring(0, dot);
+    final String frac = dot < 0 ? '' : body.substring(dot + 1);
+    final int yuanPart = int.parse(intPart);
+    final int centsPart =
+        frac.isEmpty ? 0 : int.parse(frac.padRight(2, '0').substring(0, 2));
+    // 第 3 位小数决定进位；负数按绝对值四舍五入后补符号（与 format 一致）。
+    final bool carry = frac.length > 2 && int.parse(frac[2]) >= 5;
+    final int total = yuanPart * scale + centsPart + (carry ? 1 : 0);
+    return format(neg ? -total : total);
+  }
 
   /// double 元 → 分，供 append 计算增量。
   ///

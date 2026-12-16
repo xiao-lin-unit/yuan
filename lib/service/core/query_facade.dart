@@ -148,15 +148,9 @@ class QueryFacade {
       );
 
   /// 【所属模块】service/core · 读库查询（写侧查重真源）
-  /// 【实现功能】在给定 executor 上查库判断投资类代码是否重复（空代码不查、软删不占位）。
-  /// 【使用限制】只读；仅 supportsCode=true 的实体（asset）可调用。
-  /// 【入参与结果】db / kind / code 必填；excludeId 可选。返回 `Future<bool>`，true 表示已登记。
-  /// 【异常与调用方处理】不支持代码查重的实体抛 ArgumentError；DAO 异常原样上抛。调用方需自行 try/catch 或改用 assertUnique。
-  Future<bool> codeExists(
-    DatabaseExecutor db,
-    EntityKind kind,
-    String code, {
-    int? excludeId,
-  }) =>
-      uniqueness.codeExists(db, kind, code, excludeId: excludeId);
+  /// 原因：编码列在股票 / 基金次表，主表没有 code 列，不能由 EntityKind 统一表达。
+  /// 现状：同编码判重由 AzWriteController._assertCodeUniqueIn 在事务内完成，
+  /// 表单即时提示读 AzData 快照（az_policy_form 的 _assertCodeUniqueInMemory）。
+  /// 本类只保留名称查重（账户 / 分类 / 负债）；资产不参与名称查重。
+  // 这样文档与实现一致，也避免有人误调出「主表没有 code 列」的 SQL 报错。
 }

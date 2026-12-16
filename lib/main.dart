@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
 import 'package:sqflite/sqflite.dart';
+import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
 
 import 'package:yuan/app_error_handling.dart';
 import 'package:yuan/app_locale.dart';
@@ -73,12 +75,12 @@ void main() async {
     debugPrint('⚠️ 日期本地化数据初始化失败: $e');
   }
 
-  // if (!kIsWeb) {
-  //   if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
-  //     sqfliteFfiInit();
-  //     databaseFactory = databaseFactoryFfi;
-  //   }
-  // }
+  // Web 预览：sqflite 没有 Web 实现，path_provider 也不支持 Web，
+  // 这里把 databaseFactory 换成 sqflite_common_ffi_web（IndexedDB 落 SQLite）。
+  // 桌面端的 FFI 初始化仍留待启用（sqflite_common_ffi 目前只在 dev_dependencies）。
+  if (kIsWeb) {
+    databaseFactory = databaseFactoryFfiWeb;
+  }
 
   Database? db;
 

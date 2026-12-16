@@ -20,3 +20,7 @@ android/gradle/wrapper/gradle-9.3.1-bin.zip
 flutter
 android/.kotlin
 
+devtools_options.yaml
+android/gradle/wrapper/gradle-9.9.1-all.zip
+android/gradle/wrapper/gradle-9.9.1-bin.zip
+

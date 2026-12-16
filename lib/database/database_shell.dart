@@ -1,5 +1,6 @@
 
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 import 'package:yuan/database/account/account_db.dart';
@@ -45,7 +46,7 @@ class DatabaseService {
   static const _dbName = 'yuan.db';
 
   /// 发布基线：所有表由 `_onCreate` 一次建齐，之后每个版本只追加迁移。
-  static const _dbVersion = 7;
+  static const _dbVersion = 8;
   Database? _db;
 
   /// 全新安装的**唯一 Schema 清单**。新增模块只需登记在这里，
@@ -64,7 +65,10 @@ class DatabaseService {
   }
 
   Future<Database> _open() async {
-    final dbPath = join(await getDatabasesPath(), _dbName);
+    // Web 没有文件系统：`getDatabasesPath()`（path_provider）在 Web 上不可用，
+    // 由 sqflite_common_ffi_web 用库名作为 IndexedDB 键，故只在非 Web 拼路径。
+    final String dbPath =
+        kIsWeb ? _dbName : join(await getDatabasesPath(), _dbName);
     debugPrint('📱 DB PATH = $dbPath');
     final bool exists = await databaseFactory.databaseExists(dbPath);
     debugPrint('📱 DB EXISTS = $exists');
@@ -109,6 +113,9 @@ class DatabaseService {
   /// v6→v7：两张记录表补 entry_type（记录来源：期初 / 补录 / 交易 / 派生）。
   ///   SQLite 不能就地改 CHECK 枚举，这里只加列，取值由 AzEntryType 常量约束；
   ///   历史行靠 DEFAULT 落 trade（交易动作），全新安装走 _onCreate 已含新列。
+  /// v7→v8：资产查重口径改为「只有股票 / 基金按编码查重」，
+  ///   因此撤掉 `az_assets` 的名称唯一索引，允许房产 / 车辆等同名；
+  ///   股票 / 基金的编码唯一由 AzWriteController 事务内断言保证。
   /// v5→v6：新增 A7~A11 通用历史记录表；复用 AzDb.onCreate 的 IF NOT EXISTS
   /// 幂等补建，只补缺失表，不重建已有表、不丢数据。
   Future<void> _onUpgrade(Database db, int oldV, int newV) async {
@@ -165,6 +172,13 @@ class DatabaseService {
             'CREATE INDEX IF NOT EXISTS idx_az_other_invest_record_src '
             'ON ${AzDb.az_asset_other_invest_record} '
             '(asset_id, entry_type, kind, state)');
+      });
+    }
+    if (oldV < 8) {
+      await db.transaction((Transaction txn) async {
+        // 资产不再按名称查重，撤掉旧库里的名称唯一索引（同名的房产 /
+        // 车辆 / 生意是合法数据）；编码唯一由写入口的事务内断言承担。
+        await txn.execute('DROP INDEX IF EXISTS uq_az_assets_active_name');
       });
     }
   }

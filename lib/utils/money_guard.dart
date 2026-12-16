@@ -34,7 +34,11 @@ abstract final class MoneyGuard {
     if (!isFiniteNum(v)) {
       throw ArgumentError('$field 不是合法金额（空或超出可表示范围）: $v');
     }
-    final int cents = Money.centsOf(v!);
+    // 这里必须是纯换算：Money.centsOf 转调本方法做校验，若本方法再转回
+    // Money.centsOf 就形成无限递归（任何金额换算都会栈溢出）。
+    // 取整口径与落库一致：先按十进制字面量四舍五入到分（Money.fromYuan），
+    // 再转回分，避免 1.005 这类半厘金额在「入账」和「落库」两处差一分钱。
+    final int cents = Money.parse(Money.fromYuan(v!));
     assert(
       cents.abs() <= maxAbsCents,
       '$field 超出单笔上限（分）: $cents',

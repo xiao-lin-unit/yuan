@@ -125,8 +125,9 @@ class AzDb implements DbModule {
   updated_at       INTEGER NOT NULL,
   revision         INTEGER NOT NULL DEFAULT 1
 );''');
-    await db.execute('''CREATE UNIQUE INDEX IF NOT EXISTS uq_az_assets_active_name
-  ON az_assets (book_id, name) WHERE deleted_at IS NULL;''');
+    // 【不再建名称唯一索引】资产只对股票 / 基金按编码查重，房产 / 车辆 / 生意等
+    // 同名是合理事实，库层若还锁名称唯一，会把这些合法数据挡在门外。
+    // 旧库由 DatabaseService 的 v7→v8 迁移 DROP INDEX。
     await db.execute('''CREATE INDEX IF NOT EXISTS idx_az_assets_list
   ON az_assets (book_id, deleted_at, asset_class, sort_order, id);''');
     await db.execute('''CREATE TABLE IF NOT EXISTS az_asset_loan (
@@ -332,8 +333,6 @@ class AzDb implements DbModule {
 );''');
     await db.execute('''CREATE INDEX IF NOT EXISTS idx_az_other_invest_record
   ON az_asset_other_invest_record (asset_id, occurred_at);
-CREATE INDEX IF NOT EXISTS idx_az_asset_trade_record_src
-  ON az_asset_trade_record (asset_id, entry_type, kind);
 CREATE INDEX IF NOT EXISTS idx_az_other_invest_record_src
   ON az_asset_other_invest_record (asset_id, entry_type, kind, state);''');
     await db.execute('''CREATE TABLE IF NOT EXISTS az_asset_property (
@@ -631,6 +630,10 @@ CREATE INDEX IF NOT EXISTS idx_az_liability_installment_repay_due
 );''');
     await db.execute('''CREATE INDEX IF NOT EXISTS idx_az_asset_trade_record
   ON az_asset_trade_record (asset_id, occurred_at);''');
+    // 【顺序约束】本索引依赖 az_asset_trade_record，必须放在该表 CREATE 之后；
+    // 提到前面会让全新安装的建库事务整体失败（SQLite 报 no such table）。
+    await db.execute('''CREATE INDEX IF NOT EXISTS idx_az_asset_trade_record_src
+  ON az_asset_trade_record (asset_id, entry_type, kind);''');
     await db.execute('''-- 按次表反查该笔分期的全部还款记录
 CREATE INDEX IF NOT EXISTS idx_az_liability_installment_repay_sub
   ON az_liability_installment_repay (sub_liability_id);''');
