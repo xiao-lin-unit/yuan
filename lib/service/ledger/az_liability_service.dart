@@ -98,7 +98,9 @@ class AzLiabilityService {
     if (fee > loan) throw ArgumentError('服务费不能超过贷款金额');
 
     final int hasCollateral = _int(subValues['has_collateral']);
-    if (hasCollateral == 1 && _int(subValues['link_asset_id']) <= 0) {
+    final int linkAssetId =
+        hasCollateral == 1 ? _int(subValues['link_asset_id']) : 0;
+    if (hasCollateral == 1 && linkAssetId <= 0) {
       throw ArgumentError('选择有抵押时必须指定抵押资产');
     }
 
@@ -148,6 +150,9 @@ class AzLiabilityService {
       'overdue_penalty_rate': _rate(subValues['overdue_penalty_rate']),
       'prepay_penalty_rate': _rate(subValues['prepay_penalty_rate']),
       'annual_rate': _rate(subValues['annual_rate']),
+      // 表单隐藏该字段后可能仍带出缓存值，这里在写库前最后一次收口：
+      // 「否」一律写 NULL（不指定），绝不留下上一次选过的房产 / 车辆。
+      'link_asset_id': hasCollateral == 1 ? linkAssetId : null,
     };
     if (!installmentLike) {
       final int end = _int(mainValues['end_date']);

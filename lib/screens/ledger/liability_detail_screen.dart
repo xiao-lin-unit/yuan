@@ -185,7 +185,7 @@ class LiabilityDetailScreen extends StatelessWidget {
                   ),
                   AppInfoItem(
                     label: '状态',
-                    value: status.isEmpty ? '正常' : status,
+                    value: azLiabilityStateLabel(status),
                   ),
                 ],
               ),
@@ -240,11 +240,16 @@ class LiabilityDetailScreen extends StatelessWidget {
   }) async {
     await _scanOverdue(context, row.id, isInstallment, quiet: true);
     if (!context.mounted) return;
+    // 没有自动计划（一次性 / 随借随还 / 计划被取消）时本质上是主动登记还款，
+    // 走完整动作弹层；其余「还本期」只收金额与付款账户两项。
+    final bool prepayMode = prepay || plan == null;
     final AzRepaySheetResult? result = await showAzRepaySheet(
       context,
       name: row.text('name'),
       isInstallment: isInstallment,
       suggestedAmount: dueTotal,
+      prepayMode: prepayMode,
+      title: plan == null ? '登记还款' : (prepay ? '提前还款' : '还本期'),
       defaultAccountId: row.intOf('link_account_id'),
     );
     if (result == null || !context.mounted) return;
@@ -253,9 +258,9 @@ class LiabilityDetailScreen extends StatelessWidget {
           .warning('请先到「账户」页新建一个流动资金账户，再回来还款');
       return;
     }
-    // 没有自动计划（一次性 / 随借随还 / 计划被取消）时一律走 user 主动还款，
-    // 否则 markPlanPaidIn 会因找不到 plan 抛错、还款永远办不成。
-    final bool usePrepay = result.prepay || plan == null;
+    // 入口决定路径，不再由弹层里的开关反过来覆盖：还本期直达 IF-Z16，
+    // 提前还款与无计划登记直达 IF-Z17 / IF-Z18。
+    final bool usePrepay = prepayMode;
     try {
       final AzRepaymentService service = context.read<AzRepaymentService>();
       AzRepayOutcome outcome;

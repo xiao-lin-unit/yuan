@@ -24,15 +24,23 @@ List<SheetFormItem> _policyItems(
   required AzEntryMode? mode,
   required bool debitModeOn,
   required ValueChanged<bool> onDebitChanged,
+  required Map<String, bool> toggleValues,
+  required void Function(String key, bool value) onToggleChanged,
 }) {
   final List<SheetFormItem> items = <SheetFormItem>[];
   // 备注是次要内容，统一放最后，与账户侧表单「先主后次」同一口径；
   // 策略里 note 的登记顺序不动，只在渲染时排到当前模式可见字段末尾。
+  // 条件显隐与值收集共用一份判据：声明了 visibleWhenToggle 的字段，
+  // 只在那个 toggle 为「是」时进表单；关闭时连草稿都不写，杜绝缓存旧值。
+  bool fieldVisible(AzFieldSpec f) =>
+      f.showsIn(mode) &&
+      (f.visibleWhenToggle == null ||
+          (toggleValues[f.visibleWhenToggle] ?? false));
   final List<AzFieldSpec> visible = <AzFieldSpec>[
     for (final AzFieldSpec f in policy.fields)
-      if (f.showsIn(mode) && f.column != 'note') f,
+      if (fieldVisible(f) && f.column != 'note') f,
     for (final AzFieldSpec f in policy.fields)
-      if (f.showsIn(mode) && f.column == 'note') f,
+      if (fieldVisible(f) && f.column == 'note') f,
   ];
   // 历史补录（股票 / 基金不扣款）时起始日期就是实际入手日，必须填；
   // 其余情形按创建默认当天，选填。文案与必填都由这一个判断收口。
@@ -80,6 +88,7 @@ List<SheetFormItem> _policyItems(
           label: label,
           isRequired: fieldRequired,
           initialValue: initial == true,
+          onChanged: (bool v) => onToggleChanged(f.column, v),
         ));
         break;
       case AzFieldKind.choice:
@@ -341,6 +350,12 @@ AzEntryDraft _collectPolicy(
   // 只收集当前模式下真正出现过的字段；没显示的列不写，DDL DEFAULT 生效。
   for (final AzFieldSpec f in policy.fields) {
     if (!f.showsIn(mode)) continue;
+    // 与 _policyItems 同一判据：依赖的 toggle 未开启时，该列根本不进 draft。
+    // 例：是否有抵押 = 否 → link_asset_id 不写，DDL 可空列落 NULL（不指定）。
+    if (f.visibleWhenToggle != null &&
+        !values.flag(f.visibleWhenToggle!)) {
+      continue;
+    }
     final Map<String, Object?> target = f.onMain ? main : sub;
     final Object? raw = values.raw(f.column);
     final String text = values.text(f.column).trim();

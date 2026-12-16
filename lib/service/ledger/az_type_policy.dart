@@ -69,6 +69,7 @@ class AzFieldSpec {
     this.emptyAsNull = false,
     this.virtual = false,
     this.modes,
+    this.visibleWhenToggle,
   });
 
   final String column;
@@ -96,6 +97,14 @@ class AzFieldSpec {
 
   /// 只在列出的模式下出现；null 表示两种模式都显示（也是编辑时的行为）。
   final Set<AzEntryMode>? modes;
+
+  /// 仅当同一表单里该 toggle 列的值为「是」时才出现。
+  /// 【所属模块】service/core · 资债类型策略
+  /// 【实现功能】声明字段的条件显隐依赖；渲染与值收集两处共用同一份声明，保证隐藏字段不入 draft。
+  /// 【使用限制】必须是同一次表 / 主表里 `AzFieldKind.toggle` 的列；纯数据，不写库。
+  /// 【入参与结果】构造传列名；消费方只读。
+  /// 【异常与调用方处理】不抛异常；指错列名时该字段恒不显示（由表单自检兜底）。
+  final String? visibleWhenToggle;
 
   bool showsIn(AzEntryMode? mode) =>
       mode == null || modes == null || modes!.contains(mode);
@@ -1219,7 +1228,6 @@ class AzTypePolicies {
     infoColumns: <String>[
       'loan_amount',
       'service_fee',
-      'opening_paid_terms',
       'opening_repaid_total',
       'opening_repaid_principal',
       'repay_method',
@@ -1285,13 +1293,8 @@ class AzTypePolicies {
       // 期初快照只在新增时出现：负债策略没有 buyMode，编辑时 az_entry_sheet
       // 传 AzEntryMode.newBuy，modes={backfill} 的字段随之隐藏，避免改了
       // 期初值却不重算 paid_terms / remaining_principal 的双真源。
-      AzFieldSpec(
-        column: 'opening_paid_terms',
-        label: '上线前已还期数',
-        kind: AzFieldKind.integer,
-        defaultValue: '0',
-        modes: <AzEntryMode>{AzEntryMode.backfill},
-      ),
+      // 顺序按「金额一组、期数一组」：已还总额 / 已还本金紧跟合同本金，
+      // 上线前已还期数紧挨总期数，不让用户在一堆数字里来回找。
       AzFieldSpec(
         column: 'opening_repaid_total',
         label: '上线前已还总额',
@@ -1330,6 +1333,13 @@ class AzTypePolicies {
         kind: AzFieldKind.integer,
       ),
       AzFieldSpec(
+        column: 'opening_paid_terms',
+        label: '上线前已还期数',
+        kind: AzFieldKind.integer,
+        defaultValue: '0',
+        modes: <AzEntryMode>{AzEntryMode.backfill},
+      ),
+      AzFieldSpec(
         column: 'term_unit',
         label: '期数单位',
         kind: AzFieldKind.choice,
@@ -1357,11 +1367,13 @@ class AzTypePolicies {
         kind: AzFieldKind.toggle,
         defaultValue: '0',
       ),
+      // 选「否」时整个字段不渲染、不收集，link_asset_id 落 NULL（不指定）。
       AzFieldSpec(
         column: 'link_asset_id',
         label: '抵押资产',
         kind: AzFieldKind.asset,
         assetKinds: <String>{'A7', 'A8'},
+        visibleWhenToggle: 'has_collateral',
       ),
     ],
   );

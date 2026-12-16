@@ -565,6 +565,17 @@ class AzWriteController {
             sub: effSub,
             main: effMain,
           );
+          // 新增时总亏损不能停在 DDL 默认的 0：期初已还总额 − 期初已还本金
+          // 是上线前已经发生的利息 / 费用，加服务费即这笔债当前的亏损。
+          // 与还款动作共用同一个 recomputeTotalLossIn，任意时点口径一致。
+          await dao.update(txn, spec.mainTable, newId, <String, Object?>{
+            'total_loss': await liability.recomputeTotalLossIn(
+              txn,
+              liabilityId: newId,
+              isInstallment: isInstallment,
+            ),
+            'updated_at': DateTime.now().millisecondsSinceEpoch,
+          });
           if (!isInstallment) {
             final int assetId = int.tryParse(
                     (effSub['link_asset_id'] ?? '').toString()) ??

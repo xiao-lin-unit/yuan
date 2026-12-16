@@ -326,11 +326,3 @@ String? _maxQty(String v, double max) {
   }
   return null;
 }
-
-
-/// 还款动作弹层：常规还本期 / 主动提前还款 / 分期提前结清共用一张表。
-/// 【所属模块】screens/ledger · 还款弹层
-/// 【实现功能】带出当期应还额作默认金额，收集实还金额与全部动作开关，取消返回 null。
-/// 【使用限制】只收集动作输入，不做金额拆分、不判断该不该收违约金；结清规则五值由业务层校验。
-/// 【入参与结果】收 context / 名称 / 是否分期 / 建议金额 / 主表已绑定账户 id；返回 Future<AzRepaySheetResult?>，调用方必须判 null 与 mounted。
-/// 【异常与调用方处理】不抛异常；无可用账户时 repayAccountId 为 null，调用方须提示先建账户；写库异常由 AzRepaymentService 上抛。

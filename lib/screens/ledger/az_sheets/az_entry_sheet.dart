@@ -206,11 +206,21 @@ class _AzEntryFormBody extends StatefulWidget {
 
 class _AzEntryFormBodyState extends State<_AzEntryFormBody> {
   late bool _debitModeOn;
+  late Map<String, bool> _toggleValues;
 
   @override
   void initState() {
     super.initState();
     _debitModeOn = widget.policy.debitDefaultOn;
+    // 条件显隐字段依赖的 toggle 初值：编辑时从已有记录带出，新建取策略默认值。
+    _toggleValues = <String, bool>{
+      for (final AzFieldSpec f in widget.policy.fields)
+        if (f.kind == AzFieldKind.toggle &&
+            widget.policy.fields.any((AzFieldSpec g) =>
+                g.visibleWhenToggle == f.column))
+          f.column: _initialOf(f, f.onMain ? widget.main : widget.sub,
+                  widget.policy) == true,
+    };
   }
 
   @override
@@ -233,6 +243,9 @@ class _AzEntryFormBodyState extends State<_AzEntryFormBody> {
         mode: mode,
         debitModeOn: _debitModeOn,
         onDebitChanged: (bool v) => setState(() => _debitModeOn = v),
+        toggleValues: _toggleValues,
+        onToggleChanged: (String key, bool v) =>
+            setState(() => _toggleValues[key] = v),
       ),
       onSubmit: widget.onSubmit,
     );

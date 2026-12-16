@@ -39,11 +39,19 @@ String azLiabilityDateLabel(int ms) {
   return '${d.year}-$m-$day';
 }
 
+/// 还款附表 state 与主表 status 共用一套中文标签，界面不摆英文 code。
+/// 【所属模块】screens/ledger/liability_detail · 共享
+/// 【实现功能】把 pending / overdue / paid / cancelled / normal / settled 映射成中文，未登记值原样兜底。
+/// 【使用限制】纯字符串映射；不读库、不写库。
+/// 【入参与结果】收状态 code；返回中文标签。
+/// 【异常与调用方处理】不抛异常。
 String azLiabilityStateLabel(String state) => switch (state) {
       'pending' => '待还',
       'overdue' => '逾期',
       'paid' => '已还',
       'cancelled' => '已取消',
+      'normal' => '正常',
+      'settled' => '已结清',
       _ => state.isEmpty ? '—' : state,
     };
 

@@ -5,7 +5,9 @@ import 'package:sqflite/sqflite.dart';
 
 import 'package:yuan/database/ledger/az_db.dart';
 import 'package:yuan/database/ledger/az_dao.dart';
+import 'package:yuan/screens/ledger/liability_detail/az_liability_detail_shared.dart';
 import 'package:yuan/service/ledger/az_liability_service.dart';
+import 'package:yuan/service/ledger/az_type_policy.dart';
 
 import '../support/db_harness.dart';
 
@@ -258,4 +260,141 @@ void main() {
     // 分期仍走逐项累加，本轮不套新恒等式。
     expect(service.contains('分期本轮不动'), isTrue);
   });
+  test('字段顺序：金额一组、期数一组，不把期初三项拆散', () {
+    final AzTypePolicy policy = AzTypePolicies.of('贷款');
+    final List<String> cols = policy.fields
+        .map((AzFieldSpec f) => f.column)
+        .toList(growable: false);
+    int idx(String c) => cols.indexOf(c);
+    // 已还总额 / 已还本金紧贴合同本金与服务费。
+    expect(idx('opening_repaid_total'), idx('loan_amount') + 2);
+    expect(idx('opening_repaid_principal'), idx('loan_amount') + 3);
+    // 上线前已还期数紧挨总期数。
+    expect(idx('opening_paid_terms'), idx('total_terms') + 1);
+    // 抵押资产紧跟是否有抵押。
+    expect(idx('link_asset_id'), idx('has_collateral') + 1);
+    // 详情专属信息的顺序也按同一组收敛。
+    expect(policy.infoColumns.indexOf('opening_repaid_total'),
+        policy.infoColumns.indexOf('loan_amount') + 2);
+  });
+
+  test('抵押资产条件显隐：声明、渲染判据、收集判据三处同源', () {
+    final AzTypePolicy policy = AzTypePolicies.of('贷款');
+    final AzFieldSpec link = policy.fields.firstWhere(
+        (AzFieldSpec f) => f.column == 'link_asset_id');
+    expect(link.visibleWhenToggle, 'has_collateral');
+    final AzFieldSpec toggle = policy.fields.firstWhere(
+        (AzFieldSpec f) => f.column == 'has_collateral');
+    expect(toggle.kind, AzFieldKind.toggle);
+
+    final String form = File('lib/screens/ledger/az_sheets/az_policy_form.dart')
+        .readAsStringSync();
+    expect(form.contains('f.visibleWhenToggle == null'), isTrue,
+        reason: '渲染按声明过滤');
+    expect(form.contains("!values.flag(f.visibleWhenToggle!)"), isTrue,
+        reason: '收集按同一声明过滤，隐藏项不进 draft');
+    final String body = File('lib/screens/ledger/az_sheets/az_entry_sheet.dart')
+        .readAsStringSync();
+    expect(body.contains('_toggleValues'), isTrue,
+        reason: '开关变化要重建表单项');
+  });
+
+  test('normalizeLoan：选「否」时即便带出缓存资产 id 也强制不指定', () {
+    final Map<String, Object?> normalized = liability.normalizeLoan(
+        loanMain(),
+        <String, Object?>{
+          ...loanSub(),
+          'has_collateral': 0,
+          'link_asset_id': 42, // 模拟上一次勾选残留的缓存值
+        });
+    final Map<String, Object?> sub =
+        normalized['sub']! as Map<String, Object?>;
+    expect(sub['link_asset_id'], isNull,
+        reason: '是否抵押=否 → 抵押资产一律 NULL（不指定）');
+    // 选「是」且给出资产时原样保留；选「是」不给资产仍拦下。
+    final Map<String, Object?> yes = (liability.normalizeLoan(
+        loanMain(),
+        <String, Object?>{
+          ...loanSub(),
+          'has_collateral': 1,
+          'link_asset_id': 42,
+        })['sub']! as Map<String, Object?>);
+    expect(yes['link_asset_id'], 42);
+    expect(
+        () => liability.normalizeLoan(
+            loanMain(), <String, Object?>{
+              ...loanSub(),
+              'has_collateral': 1,
+              'link_asset_id': 0,
+            }),
+        throwsArgumentError);
+  });
+
+  test('主表状态中文：normal / settled 不再摆给用户', () {
+    expect(azLiabilityStateLabel('normal'), '正常');
+    expect(azLiabilityStateLabel('settled'), '已结清');
+    expect(azLiabilityStateLabel('overdue'), '逾期');
+    final String screen =
+        File('lib/screens/ledger/liability_detail_screen.dart')
+            .readAsStringSync();
+    expect(screen.contains("value: azLiabilityStateLabel(status)"), isTrue);
+    expect(screen.contains("status.isEmpty ? '正常' : status"), isFalse);
+  });
+
+  test('新建时按同一恒等式写回 total_loss（等价 SQL 实跑）', () async {
+    // 复现 createEntry 的顺序：主表 insert（total_loss 默认 0）→ 次表 insert
+    // → 首条 pending → 同事务按恒等式 update 主表。
+    final int now = DateTime.now().millisecondsSinceEpoch;
+    final int id = await db.insert(AzDb.az_liabilities, <String, Object?>{
+      'book_id': 'default', 'liability_type': '贷款', 'name': '房贷',
+      'created_at': now, 'updated_at': now,
+    });
+    expect((await db.query(AzDb.az_liabilities,
+        where: 'id = ?', whereArgs: <Object?>[id])).first['total_loss'], '0');
+    await db.insert(AzDb.az_liability_loan, <String, Object?>{
+      'liability_id': id, 'loan_amount': '10000', 'service_fee': '200',
+      'actual_received_amount': '9800', 'remaining_principal': '7000',
+      'repay_method': 'equal_installment', 'annual_rate': 0.06,
+      'total_terms': 36, 'term_unit': 'month', 'repay_day': 15,
+      'paid_terms': 12,
+      'opening_paid_terms': 12,
+      'opening_repaid_total': '4200',
+      'opening_repaid_principal': '3000',
+      'has_collateral': 0, 'link_asset_id': null,
+      'overdue_penalty_rate': 0, 'prepay_penalty_rate': 0,
+      'created_at': now, 'updated_at': now,
+    });
+    await db.transaction((Transaction txn) async {
+      final String value = await liability.recomputeTotalLossIn(txn,
+          liabilityId: id, isInstallment: false);
+      await txn.update(AzDb.az_liabilities, <String, Object?>{
+        'total_loss': value, 'updated_at': now,
+      }, where: 'id = ?', whereArgs: <Object?>[id]);
+    });
+    final Map<String, Object?> row = (await db.query(AzDb.az_liabilities,
+        where: 'id = ?', whereArgs: <Object?>[id])).first;
+    expect(row['total_loss'], '1400.00',
+        reason: '4200 已还 + 200 服务费 − 3000 已还本金 = 1400，不能再是 0');
+    final String controller =
+        File('lib/service/ledger/az_controller.dart').readAsStringSync();
+    expect(controller.contains("'total_loss': await liability.recomputeTotalLossIn"),
+        isTrue);
+  });
+
+  test('还本期与提前还款两张表：简化形态不含动作开关', () {
+    final String repay =
+        File('lib/screens/ledger/az_sheets/az_repay_sheet.dart')
+            .readAsStringSync();
+    expect(repay.contains('required bool prepayMode'), isTrue);
+    expect(repay.contains('if (prepayMode) ...<SheetFormItem>'), isTrue);
+    expect(repay.contains("key: 'prepay'"), isFalse,
+        reason: '弹层里不再有「是否是提前还款」开关，入口已决定');
+    expect(repay.contains('prepay: prepayMode'), isTrue);
+    final String screen =
+        File('lib/screens/ledger/liability_detail_screen.dart')
+            .readAsStringSync();
+    expect(screen.contains('final bool usePrepay = prepayMode;'), isTrue);
+    expect(screen.contains('result.prepay || plan == null'), isFalse);
+  });
+
 }
