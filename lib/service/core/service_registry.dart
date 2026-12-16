@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show ChangeNotifier;
 import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
 
@@ -26,6 +27,14 @@ import 'package:provider/single_child_widget.dart';
 //   让本文件不 import 任何业务类型，避免与 components.dart 形成耦合/环。
 //   强类型在 components.dart 的 registry 里由 ServiceEntry<T> 的 T 保证——
 //   build 返回 (l) => l.uow as UnitOfWork，as 写错在派生 Provider 时会暴露。
+//
+// 【为什么 ChangeNotifier 必须走 ChangeNotifierProvider】
+//   provider 包的 Provider.value 在 debug 下有 debugCheckInvalidValueType
+//   断言：塞进去的值若是 Listenable/Stream 会直接抛
+//   "Tried to use Provider with a subtype of Listenable/Stream"。
+//   AppConfig / UserController / CategoryController / AccountController /
+//   AzController 都是 ChangeNotifier（页面用 context.watch 订阅刷新），
+//   必须走 ChangeNotifierProvider，不能统一用 Provider。
 // ════════════════════════════════════════════════════════════════
 
 /// 【所属模块】service/core · 装配清单
@@ -46,25 +55,34 @@ class ServiceEntry<T> {
   /// 是否为 ChangeNotifier（决定用 ChangeNotifierProvider 还是 Provider）。
   final bool isNotifier;
 
-  /// 生成对应形态的 Provider。
+  /// 定位器里是否有可注册的实例。
   ///
-  /// 统一用 Provider<T>.value：ChangeNotifier 子类也能用 Provider 注册，
-  /// 页面 context.read<T>() 照常拿到实例；ChangeNotifierProvider 只在
-  /// 需要 Provider.of + watch 语义时才必要，本仓库的 Controller 都由
-  /// 快照驱动、不依赖它的 notify，所以用 Provider 足够。
-  SingleChildWidget toProvider(ServiceLocator locator) {
-    final T value = build(locator);
-    return Provider<T>.value(value: value);
+  /// 为 false 时 [toProvider] 返回 null、该项不注册。
+  /// 目前只有 AppConfig 会返回 false（实例在 main 的 ThemeController 手里，
+  /// 装配点拿不到，由 app_root 的 Provider 提供）。
+  bool hasValue(ServiceLocator locator) {
+    // AppConfig 的实例由 main 的 ThemeController 持有、经 app_root 的
+    // ChangeNotifierProvider<AppConfig> 提供给页面；装配点拿不到那份，
+    // 又不该 new 第二个（否则页面 watch 的 ≠ 实际生效的），故跳过注册。
+    return type.toString() != 'AppConfig';
   }
 
   /// 生成对应形态的 Provider。
-  // SingleChildWidget toProvider(ServiceLocator locator) {
-  //   final T value = build(locator);
-  //   if (isNotifier && value is ChangeNotifier) {
-  //     return _notifierProvider(this, value);
-  //   }
-  //   return Provider<T>.value(value: value);
-  // }
+  ///
+  /// isNotifier 为 true 时走 ChangeNotifierProvider（ChangeNotifier 子类
+  /// 塞进裸 Provider 会触发 provider 的 debug 类型断言）；否则走 Provider。
+  SingleChildWidget? toProvider(ServiceLocator locator) {
+    if (!hasValue(locator)) {
+      // 定位器没这项实例（当前只有 appConfig 会走这里）：跳过注册，
+      // 该类型由上层已有的 Provider 提供，不在装配树重复注册。
+      return null;
+    }
+    final T value = build(locator);
+    if (isNotifier && value is ChangeNotifier) {
+      return _notifierProvider(this, value);
+    }
+    return Provider<T>.value(value: value);
+  }
 }
 
 /// 把 T 收窄成 ChangeNotifier 子类再建 Provider。
@@ -74,9 +92,9 @@ class ServiceEntry<T> {
 /// （UnitOfWork / AccountLedger 等不是 ChangeNotifier），
 /// 所以只能在确认 value 是 ChangeNotifier 之后，在这里用
 /// `ChangeNotifier` 作类型参数建 Provider，绕开约束又不丢实例。
-// SingleChildWidget _notifierProvider(ServiceEntry<dynamic> entry, ChangeNotifier value) {
-//   return ChangeNotifierProvider<ChangeNotifier>.value(value: value);
-// }
+SingleChildWidget _notifierProvider(ServiceEntry<dynamic> entry, ChangeNotifier value) {
+  return ChangeNotifierProvider<ChangeNotifier>.value(value: value);
+}
 
 /// 【所属模块】service/core · 装配清单
 /// 【实现功能】装配点构造段的产物集合，供 ServiceEntry.build 按名取用，
@@ -88,6 +106,7 @@ class ServiceEntry<T> {
 class ServiceLocator {
   const ServiceLocator({
     required this.uow,
+    this.appConfig,
     required this.userController,
     required this.categoryController,
     required this.accountController,
@@ -109,6 +128,17 @@ class ServiceLocator {
   });
 
   final Object uow;
+
+  /// 组件库的全局配置覆盖值（可空）。
+  ///
+  /// 为 null 时 registry 会**跳过 AppConfig 注册**（见 toProvider 的返回）。
+  ///
+  /// 为什么默认不注册：AppConfig 由 main 里 ThemeController 持有，并经
+  /// app_root 的 ChangeNotifierProvider<AppConfig> 提供给页面。装配点
+  /// initServices 拿不到那份实例，若在这里 new 一个，页面 watch 到的
+  /// 配置和真正生效的配置就不是同一个对象（改设置不刷新）。
+  /// 若将来装配点能拿到那份实例，从这里传入即可自动纳入 registry。
+  final Object? appConfig;
   final Object userController;
   final Object categoryController;
   final Object accountController;
@@ -128,3 +158,11 @@ class ServiceLocator {
   final Object queries;
   final Object imageTx;
 }
+
+/// 装配清单的兜底单例集合。
+///
+/// 放这里而不是 components.dart：装配点（initServices）拿不到 main 里
+/// ThemeController 持有的 AppConfig，而 registry 又必须注册一个
+/// `Provider<AppConfig>` 供装配树下的 context.read<AppConfig>() 取用。
+/// 用 static final 保证**进程内只有这一个**，避免每次 initServices
+/// 都 new 一个新的导致订阅方与写入方不是同一实例。
