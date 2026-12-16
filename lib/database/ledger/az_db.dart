@@ -331,9 +331,12 @@ class AzDb implements DbModule {
   updated_at      INTEGER NOT NULL,
   revision        INTEGER NOT NULL DEFAULT 1
 );''');
+    // 【单语句约束】sqflite 的 execute 只保证执行一条语句（Android 端底层
+    // execSQL 遇多语句会抛错或静默只跑第一条）。拆成两次执行，避免
+    // idx_az_other_invest_record_src 在真机上没建、测试用的 ffi 却能过。
     await db.execute('''CREATE INDEX IF NOT EXISTS idx_az_other_invest_record
-  ON az_asset_other_invest_record (asset_id, occurred_at);
-CREATE INDEX IF NOT EXISTS idx_az_other_invest_record_src
+  ON az_asset_other_invest_record (asset_id, occurred_at);''');
+    await db.execute('''CREATE INDEX IF NOT EXISTS idx_az_other_invest_record_src
   ON az_asset_other_invest_record (asset_id, entry_type, kind, state);''');
     await db.execute('''CREATE TABLE IF NOT EXISTS az_asset_property (
   id                  INTEGER PRIMARY KEY AUTOINCREMENT,

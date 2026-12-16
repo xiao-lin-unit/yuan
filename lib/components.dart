@@ -182,10 +182,10 @@ class Services {
       refreshAccounts: () => accountController.load(),
     );
 
-    // ── 5. 启动期契约校验（第 2 / 6 项）───────────────────────────
-    // uow 唯一性 + Provider 注册一致性：debug 下直接抛，release 只上报。
-    // 描述符由装配点如实填写（Flutter 禁用 dart:mirrors，显式最可靠）。
+    // ── 5. 装配清单 + 启动期契约校验（第 2 / 6 项）────────────────
     // 服务定位器：把构造段产物收成一处，供清单按名取用（新增模块在此加字段）。
+    // registry 是唯一真源：Provider 列表与校验实例清单都由它派生，
+    // 装配点不再有第二份手写清单。
     final locator = ServiceLocator(
       uow: uow,
       userController: userController,
@@ -208,40 +208,66 @@ class Services {
       imageTx: imageTx,
     );
 
-    // 装配清单（唯一真源）：新增模块只加一行，Provider 注册由此派生。
-    // ChangeNotifier 用 .notifier<T>()；其余用 ServiceEntry<T>()。T 即注册键。
+    // 装配清单（唯一真源）：新增模块只加一行，Provider 注册与启动期校验
+    // 实例清单都由它派生。ChangeNotifier 用 .notifier<T>()；其余用
+    // ServiceEntry<T>()。T 即注册键；uowOf 描述该实例持有的事务编排器，
+    // 供唯一性校验；label 只影响报错文案。
     final registry = <ServiceEntry<Object>>[
-      // AppConfig 取装配点已构造的那份：它既被 registry 注册给页面
-      // context.watch<AppConfig>()，又被 initServices 本地变量 config 用作
-      // MaterialApp 的初始主题/语言。在这里 new 第二个实例会让页面订阅的
-      // 配置和实际生效的配置不是同一个对象（改设置不刷新）。
-      // AppConfig 不在此注册：它由 main 的 ThemeController 持有，并经
-      // app_root 的 ChangeNotifierProvider<AppConfig> 提供给页面。
-      // locator.appConfig 为 null 时 toProvider 返回 null 自动跳过，
-      // 避免 new 出第二个实例导致「页面 watch 的 ≠ 实际生效的」。
       // ↓ ChangeNotifier 子类：走 .notifier<T>()，注册成 ChangeNotifierProvider<T>。
       //   写成普通 ServiceEntry<T> 会触发 provider 的 debugCheckInvalidValueType 断言。
-      ServiceEntry.notifier<UserController>((l) => l.userController as UserController),
-      ServiceEntry.notifier<CategoryController>((l) => l.categoryController as CategoryController),
-      ServiceEntry.notifier<AccountController>((l) => l.accountController as AccountController),
-      ServiceEntry.notifier<AzController>((l) => l.azController as AzController),
+      ServiceEntry.notifier<UserController>(
+          (l) => l.userController as UserController,
+          uowOf: (l) => (l.userController as UserController).uow),
+      ServiceEntry.notifier<CategoryController>(
+          (l) => l.categoryController as CategoryController,
+          uowOf: (l) => (l.categoryController as CategoryController).uow),
+      ServiceEntry.notifier<AccountController>(
+          (l) => l.accountController as AccountController,
+          uowOf: (l) => (l.accountController as AccountController).uow),
+      ServiceEntry.notifier<AzController>(
+          (l) => l.azController as AzController,
+          label: 'AzController(无uow注入)'),
       // ↓ 非 ChangeNotifier：走 Provider<T>.value。写成 .notifier<T>()
       //   会在编译期因 T extends ChangeNotifier 约束报错。
-      ServiceEntry<SavingsAccountController>(SavingsAccountController, (l) => l.savings as SavingsAccountController),
-      ServiceEntry<CreditCardAccountController>(CreditCardAccountController, (l) => l.credit as CreditCardAccountController),
-      ServiceEntry<AzWriteController>(AzWriteController, (l) => l.azWrite as AzWriteController),
-      ServiceEntry<UnitOfWork>(UnitOfWork, (l) => l.uow as UnitOfWork),
-      ServiceEntry<AccountLedger>(AccountLedger, (l) => l.accountLedger as AccountLedger),
-      ServiceEntry<LifecycleService>(LifecycleService, (l) => l.lifecycle as LifecycleService),
-      ServiceEntry<UniquenessService>(UniquenessService, (l) => l.uniqueness as UniquenessService),
-      ServiceEntry<QueryFacade>(QueryFacade, (l) => l.queries as QueryFacade),
-      ServiceEntry<ImageTransaction>(ImageTransaction, (l) => l.imageTx as ImageTransaction),
-      ServiceEntry<AzRepaymentService>(AzRepaymentService, (l) => l.azRepayment as AzRepaymentService),
-      ServiceEntry<AzStockTradeService>(AzStockTradeService, (l) => l.azStockTrade as AzStockTradeService),
-      ServiceEntry<AzFundTradeService>(AzFundTradeService, (l) => l.azFundTrade as AzFundTradeService),
-      ServiceEntry<AzOtherInvestService>(AzOtherInvestService, (l) => l.azOtherInvest as AzOtherInvestService),
-      ServiceEntry<AzAssetLoanService>(AzAssetLoanService, (l) => l.azLoan as AzAssetLoanService),
-      ServiceEntry<AzPhysicalTradeService>(AzPhysicalTradeService, (l) => l.azPhysicalTrade as AzPhysicalTradeService),
+      ServiceEntry<SavingsAccountController>(SavingsAccountController,
+          (l) => l.savings as SavingsAccountController,
+          uowOf: (l) => (l.savings as SavingsAccountController).uowForCheck),
+      ServiceEntry<CreditCardAccountController>(CreditCardAccountController,
+          (l) => l.credit as CreditCardAccountController,
+          uowOf: (l) => (l.credit as CreditCardAccountController).uowForCheck),
+      ServiceEntry<AzWriteController>(AzWriteController,
+          (l) => l.azWrite as AzWriteController,
+          uowOf: (l) => (l.azWrite as AzWriteController).uow),
+      ServiceEntry<UnitOfWork>(UnitOfWork, (l) => l.uow as UnitOfWork,
+          label: 'uow(装配点)'),
+      ServiceEntry<AccountLedger>(AccountLedger,
+          (l) => l.accountLedger as AccountLedger, label: 'accountLedger'),
+      ServiceEntry<LifecycleService>(LifecycleService,
+          (l) => l.lifecycle as LifecycleService, label: 'lifecycle'),
+      ServiceEntry<UniquenessService>(UniquenessService,
+          (l) => l.uniqueness as UniquenessService, label: 'uniqueness'),
+      ServiceEntry<QueryFacade>(QueryFacade, (l) => l.queries as QueryFacade,
+          label: 'queries'),
+      ServiceEntry<ImageTransaction>(ImageTransaction,
+          (l) => l.imageTx as ImageTransaction, label: 'imageTx'),
+      ServiceEntry<AzRepaymentService>(AzRepaymentService,
+          (l) => l.azRepayment as AzRepaymentService,
+          uowOf: (l) => (l.azRepayment as AzRepaymentService).uow),
+      ServiceEntry<AzStockTradeService>(AzStockTradeService,
+          (l) => l.azStockTrade as AzStockTradeService,
+          uowOf: (l) => (l.azStockTrade as AzStockTradeService).uow),
+      ServiceEntry<AzFundTradeService>(AzFundTradeService,
+          (l) => l.azFundTrade as AzFundTradeService,
+          uowOf: (l) => (l.azFundTrade as AzFundTradeService).uow),
+      ServiceEntry<AzOtherInvestService>(AzOtherInvestService,
+          (l) => l.azOtherInvest as AzOtherInvestService,
+          uowOf: (l) => (l.azOtherInvest as AzOtherInvestService).uow),
+      ServiceEntry<AzAssetLoanService>(AzAssetLoanService,
+          (l) => l.azLoan as AzAssetLoanService,
+          uowOf: (l) => (l.azLoan as AzAssetLoanService).uow),
+      ServiceEntry<AzPhysicalTradeService>(AzPhysicalTradeService,
+          (l) => l.azPhysicalTrade as AzPhysicalTradeService,
+          uowOf: (l) => (l.azPhysicalTrade as AzPhysicalTradeService).uow),
     ];
 
     // Provider 列表由清单派生（原先是 20+ 行手写，漏注册是高频失误）。
@@ -252,36 +278,7 @@ class Services {
 
     checkStartupContracts(
       uow,
-      <ServiceInstance>[
-        ServiceInstance(UserController, userController, uow: userController.uow),
-        ServiceInstance(CategoryController, categoryController,
-            uow: categoryController.uow),
-        ServiceInstance(AccountController, accountController,
-            uow: accountController.uow),
-        ServiceInstance(SavingsAccountController, savings,
-            uow: savings.uowForCheck),
-        ServiceInstance(CreditCardAccountController, credit,
-            uow: credit.uowForCheck),
-        ServiceInstance(AzController, azController, name: 'AzController(无uow注入)'),
-        ServiceInstance(AzWriteController, azWrite, uow: azWrite.uow),
-        ServiceInstance(AzAssetLoanService, azLoan, uow: azLoan.uow),
-        ServiceInstance(AzPhysicalTradeService, azPhysicalTrade,
-            uow: azPhysicalTrade.uow),
-        ServiceInstance(AzOtherInvestService, azOtherInvest,
-            uow: azOtherInvest.uow),
-        ServiceInstance(AzStockTradeService, azStockTrade,
-            uow: azStockTrade.uow),
-        ServiceInstance(AzFundTradeService, azFundTrade,
-            uow: azFundTrade.uow),
-        ServiceInstance(AzRepaymentService, azRepayment,
-            uow: azRepayment.uow),
-        ServiceInstance(UnitOfWork, uow, name: 'uow(装配点)'),
-        ServiceInstance(AccountLedger, accountLedger, name: 'accountLedger'),
-        ServiceInstance(LifecycleService, lifecycle, name: 'lifecycle'),
-        ServiceInstance(UniquenessService, uniqueness, name: 'uniqueness'),
-        ServiceInstance(QueryFacade, queries, name: 'queries'),
-        ServiceInstance(ImageTransaction, imageTx, name: 'imageTx'),
-      ],
+      registryInstances(registry, locator),
       list,
       registry: registry,
     );

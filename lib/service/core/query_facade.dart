@@ -147,10 +147,9 @@ class QueryFacade {
         bookId: bookId,
       );
 
-  /// 【所属模块】service/core · 读库查询（写侧查重真源）
-  /// 原因：编码列在股票 / 基金次表，主表没有 code 列，不能由 EntityKind 统一表达。
-  /// 现状：同编码判重由 AzWriteController._assertCodeUniqueIn 在事务内完成，
-  /// 表单即时提示读 AzData 快照（az_policy_form 的 _assertCodeUniqueInMemory）。
-  /// 本类只保留名称查重（账户 / 分类 / 负债）；资产不参与名称查重。
-  // 这样文档与实现一致，也避免有人误调出「主表没有 code 列」的 SQL 报错。
+  // 【编码查重为何不在此类】编码列在股票 / 基金次表，主表没有 code 列，
+  // 不能由 EntityKind 统一表达；同编码判重由
+  // AzWriteController._assertCodeUniqueIn 在事务内完成，表单即时提示读
+  // AzData 快照（az_policy_form 的 _assertCodeUniqueInMemory）。本类只保留
+  // 名称查重（账户 / 分类 / 负债），资产不参与名称查重。
 }

@@ -2,7 +2,7 @@ import 'package:sqflite/sqflite.dart';
 
 import 'package:yuan/service/core/entity_registry.dart';
 
-/// 名称 / 代码查重的**唯一功能接口**（写侧真源）。
+/// 名称查重的**唯一功能接口**（写侧真源）。
 ///
 /// 整改前：`AccountController.nameExists`、`CategoryController.nameExists`、
 /// `AzWriteController._checkAssetUnique` 三套查法，有的查内存快照、
@@ -13,13 +13,13 @@ import 'package:yuan/service/core/entity_registry.dart';
 /// 分类按 kind 隔离。
 /// 【资产 / 负债】资产不按名称查重，股票 / 基金按「同类型 + 同编码」判重，
 /// 这类规则由 `AzWriteController._assertCodeUniqueIn` 承担（编码列在
-/// `az_asset_stock` / `az_asset_fund` 次表，主表没有 code 列，本类的
-/// [codeExists] 不能用于资产）；负债仍按名称唯一。
+/// `az_asset_stock` / `az_asset_fund` 次表，主表没有 code 列，本类不提供
+/// 编码查重入口）；负债仍按名称唯一。
 /// 【所属模块】service/core · 查重
-/// 【实现功能】名称 / 代码查重的唯一写侧真源：表单即时提示走内存快照，写库前一律在事务内查库兜底，口径全库一致。
-/// 【使用限制】本类不自建事务，方法第一参数收 DatabaseExecutor；必须由调用方放进 uow.run；不支持查重的实体由 supportsUniqueName / supportsCode 拒绝。
+/// 【实现功能】名称查重的唯一写侧真源：表单即时提示走内存快照，写库前一律在事务内查库兜底，口径全库一致。
+/// 【使用限制】本类不自建事务，方法第一参数收 DatabaseExecutor；必须由调用方放进 uow.run；不支持名称查重的实体由 supportsUniqueName 拒绝。
 /// 【入参与结果】const 构造无参；方法返回 `Future<bool>` / `Future<void>`；assertUnique 抛异常而非返回 bool。
-/// 【异常与调用方处理】不支持的实体抛 ArgumentError；重名 / 重码抛 ArgumentError（人话提示）；DAO 异常原样上抛并回滚整个事务。调用方需自行 try/catch 把异常转成表单错误提示，不要吞掉后继续保存。
+/// 【异常与调用方处理】不支持的实体抛 ArgumentError；重名抛 ArgumentError（人话提示）；DAO 异常原样上抛并回滚整个事务。调用方需自行 try/catch 把异常转成表单错误提示，不要吞掉后继续保存。
 class UniquenessService {
   /// 【所属模块】service/core · 查重
   /// 【实现功能】创建无状态查重服务（const，可全局共享一份）。

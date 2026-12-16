@@ -15,9 +15,11 @@ import 'package:yuan/service/core/unit_of_work.dart';
 //   ② 第 6 项 —— initServices 尾部那张手写 Provider 列表有 20+ 行，
 //      新增模块时"构造了实例但忘了注册"是高频失误，后果是页面
 //      context.read<Xxx>() 运行时抛 ProviderNotFoundException，
-//      定位成本远高于启动期一行报错。
+//      定位成本远高于启动期一行报错。现在 Provider 列表与本校验的
+//      ServiceInstance 清单都由同一张 registry 派生（见
+//      [registryInstances]），装配点不再有第二份手写清单。
 //
-//  · 必须看懂】Provider 的 runtimeType 不是 `Provider<T>`，而是
+// 【必须看懂】Provider 的 runtimeType 不是 `Provider<T>`，而是
 //   `_ValueInheritedProvider<UnitOfWork>`（.value 构造）或
 //   `_CreateInheritedProvider<AppConfig>`（create 构造）这类**实现类名**。
 //   因此不能用 "Provider<" 去 indexOf 匹配 —— 那样会匹配失败或截到实现类名，
@@ -55,12 +57,39 @@ class ServiceInstance {
 }
 
 /// 【所属模块】service/core · 启动期契约校验
+/// 【实现功能】从装配清单派生启动期校验用的已构造实例清单。
+///   这是「构造 → 登记 → 注册」同一张表驱动的最后一环：装配点不再手写
+///   ServiceInstance 列表，漏写某一项在结构上就不可能发生。
+/// 【使用限制】必须在 locator 构造段填好之后调用；只由 Services.initServices
+///   调用一次，结果直接传给 [checkStartupContracts]。
+/// 【入参与结果】registry 为唯一真源清单，locator 为构造段产物；返回
+///   `List<ServiceInstance>`，与可注册表项一一对应（[ServiceEntry.hasValue]
+///   为 false 的项——目前只有 AppConfig——不参与校验）。
+/// 【异常与调用方处理】build / uowOf 回调不应抛异常（实例都已构造好）；
+///   若抛异常由 [checkStartupContracts] 按环境决定抛或上报。
+List<ServiceInstance> registryInstances(
+  List<ServiceEntry<Object>> registry,
+  ServiceLocator locator,
+) =>
+    <ServiceInstance>[
+      for (final ServiceEntry<Object> e in registry)
+        if (e.hasValue(locator))
+          ServiceInstance(
+            e.type,
+            e.build(locator),
+            name: e.label,
+            uow: e.uowOf?.call(locator),
+          ),
+    ];
+
+/// 【所属模块】service/core · 启动期契约校验
 /// 【实现功能】在 Services.initServices 返回前做两项一致性校验：
 ///   ① 所有注入到业务处理器的 UnitOfWork 必须与装配点那份 identical；
 ///   ② 已构造实例对应的 Provider 类型必须都已注册、且不重复注册。
 /// 【使用限制】只在装配点末尾调用一次，不要在运行期反复调用。
-/// 【入参与结果】instances 为装配点填的已构造清单，providers 为待返回列表，
-///   uow 为装配点新建的那份事务编排器。通过时静默返回。
+/// 【入参与结果】instances 由 [registryInstances] 从 registry 派生（装配点
+///   不再手写），providers 为待返回列表，uow 为装配点新建的那份事务编排器。
+///   通过时静默返回。
 /// 【异常与调用方处理】kDebugMode 下抛 ArgumentError（文案列出缺漏项），
 ///   让开发期立即暴露；release 下只经 FlutterError.reportError 上报、
 ///   不阻断启动——契约校验不应成为线上闪退的新来源。装配点无需 catch。
@@ -96,7 +125,7 @@ void checkStartupContracts(
 
 /// 【所属模块】service/core · 启动期契约校验
 /// 【实现功能】校验注入各处理器的 UnitOfWork 与装配点那份是同一实例。
-/// 【使用限制】内部函数；[ServiceInstance.uow] 必须由装配点如实填写。
+/// 【使用限制】内部函数；[ServiceInstance.uow] 由 registry 的 uowOf 派生。
 /// 【入参与结果】不一致时抛 ArgumentError，文案列出哪些处理器用了别的实例。
 /// 【异常与调用方处理】由 checkStartupContracts 按环境决定抛或上报。
 void _checkUnitOfWorkSingleton(
@@ -203,10 +232,10 @@ class _TypeName implements Type {
 
 /// 【所属模块】service/core · 启动期契约校验
 /// 【实现功能】表驱动后的「清单自洽检查」：校验 registry 自身没写错。
-///   ① 清单不能为空；② 类型不能重复；③ 校验用的 instances 里每个类型
-///   都必须在 registry 里有对应表项（否则校验覆盖不到该实例）。
+///   ① 清单不能为空；② 类型不能重复；③ registry 的可注册类型集合与
+///   instances 的类型集合**双向相等**（漏写任一边都报错，避免校验覆盖缺口）。
 /// 【使用限制】仅由 checkStartupContracts 在传了 registry 时调用。
-/// 【入参与结果】registry 为装配清单；instances 为启动期校验实例清单。
+/// 【入参与结果】registry 为装配清单；instances 为派生出的启动期校验实例清单。
 /// 【异常与调用方处理】不合规直接抛 ArgumentError（debug 阻断启动）。
 void _checkRegistrySelfConsistency(
   List<ServiceEntry<Object>> registry,
@@ -225,13 +254,24 @@ void _checkRegistrySelfConsistency(
         '装配清单 registry 存在重复类型：$dup —— 同名 Provider 后者覆盖前者。');
   }
   final regTypes = seen;
-  final notInRegistry = <Type>[];
-  for (final i in instances) {
-    if (!regTypes.contains(i.type)) notInRegistry.add(i.type);
-  }
-  if (notInRegistry.isNotEmpty) {
+  // 上游提供的类型（由 main / app_root 注册，装配树刻意不注册）不参与比对。
+  const providedUpstream = <String>{'AppConfig'};
+  final Set<String> regNames = regTypes
+      .map((Type t) => t.toString())
+      .where((String n) => !providedUpstream.contains(n))
+      .toSet();
+  final Set<String> instNames =
+      instances.map((ServiceInstance i) => i.type.toString()).toSet();
+
+  final List<String> notInRegistry =
+      instNames.where((String n) => !regNames.contains(n)).toList();
+  final List<String> notChecked =
+      regNames.where((String n) => !instNames.contains(n)).toList();
+  if (notInRegistry.isNotEmpty || notChecked.isNotEmpty) {
     throw ArgumentError(
-        '启动期校验的 instances 有类型未在 registry 登记：$notInRegistry '
-        '—— 请在 components.dart 的 registry 清单补一行，否则该实例漏注册校验覆盖不到。');
+        '装配清单与启动期校验实例不一致：'
+        '${notInRegistry.isEmpty ? '' : 'instances 有类型未在 registry 登记：$notInRegistry；'}'
+        '${notChecked.isEmpty ? '' : 'registry 有类型未被校验覆盖：$notChecked；'}'
+        '两者应由 registryInstances(registry, locator) 同一张表派生。');
   }
 }

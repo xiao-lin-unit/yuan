@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart' show ChangeNotifier;
 import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
 
+import 'package:yuan/service/core/unit_of_work.dart';
+
 // ════════════════════════════════════════════════════════════════
 // 装配清单（表驱动）：登记 → 注册 由同一张表派生
 //
@@ -10,8 +12,9 @@ import 'package:provider/single_child_widget.dart';
 //   再加 checkStartupContracts 的 ServiceInstance 清单，新增模块要改多处，
 //   漏注册 = 页面 context.read<T>() 运行时抛 ProviderNotFoundException。
 //
-//   本文件把「类型 ↔ 取实例 ↔ 注册形态」收成一行 ServiceEntry<T>，
-//   Provider 注册段由 registry 派生（见 components.dart 的 registry）。
+//   本文件把「类型 ↔ 取实例 ↔ 注册形态 ↔ uow 归属」收成一行
+//   ServiceEntry<T>；Provider 注册段与启动期校验的 ServiceInstance
+//   清单都由 registry 派生（见 components.dart 的 registry）。
 //
 // 【为什么做不到「实例自描述其 Provider」】
 //   Flutter 禁用 dart:mirrors，Type 的泛型实参是编译期信息、运行期拿不到。
@@ -21,7 +24,8 @@ import 'package:provider/single_child_widget.dart';
 //
 // 【与启动期校验的关系】
 //   checkStartupContracts 保留不删：表驱动后它从「发现漏注册」变成
-//   「表自身写错的兜底」（重复类型、清单漏登记），仍在 debug 启动期直接抛。
+//   「表自身写错的兜底」（重复类型、清单与派生实例不等价、uow 非同一实例），
+//   仍在 debug 启动期直接抛。
 //
 // 【ServiceLocator 为什么用 Object 存】
 //   让本文件不 import 任何业务类型，避免与 components.dart 形成耦合/环。
@@ -41,19 +45,34 @@ import 'package:provider/single_child_widget.dart';
 /// 【实现功能】一个服务在装配点的描述符：取实例 + 注册形态。
 /// 【使用限制】只由 components.dart 的 registry 清单构造；运行期不用。
 /// 【入参与结果】T 为页面 context.read<T>() 用的类型（注册键）；
-///   build 从定位器取已构造实例；构造方式决定注册形态。
+///   build 从定位器取已构造实例；构造方式决定注册形态；
+///   uowOf / label 供启动期校验派生 ServiceInstance（见 startup_contract_check）。
 /// 【异常与调用方处理】build 不应抛异常（实例都在构造段建好）。
 class ServiceEntry<T> {
   /// 普通服务：以 `Provider<T>.value` 注册（T 无约束）。
-  const ServiceEntry(this.type, this.build) : _factory = null;
+  const ServiceEntry(this.type, this.build, {this.uowOf, this.label})
+      : _factory = null;
 
-  const ServiceEntry._notifier(this.type, this.build, this._factory);
+  const ServiceEntry._notifier(
+    this.type,
+    this.build,
+    this._factory, {
+    this.uowOf,
+    this.label,
+  });
 
   /// 页面 `context.read<T>()` 用的类型（也是注册键）。
   final Type type;
 
   /// 从服务定位器取已构造的实例（强转由 registry 的 T 约束）。
   final T Function(ServiceLocator locator) build;
+
+  /// 该实例实际持有的 UnitOfWork，供启动期唯一性校验；
+  /// 未注入 uow 的服务留 null（如 AzController 与多数功能接口）。
+  final UnitOfWork? Function(ServiceLocator locator)? uowOf;
+
+  /// 报错文案里的可读名；为空时用 type.toString()。
+  final String? label;
 
   /// 构造时固化的 Provider 工厂；仅 ChangeNotifier 项使用。
   final SingleChildWidget Function(ServiceLocator)? _factory;
@@ -70,12 +89,16 @@ class ServiceEntry<T> {
   ///   把约束放在这个静态方法签名上，T 就是调用点写的具体类型，
   ///   在闭包里原样透传给 ChangeNotifierProvider<T>，注册键才精确。
   static ServiceEntry<T> notifier<T extends ChangeNotifier>(
-    T Function(ServiceLocator locator) build,
-  ) {
+    T Function(ServiceLocator locator) build, {
+    UnitOfWork? Function(ServiceLocator locator)? uowOf,
+    String? label,
+  }) {
     return ServiceEntry<T>._notifier(
       T,
       build,
       (l) => ChangeNotifierProvider<T>.value(value: build(l)),
+      uowOf: uowOf,
+      label: label,
     );
   }
 
@@ -163,11 +186,3 @@ class ServiceLocator {
   final Object queries;
   final Object imageTx;
 }
-
-/// 装配清单的兜底单例集合。
-///
-/// 放这里而不是 components.dart：装配点（initServices）拿不到 main 里
-/// ThemeController 持有的 AppConfig，而 registry 又必须注册一个
-/// `Provider<AppConfig>` 供装配树下的 context.read<AppConfig>() 取用。
-/// 用 static final 保证**进程内只有这一个**，避免每次 initServices
-/// 都 new 一个新的导致订阅方与写入方不是同一实例。
