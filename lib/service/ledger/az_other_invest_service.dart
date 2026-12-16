@@ -164,6 +164,8 @@ class AzOtherInvestService {
           at: at,
           accountId: debit ? accountId : null,
           note: note,
+          // 不扣款 = 用户此前已买入、事后登记（契-14 历史持仓补录口径）。
+          entryType: debit ? AzEntryType.trade : AzEntryType.backlog,
         );
         if (debit) {
           final int id = accountId ?? 0;
@@ -424,6 +426,8 @@ class AzOtherInvestService {
           'asset_id': assetId,
           'sub_asset_id': _num(sub['id']).toInt(),
           'kind': AzOtherInvestKind.income.dbValue,
+          // 按周期补齐的是「过去已到期、事后登记」的事实，不是交易动作。
+          'entry_type': AzEntryType.backlog,
           'amount': _fmt(amount, 2),
           'occurred_at': endMs,
           'period': p.key,
@@ -436,6 +440,8 @@ class AzOtherInvestService {
     // 已有 period 全部跳过时不写任何东西，补齐逻辑天然幂等。
   }
 
+  /// 写一条 A6 记录；entryType 由调用方按来源给：
+  /// 真实交易动作 `trade`、不扣款的补录买入 `backlog`。
   Future<int> _insertRecord(
     DatabaseExecutor txn,
     _Rows rows, {
@@ -444,6 +450,7 @@ class AzOtherInvestService {
     required DateTime at,
     int? accountId,
     String note = '',
+    String entryType = AzEntryType.trade,
   }) async {
     return dao.insert(
       txn,
@@ -452,7 +459,7 @@ class AzOtherInvestService {
         'asset_id': rows.assetId,
         'sub_asset_id': _num(rows.sub['id']).toInt(),
         'kind': kind.dbValue,
-        'entry_type': AzEntryType.trade,
+        'entry_type': entryType,
         'amount': _fmt(amount, 2),
         'occurred_at': at.millisecondsSinceEpoch,
         'period': null,

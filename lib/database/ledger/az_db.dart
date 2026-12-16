@@ -2,7 +2,7 @@ import 'package:sqflite/sqflite.dart';
 
 import 'package:yuan/database/db_module.dart';
 
-/// 资产与负债模块建表（按《资产表结构草案.md》当前版本，共 34 张表 / 27 个 SQL 块）。
+/// 资产与负债模块建表（按《资产表结构草案.md》当前版本，共 34 张表 / 26 个 SQL 块）。
 ///
 /// 旧实现（7 张表、40 列大主表与版本化还款计划）已整体删除；
 /// 本文件只留新草案的三级结构：资产主表 + 9 张次表 + 17 张附属表，
@@ -102,7 +102,7 @@ class AzDb implements DbModule {
   Future<void> onCreate(DatabaseExecutor db) => create(db);
 
   /// 【所属模块】database/ledger · 资债 Schema
-  /// 【实现功能】按草案顺序执行 24 个 SQL 块拆出的全部 CREATE TABLE / CREATE INDEX 语句，一次建齐 32 张表与索引。
+  /// 【实现功能】按草案顺序执行全部 CREATE TABLE / CREATE INDEX 语句，一次建齐 34 张表与索引。
   /// 【使用限制】不自建事务；枚举不写 CHECK，取值合法性由业务层与 AzSchema 校验；金额列为 TEXT 十进制字符串，不得用 REAL 覆盖。
   /// 【入参与结果】收 DatabaseExecutor db（通常是 _onCreate 的 txn）；返回 `Future<void>`，调用方必须 await；无返回值，建表结果以 sqlite_master 为准。
   /// 【异常与调用方处理】任一语句失败上抛 DatabaseException，外层事务整体回滚；调用方需自行 try/catch 并提示初始化失败，不能继续使用半套 Schema。
