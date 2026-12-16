@@ -1,6 +1,5 @@
 import 'package:provider/single_child_widget.dart';
 import 'package:sqflite/sqflite.dart';
-import 'package:yuan/components/components.dart' show AppConfig;
 import 'package:yuan/database/account/account_dao.dart';
 import 'package:yuan/database/account/account_entry_dao.dart';
 import 'package:yuan/database/ledger/az_dao.dart';
@@ -210,7 +209,7 @@ class Services {
     );
 
     // 装配清单（唯一真源）：新增模块只加一行，Provider 注册由此派生。
-    // isNotifier 决定注册形态；type 与 as 转换的 T 必须一致（写错派生即暴露）。
+    // ChangeNotifier 用 .notifier<T>()；其余用 ServiceEntry<T>()。T 即注册键。
     final registry = <ServiceEntry<Object>>[
       // AppConfig 取装配点已构造的那份：它既被 registry 注册给页面
       // context.watch<AppConfig>()，又被 initServices 本地变量 config 用作
@@ -220,14 +219,14 @@ class Services {
       // app_root 的 ChangeNotifierProvider<AppConfig> 提供给页面。
       // locator.appConfig 为 null 时 toProvider 返回 null 自动跳过，
       // 避免 new 出第二个实例导致「页面 watch 的 ≠ 实际生效的」。
-      // ↓ ChangeNotifier 子类：必须 isNotifier: true，走 ChangeNotifierProvider。
-      //   漏标会被 provider 的 debugCheckInvalidValueType 直接抛错。
-      ServiceEntry<UserController>(UserController, (l) => l.userController as UserController, isNotifier: true),
-      ServiceEntry<CategoryController>(CategoryController, (l) => l.categoryController as CategoryController, isNotifier: true),
-      ServiceEntry<AccountController>(AccountController, (l) => l.accountController as AccountController, isNotifier: true),
-      ServiceEntry<AzController>(AzController, (l) => l.azController as AzController, isNotifier: true),
-      // ↓ 非 ChangeNotifier：走 Provider。标成 isNotifier 会编译期报错
-      //   （_notifierProvider 的 T extends ChangeNotifier 约束）。
+      // ↓ ChangeNotifier 子类：走 .notifier<T>()，注册成 ChangeNotifierProvider<T>。
+      //   写成普通 ServiceEntry<T> 会触发 provider 的 debugCheckInvalidValueType 断言。
+      ServiceEntry.notifier<UserController>((l) => l.userController as UserController),
+      ServiceEntry.notifier<CategoryController>((l) => l.categoryController as CategoryController),
+      ServiceEntry.notifier<AccountController>((l) => l.accountController as AccountController),
+      ServiceEntry.notifier<AzController>((l) => l.azController as AzController),
+      // ↓ 非 ChangeNotifier：走 Provider<T>.value。写成 .notifier<T>()
+      //   会在编译期因 T extends ChangeNotifier 约束报错。
       ServiceEntry<SavingsAccountController>(SavingsAccountController, (l) => l.savings as SavingsAccountController),
       ServiceEntry<CreditCardAccountController>(CreditCardAccountController, (l) => l.credit as CreditCardAccountController),
       ServiceEntry<AzWriteController>(AzWriteController, (l) => l.azWrite as AzWriteController),
@@ -248,7 +247,7 @@ class Services {
     // Provider 列表由清单派生（原先是 20+ 行手写，漏注册是高频失误）。
     final list = <SingleChildWidget>[
       for (final e in registry)
-        if (e.toProvider(locator) case final w?) w,
+        ?e.toProvider(locator),
     ];
 
     checkStartupContracts(

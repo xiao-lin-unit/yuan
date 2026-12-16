@@ -41,10 +41,13 @@ import 'package:provider/single_child_widget.dart';
 /// 【实现功能】一个服务在装配点的描述符：取实例 + 注册形态。
 /// 【使用限制】只由 components.dart 的 registry 清单构造；运行期不用。
 /// 【入参与结果】T 为页面 context.read<T>() 用的类型（注册键）；
-///   build 从定位器取已构造实例；isNotifier 决定注册形态。
+///   build 从定位器取已构造实例；构造方式决定注册形态。
 /// 【异常与调用方处理】build 不应抛异常（实例都在构造段建好）。
 class ServiceEntry<T> {
-  const ServiceEntry(this.type, this.build, {this.isNotifier = false});
+  /// 普通服务：以 `Provider<T>.value` 注册（T 无约束）。
+  const ServiceEntry(this.type, this.build) : _factory = null;
+
+  const ServiceEntry._notifier(this.type, this.build, this._factory);
 
   /// 页面 `context.read<T>()` 用的类型（也是注册键）。
   final Type type;
@@ -52,8 +55,29 @@ class ServiceEntry<T> {
   /// 从服务定位器取已构造的实例（强转由 registry 的 T 约束）。
   final T Function(ServiceLocator locator) build;
 
-  /// 是否为 ChangeNotifier（决定用 ChangeNotifierProvider 还是 Provider）。
-  final bool isNotifier;
+  /// 构造时固化的 Provider 工厂；仅 ChangeNotifier 项使用。
+  final SingleChildWidget Function(ServiceLocator)? _factory;
+
+  /// ChangeNotifier 子类专用构造。
+  ///
+  /// 【为什么必须是 static 泛型工厂，而不能在 toProvider 里写】
+  ///   ChangeNotifierProvider<T> 的 T 带 `T extends ChangeNotifier` 约束，
+  ///   本类 ServiceEntry<T> 的 T 不能加这个约束（UnitOfWork / AccountLedger
+  ///   不是 ChangeNotifier）。若退化成 ChangeNotifierProvider<ChangeNotifier>，
+  ///   4 个 Controller 会全注册成同一个 ChangeNotifier 类型：
+  ///   context.read<UserController>() 找不到，启动期校验同时报
+  ///   「缺注册 4 个 Controller」+「重复注册 ChangeNotifier×4」。
+  ///   把约束放在这个静态方法签名上，T 就是调用点写的具体类型，
+  ///   在闭包里原样透传给 ChangeNotifierProvider<T>，注册键才精确。
+  static ServiceEntry<T> notifier<T extends ChangeNotifier>(
+    T Function(ServiceLocator locator) build,
+  ) {
+    return ServiceEntry<T>._notifier(
+      T,
+      build,
+      (l) => ChangeNotifierProvider<T>.value(value: build(l)),
+    );
+  }
 
   /// 定位器里是否有可注册的实例。
   ///
@@ -61,39 +85,20 @@ class ServiceEntry<T> {
   /// 目前只有 AppConfig 会返回 false（实例在 main 的 ThemeController 手里，
   /// 装配点拿不到，由 app_root 的 Provider 提供）。
   bool hasValue(ServiceLocator locator) {
-    // AppConfig 的实例由 main 的 ThemeController 持有、经 app_root 的
-    // ChangeNotifierProvider<AppConfig> 提供给页面；装配点拿不到那份，
-    // 又不该 new 第二个（否则页面 watch 的 ≠ 实际生效的），故跳过注册。
     return type.toString() != 'AppConfig';
   }
 
-  /// 生成对应形态的 Provider。
+  /// 生成对应形态的 Provider；无实例可注册时返回 null（派生处跳过）。
   ///
-  /// isNotifier 为 true 时走 ChangeNotifierProvider（ChangeNotifier 子类
-  /// 塞进裸 Provider 会触发 provider 的 debug 类型断言）；否则走 Provider。
+  /// ChangeNotifier 项走构造时固化的工厂（T 精确）；其余走 Provider<T>.value。
+  /// 裸 Provider 塞 ChangeNotifier 会触发 provider 的
+  /// debugCheckInvalidValueType 断言，所以两类形态必须分开。
   SingleChildWidget? toProvider(ServiceLocator locator) {
-    if (!hasValue(locator)) {
-      // 定位器没这项实例（当前只有 appConfig 会走这里）：跳过注册，
-      // 该类型由上层已有的 Provider 提供，不在装配树重复注册。
-      return null;
-    }
-    final T value = build(locator);
-    if (isNotifier && value is ChangeNotifier) {
-      return _notifierProvider(this, value);
-    }
-    return Provider<T>.value(value: value);
+    if (!hasValue(locator)) return null;
+    final factory = _factory;
+    if (factory != null) return factory(locator);
+    return Provider<T>.value(value: build(locator));
   }
-}
-
-/// 把 T 收窄成 ChangeNotifier 子类再建 Provider。
-///
-/// 为什么单独一个函数：ChangeNotifierProvider<T> 的 T 有
-/// `T extends ChangeNotifier` 约束，ServiceEntry 的 T 不能加这个约束
-/// （UnitOfWork / AccountLedger 等不是 ChangeNotifier），
-/// 所以只能在确认 value 是 ChangeNotifier 之后，在这里用
-/// `ChangeNotifier` 作类型参数建 Provider，绕开约束又不丢实例。
-SingleChildWidget _notifierProvider(ServiceEntry<dynamic> entry, ChangeNotifier value) {
-  return ChangeNotifierProvider<ChangeNotifier>.value(value: value);
 }
 
 /// 【所属模块】service/core · 装配清单
