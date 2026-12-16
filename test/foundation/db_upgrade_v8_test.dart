@@ -73,7 +73,7 @@ void main() {
   test('迁移脚本仍挂在 _onUpgrade 的 v7→v8 分支', () {
     final String src =
         File('lib/database/database_shell.dart').readAsStringSync();
-    expect(src.contains('static const _dbVersion = 8;'), isTrue);
+    expect(src.contains('static const _dbVersion = 9;'), isTrue);
     expect(src.contains('if (oldV < 8)'), isTrue);
     expect(src.contains('DROP INDEX IF EXISTS uq_az_assets_active_name'), isTrue);
     // 全新安装不得再偷偷建回这条索引。

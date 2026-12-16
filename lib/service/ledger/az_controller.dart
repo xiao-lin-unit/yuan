@@ -611,6 +611,16 @@ class AzWriteController {
   ) async {
     Map<String, Object?> effMain = mainValues;
     Map<String, Object?> effSub = subValues;
+    // 期初快照写后只读：即使表单误带出这三列，编辑也不重写，
+    // 否则 paid_terms / remaining_principal 不会跟着重算，形成双真源。
+    if (spec.side == 'liability') {
+      effSub = <String, Object?>{...subValues}
+        ..removeWhere((String k, Object? _) => const <String>[
+          'opening_paid_terms',
+          'opening_repaid_total',
+          'opening_repaid_principal',
+        ].contains(k));
+    }
     if (spec.side == 'asset' && mainValues.containsKey('start_date')) {
       final int startMs = _assetStartMs(mainValues['start_date']);
       effMain = <String, Object?>{...mainValues, 'start_date': startMs};

@@ -1219,6 +1219,9 @@ class AzTypePolicies {
     infoColumns: <String>[
       'loan_amount',
       'service_fee',
+      'opening_paid_terms',
+      'opening_repaid_total',
+      'opening_repaid_principal',
       'repay_method',
       'annual_rate',
       'total_terms',
@@ -1278,6 +1281,30 @@ class AzTypePolicies {
         label: '服务费',
         kind: AzFieldKind.money,
         defaultValue: '0',
+      ),
+      // 期初快照只在新增时出现：负债策略没有 buyMode，编辑时 az_entry_sheet
+      // 传 AzEntryMode.newBuy，modes={backfill} 的字段随之隐藏，避免改了
+      // 期初值却不重算 paid_terms / remaining_principal 的双真源。
+      AzFieldSpec(
+        column: 'opening_paid_terms',
+        label: '上线前已还期数',
+        kind: AzFieldKind.integer,
+        defaultValue: '0',
+        modes: <AzEntryMode>{AzEntryMode.backfill},
+      ),
+      AzFieldSpec(
+        column: 'opening_repaid_total',
+        label: '上线前已还总额',
+        kind: AzFieldKind.money,
+        defaultValue: '0',
+        modes: <AzEntryMode>{AzEntryMode.backfill},
+      ),
+      AzFieldSpec(
+        column: 'opening_repaid_principal',
+        label: '上线前已还本金',
+        kind: AzFieldKind.money,
+        defaultValue: '0',
+        modes: <AzEntryMode>{AzEntryMode.backfill},
       ),
       AzFieldSpec(
         column: 'repay_method',

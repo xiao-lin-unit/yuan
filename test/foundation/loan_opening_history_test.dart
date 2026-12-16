@@ -1,0 +1,261 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sqflite/sqflite.dart';
+
+import 'package:yuan/database/ledger/az_db.dart';
+import 'package:yuan/database/ledger/az_dao.dart';
+import 'package:yuan/service/ledger/az_liability_service.dart';
+
+import '../support/db_harness.dart';
+
+/// 地基：贷款「上线前已还」期初快照、还本期与提前还款分工、总亏损恒等式。
+///
+/// 期初三列是聚合快照而非历史流水，因此运行模型硬-2（未来只有一条 pending）
+/// 不变；后续仍由 markPlanPaidIn 逐期生成。分期侧本轮不改，见另两组断言。
+void main() {
+  late Database db;
+  final AzLiabilityService liability = AzLiabilityService(AzDao());
+
+  setUp(() async => db = await openTestDb());
+  tearDown(() async => db.close());
+
+  const int startMs = 1704067200000; // 2024-01-01，固定日期便于顺推断言
+
+  Map<String, Object?> loanSub({
+    String loan = '10000',
+    String fee = '200',
+    String method = 'equal_installment',
+    String terms = '36',
+    String unit = 'month',
+    String openingTerms = '12',
+    String openingTotal = '4200',
+    String openingPrincipal = '3000',
+  }) =>
+      <String, Object?>{
+        'loan_amount': loan,
+        'service_fee': fee,
+        'repay_method': method,
+        'total_terms': int.parse(terms),
+        'term_unit': unit,
+        'annual_rate': 0.06,
+        'repay_day': 15,
+        'opening_paid_terms': int.parse(openingTerms),
+        'opening_repaid_total': openingTotal,
+        'opening_repaid_principal': openingPrincipal,
+      };
+
+  Map<String, Object?> loanMain() =>
+      <String, Object?>{'start_date': startMs};
+
+  Future<int> insertLoan({
+    required Map<String, Object?> sub,
+    String name = '房贷',
+  }) async {
+    final int now = DateTime.now().millisecondsSinceEpoch;
+    final int id = await db.insert(AzDb.az_liabilities, <String, Object?>{
+      'book_id': 'default',
+      'liability_type': '贷款',
+      'name': name,
+      'created_at': now,
+      'updated_at': now,
+    });
+    await db.insert(AzDb.az_liability_loan, <String, Object?>{
+      'liability_id': id,
+      'remaining_principal': sub['remaining_principal'],
+      'paid_terms': sub['paid_terms'],
+      'opening_paid_terms': sub['opening_paid_terms'],
+      'opening_repaid_total': sub['opening_repaid_total'],
+      'opening_repaid_principal': sub['opening_repaid_principal'],
+      'service_fee': sub['service_fee'],
+      'loan_amount': sub['loan_amount'],
+      'actual_received_amount': '9800',
+      'repay_method': sub['repay_method'],
+      'annual_rate': sub['annual_rate'],
+      'total_terms': sub['total_terms'],
+      'term_unit': sub['term_unit'],
+      'repay_day': sub['repay_day'],
+      'overdue_penalty_rate': 0,
+      'prepay_penalty_rate': 0,
+      'has_collateral': 0,
+      'created_at': now,
+      'updated_at': now,
+    });
+    return id;
+  }
+
+  Future<void> insertPaid(int id, int subId,
+          {required String repaid,
+          required String principal,
+          int termNo = 13}) async {
+    final int now = DateTime.now().millisecondsSinceEpoch;
+    await db.insert(AzDb.az_liability_loan_repay, <String, Object?>{
+      'liability_id': id,
+      'sub_liability_id': subId,
+      'record_source': 'auto',
+      'term_no': termNo,
+      'due_at': now,
+      'principal_part': principal,
+      'interest_part': '35',
+      'fee': '0',
+      'penalty_amount': '0',
+      'state': 'paid',
+      'repaid_at': now,
+      'repaid_amount': repaid,
+      'remaining_after': '0',
+      'manual_adjusted': 0,
+      'note': '',
+      'created_at': now,
+      'updated_at': now,
+    });
+  }
+
+  test('normalizeLoan：期初快照推出运行态起点，且拒绝越界输入', () {
+    final Map<String, Object?> normalized =
+        liability.normalizeLoan(loanMain(), loanSub());
+    final Map<String, Object?> sub =
+        normalized['sub']! as Map<String, Object?>;
+    expect(sub['opening_paid_terms'], 12);
+    expect(sub['opening_repaid_total'], '4200.00');
+    expect(sub['opening_repaid_principal'], '3000.00');
+    expect(sub['remaining_principal'], '7000.00');
+    expect(sub['paid_terms'], 12);
+    // 服务费口径不变：实际到账 = 合同本金 − 服务费。
+    expect(sub['actual_received_amount'], '9800.00');
+
+    expect(() => liability.normalizeLoan(
+        loanMain(), loanSub(openingTerms: '36')), throwsArgumentError);
+    expect(() => liability.normalizeLoan(
+        loanMain(), loanSub(openingPrincipal: '10001')), throwsArgumentError);
+    expect(() => liability.normalizeLoan(
+        loanMain(), loanSub(openingTotal: '2999')), throwsArgumentError);
+    // 全新录入（期初全 0）与旧行为逐字一致。
+    final Map<String, Object?> plain = (liability.normalizeLoan(
+        loanMain(), loanSub(openingTerms: '0', openingTotal: '0',
+            openingPrincipal: '0'))['sub']! as Map<String, Object?>);
+    expect(plain['remaining_principal'], '10000.00');
+    expect(plain['paid_terms'], 0);
+  });
+
+  test('createFirstPendingIn：从第 13 期起算，本息按剩余本金与剩余期数', () async {
+    final Map<String, Object?> normalized =
+        liability.normalizeLoan(loanMain(), loanSub());
+    final Map<String, Object?> sub =
+        normalized['sub']! as Map<String, Object?>;
+    final int id = await insertLoan(sub: sub);
+    final int subId = (await db.query(AzDb.az_liability_loan,
+        columns: <String>['id'],
+        where: 'liability_id = ?',
+        whereArgs: <Object?>[id])).first['id']! as int;
+    int firstId = 0;
+    await db.transaction((Transaction txn) async {
+      firstId = await liability.createFirstPendingIn(
+        txn,
+        liabilityId: id,
+        subId: subId,
+        isInstallment: false,
+        sub: sub,
+        main: normalized['main']! as Map<String, Object?>,
+      );
+    });
+    final List<Map<String, Object?>> all =
+        await db.query(AzDb.az_liability_loan_repay);
+    expect(all.length, 1, reason: '硬-2：新建只生成一条 pending');
+    final Map<String, Object?> plan = all.first;
+    expect(plan['id'], firstId);
+    expect(plan['term_no'], 13);
+    // 等额本息按剩余本金 7000 / 剩余 24 期算，不是 10000 / 36。
+    final double r = 0.06 / 12;
+    double pow = 1;
+    for (int i = 0; i < 24; i++) {
+      pow *= 1 + r;
+    }
+    final double factor = r * pow / (pow - 1);
+    final double interest = (7000 * r * 100).floorToDouble() / 100;
+    final double monthly = (7000 * factor * 100).floorToDouble() / 100;
+    final double principal =
+        ((monthly - interest) * 100).floorToDouble() / 100;
+    expect(double.parse(plan['interest_part'] as String), interest);
+    expect(double.parse(plan['principal_part'] as String), principal);
+    // 应还日顺推 12 个周期：首期 2024-02-15 → 第 13 期 2025-02-15。
+    final DateTime due = DateTime.fromMillisecondsSinceEpoch(
+        plan['due_at']! as int);
+    expect('${due.year}-${due.month}-${due.day}', '2025-2-15');
+  });
+
+  test('总亏损恒等式：累计实还 + 服务费 − 累计已还本金，任意时点成立', () async {
+    final Map<String, Object?> normalized =
+        liability.normalizeLoan(loanMain(), loanSub());
+    final Map<String, Object?> sub =
+        normalized['sub']! as Map<String, Object?>;
+    final int id = await insertLoan(sub: sub);
+    final int subId = (await db.query(AzDb.az_liability_loan,
+        columns: <String>['id'],
+        where: 'liability_id = ?',
+        whereArgs: <Object?>[id])).first['id']! as int;
+
+    Future<String> totalLoss() => db.transaction((Transaction txn) =>
+        liability.recomputeTotalLossIn(txn,
+            liabilityId: id, isInstallment: false));
+
+    // 时点 0：只有期初，亏损 = 4200 + 200 − 3000 = 1400。
+    expect(await totalLoss(), '1400.00');
+    // 做一次还款：实还 500（本金 465 + 利息 35），本金部分必须计入累计。
+    await insertPaid(id, subId, repaid: '500', principal: '465');
+    expect(await totalLoss(), '1435.00',
+        reason: '本次实还 − 本次本金 = 35 的利息计入亏损，累计本金同时 +465');
+    // 结清口径的用户例子：累计实还 16000、累计已还本金 10000、服务费 200 → 6200。
+    await db.delete(AzDb.az_liability_loan_repay);
+    await insertPaid(id, subId, repaid: '11800', principal: '7000');
+    expect(await totalLoss(), '6200.00');
+  });
+
+  test('v8→v9：旧库补三列并回填 0，全新安装已含列', () async {
+    final List<String> cols = (await db.rawQuery(
+            'PRAGMA table_info(${AzDb.az_liability_loan})'))
+        .map((Map<String, Object?> r) => r['name'] as String)
+        .toList();
+    for (final String c in <String>[
+      'opening_paid_terms',
+      'opening_repaid_total',
+      'opening_repaid_principal'
+    ]) {
+      expect(cols.contains(c), isTrue, reason: '全新安装必须建出 $c');
+    }
+    // 复现 v8 旧库：另建一张只含旧列的表，跑与 _onUpgrade 同一组 ALTER。
+    await db.execute('CREATE TABLE az_liability_loan_v8 (liability_id INTEGER)');
+    await db.insert('az_liability_loan_v8',
+        <String, Object?>{'liability_id': 1});
+    await db.transaction((Transaction txn) async {
+      for (final String col in const <String>[
+        'opening_paid_terms INTEGER NOT NULL DEFAULT 0',
+        "opening_repaid_total TEXT NOT NULL DEFAULT '0'",
+        "opening_repaid_principal TEXT NOT NULL DEFAULT '0'",
+      ]) {
+        await txn.execute(
+            'ALTER TABLE az_liability_loan_v8 ADD COLUMN $col');
+      }
+    });
+    final Map<String, Object?> old =
+        (await db.query('az_liability_loan_v8')).first;
+    expect(old['opening_paid_terms'], 0);
+    expect(old['opening_repaid_total'], '0');
+    expect(old['opening_repaid_principal'], '0');
+  });
+
+  test('迁移块与收口约束仍挂在对应文件上', () {
+    final String shell =
+        File('lib/database/database_shell.dart').readAsStringSync();
+    expect(shell.contains('static const _dbVersion = 9;'), isTrue);
+    expect(shell.contains('if (oldV < 9)'), isTrue);
+    expect(shell.contains('AzDb.az_liability_loan} ADD COLUMN'), isTrue);
+
+    final String service = File('lib/service/ledger/az_liability_service.dart')
+        .readAsStringSync();
+    // 架-2：还本期不得再顺带冲本金（extra 分支已删）。
+    expect(service.contains('多还的部分全部冲本金'), isFalse);
+    expect(service.contains('多出部分请走「提前还款」'), isTrue);
+    // 分期仍走逐项累加，本轮不套新恒等式。
+    expect(service.contains('分期本轮不动'), isTrue);
+  });
+}

@@ -511,6 +511,11 @@ CREATE INDEX IF NOT EXISTS idx_az_liabilities_list
   actual_received_amount TEXT   CHECK (actual_received_amount IS NULL OR CAST(actual_received_amount AS REAL) >= 0),  -- 实际到账金额，先扣服务费时小于合同本金
   service_fee            TEXT   NOT NULL DEFAULT '0' CHECK (CAST(service_fee AS REAL) >= 0),  -- 服务费（放款时先扣的那笔，计入主表 total_loss 亏损）
   remaining_principal    TEXT   NOT NULL CHECK (CAST(remaining_principal AS REAL) >= 0),  -- 剩余待还（待还本金）
+  -- 期初快照三件套：上线时这笔贷款已经还过多少，只在新增时填，写后只读。
+  -- 不补登历史流水（运行模型硬-2 禁止一次排满），用聚合量当账本起点。
+  opening_paid_terms     INTEGER NOT NULL DEFAULT 0 CHECK (opening_paid_terms >= 0),  -- 上线前已还期数
+  opening_repaid_total   TEXT   NOT NULL DEFAULT '0' CHECK (CAST(opening_repaid_total AS REAL) >= 0),  -- 上线前已还总额（实还金额）
+  opening_repaid_principal TEXT NOT NULL DEFAULT '0' CHECK (CAST(opening_repaid_principal AS REAL) >= 0),  -- 上线前已还本金
   repay_method           TEXT   NOT NULL,  -- 允许值：equal_principal(等额本金)/equal_installment(等额本息)/interest_first(先息后本)/lump_sum(一次性还清)/revolving(随借随还)；封闭枚举：等额本金 / 等额本息 / 先息后本 / 一次性还清 / 随借随还；软件按取值选用不同公式计算每期
   annual_rate            REAL   CHECK (annual_rate IS NULL OR annual_rate >= 0),  -- 年利率，5% 写 0.05；软件按 term_unit 折算成期利率用于计算
   overdue_penalty_rate   REAL   NOT NULL DEFAULT 0 CHECK (overdue_penalty_rate >= 0),  -- 逾期罚息率（年化，合同载明的罚息利率，常为合同利率上浮 30%~50%，不是正常年利率），9% 写 0.09；软件按「逾期本金 × 率/365 × 逾期天数」算罚息，并对到期应付未付的期内利息按同率计复利

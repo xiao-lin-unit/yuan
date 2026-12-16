@@ -79,8 +79,8 @@ class AzLiabilityService {
   ];
 
   /// 【所属模块】service/ledger · 负债功能
-  /// 【实现功能】校验贷款新增录入：还款方式封闭枚举、抵押必选、按期类必填期数与起始日、一次性类必填到期日；并算出禁用填写的实收金额与 end_date。
-  /// 【使用限制】写库前调用；不写库；service_fee 缺省按 0；loan_amount 必须 > 0；end_date 由起始日 + 总期 × 单位推出并存入。
+  /// 【实现功能】校验贷款新增录入：还款方式封闭枚举、抵押必选、按期类必填期数与起始日、一次性类必填到期日、期初快照三列合法性；并算出禁用填写的实收金额、end_date 与运行态起点。
+  /// 【使用限制】写库前调用；不写库；service_fee 缺省按 0；loan_amount 必须 > 0；end_date 由起始日 + 总期 × 单位推出并存入；期初快照只在新增落库、写后只读。
   /// 【入参与结果】收主表字段与贷款次表字段；返回补好计算列的两份新 Map（不修改入参）。
   /// 【异常与调用方处理】非法枚举 / 金额 / 缺必填抛 ArgumentError；调用方须在事务内使用返回值，不得吞异常后继续写库。
   Map<String, Object?> normalizeLoan(
@@ -108,6 +108,23 @@ class AzLiabilityService {
     final int terms = _int(subValues['total_terms']);
     if (installmentLike && terms <= 0) throw ArgumentError('按期还款必须填总期数');
 
+    // 期初快照三件套：上线时已经还过多少。只校验、只在新增时落库，
+    // 不补登历史流水（运行模型硬-2 禁止一次排满全部期数）。
+    final int openingTerms = _int(subValues['opening_paid_terms']);
+    final double openingRepaidTotal = _num(subValues['opening_repaid_total']);
+    final double openingRepaidPrincipal =
+        _num(subValues['opening_repaid_principal']);
+    if (openingTerms < 0) throw ArgumentError('上线前已还期数不能为负');
+    if (installmentLike && openingTerms >= terms) {
+      throw ArgumentError('上线前已还期数必须小于总期数');
+    }
+    if (openingRepaidPrincipal < 0 || openingRepaidPrincipal > loan) {
+      throw ArgumentError('上线前已还本金必须在 0 与合同本金之间');
+    }
+    if (openingRepaidTotal < openingRepaidPrincipal) {
+      throw ArgumentError('上线前已还总额不能小于已还本金');
+    }
+
     final String unit = (subValues['term_unit'] ?? 'month').toString();
     if (!const <String>['day', 'week', 'month', 'quarter', 'year']
         .contains(unit)) {
@@ -121,8 +138,13 @@ class AzLiabilityService {
       // 实际到账禁用填写，一律由减法算出。
       'actual_received_amount': _s(loan - fee),
       // DDL 无默认值且 NOT NULL：初始剩余本金由软件按合同本金推出，表单不填。
-      'remaining_principal': _s(loan),
-      'paid_terms': 0,
+      'opening_paid_terms': openingTerms,
+      'opening_repaid_total': _s(openingRepaidTotal),
+      'opening_repaid_principal': _s(openingRepaidPrincipal),
+      // 运行态起点由期初快照推出，后续仍由 markPlanPaidIn 逐期累加；
+      // opening_* 三列写后只读，不与累计列形成双真源。
+      'remaining_principal': _s(loan - openingRepaidPrincipal),
+      'paid_terms': openingTerms,
       'overdue_penalty_rate': _rate(subValues['overdue_penalty_rate']),
       'prepay_penalty_rate': _rate(subValues['prepay_penalty_rate']),
       'annual_rate': _rate(subValues['annual_rate']),
@@ -184,8 +206,8 @@ class AzLiabilityService {
 
   /// IF-Z13 / IF-Z14：新建时只生成**第一条** pending，remaining_after 留空。
   /// 【所属模块】service/ledger · 还款计划
-  /// 【实现功能】按次表参数算第 1 期本金 / 利息 / 手续费与应还日，写入一张还款附表；一次性类不排期。
-  /// 【使用限制】只在「新建」时机调用；禁止一次生成全部期数；必须在事务内；subId 为次表主键。
+  /// 【实现功能】按次表参数算首条待还的本金 / 利息 / 手续费与应还日，写入一张还款附表；补录时从第 opening+1 期起算、应还日顺推、本息按剩余本金与剩余期数重算；一次性类不排期。
+  /// 【使用限制】只在「新建」时机调用；禁止一次生成全部期数；必须在事务内；subId 为次表主键；期初值取 sub 的 opening_paid_terms。
   /// 【入参与结果】收 txn / liabilityId / subId / 是否分期 / 次表字段 Map；返回新 pending 记录 id，一次性类返回 -1。
   /// 【异常与调用方处理】参数缺失抛 ArgumentError；DAO/CHECK 异常上抛并回滚；调用方不得用返回值写账户余额。
   Future<int> createFirstPendingIn(
@@ -205,13 +227,19 @@ class AzLiabilityService {
     final DateTime startAt = DateTime.fromMillisecondsSinceEpoch(start);
     final String unit = isInstallment ? 'month' : (sub['term_unit'] ?? 'month').toString();
     final int day = _int(sub['repay_day']);
-    final DateTime due = _firstDue(startAt, unit, day);
+    // 补录的债从第 opening+1 期起算：应还日按同一套日期推算顺推 opening 个周期，
+    // 本息按剩余本金与剩余期数重算，仍只生成这一条 pending。
+    final int opening = _int(sub['opening_paid_terms']);
+    DateTime due = _firstDue(startAt, unit, day);
+    for (int i = 0; i < opening; i++) {
+      due = _nextDue(due, unit, day);
+    }
     final _Period p = _firstPeriod(sub, isInstallment: isInstallment);
     return dao.insert(txn, table, <String, Object?>{
       'liability_id': liabilityId,
       'sub_liability_id': subId,
       'record_source': 'auto',
-      'term_no': 1,
+      'term_no': opening + 1,
       'due_at': due.millisecondsSinceEpoch,
       'principal_part': _s(p.principal),
       'interest_part': _s(p.interest),
@@ -291,8 +319,8 @@ class AzLiabilityService {
 
   /// IF-Z16：执行一期还款（债务侧完整一步）。
   /// 【所属模块】service/ledger · 还款动作
-  /// 【实现功能】写回当期实还 / remaining_after，同步次表 paid_terms 与 remaining_principal、主表 status 与 total_loss，累加总亏损，生成下一条 pending，并在结清时同步抵押状态。
-  /// 【使用限制】必须由 AzRepaymentService 经 uow.run 调用；本方法不写账户流水、不刷新快照；remaining_after 只在此时填、末期强制置 0；同一期只留一条 paid。
+  /// 【实现功能】写回当期实还 / remaining_after，同步次表 paid_terms 与 remaining_principal、主表 status 与总亏损恒等式结果、生成下一条 pending，并在结清时同步抵押状态。
+  /// 【使用限制】必须由 AzRepaymentService 经 uow.run 调用；本方法不写账户流水、不刷新快照；remaining_after 只在此时填、末期强制置 0；同一期只留一条 paid；**只还本期**，超出当期应还的金额一律拒绝并引导到 IF-Z17 提前还款。
   /// 【入参与结果】收 txn / liabilityId / planId / 实还金额 / 还款时间 / 还款账户 id / 可选 fee；返回 AzRepayOutcome，调用方必须 await。
   /// 【异常与调用方处理】金额 <= 0、无 pending、账户无效抛 ArgumentError / StateError；DAO/CHECK 异常上抛，账户出账失败时本方法已写 SQL 由外层一并回滚。
   Future<AzRepayOutcome> markPlanPaidIn(
@@ -343,10 +371,12 @@ class AzLiabilityService {
     final double planFee = fee ?? _num(plan['fee']);
     final double penalty = _num(plan['penalty_amount']);
     final double dueTotal = principal + interest + planFee + penalty;
-    // 多还的部分全部冲本金；penalty 已含在 dueTotal 里，不重复减。
-    final double extra =
-        repaidAmount > dueTotal ? repaidAmount - dueTotal : 0;
-    double after = before - principal - extra;
+    // 架-2：还本期只还当前一期，不能顺带提前冲本金；多出的钱引导到
+    // 「提前还款」唯一入口（IF-Z17），不在这里造第二个入口。
+    if (repaidAmount > dueTotal + 1e-9) {
+      throw ArgumentError('还本期只还当期；多出部分请走「提前还款」');
+    }
+    double after = before - principal;
     if (after < 0) after = 0;
     final bool settled = after <= 0;
     final int now = repaidAt.millisecondsSinceEpoch;
@@ -825,8 +855,8 @@ class AzLiabilityService {
 
   /// IF-Z21：总亏损累加（每次还款后全量重算，避免逐笔累加漂移）。
   /// 【所属模块】service/ledger · 债务统计写回
-  /// 【实现功能】贷款 = Σ 已还各期(interest_part + fee + penalty_amount) + 次表 service_fee；分期同式但无 service_fee 项。
-  /// 【使用限制】主表只存结果、由软件累加、用户不手填；只做这一笔债维度展示，不进账户侧三个统计视图、与账户流水不相加；必须在事务内。
+  /// 【实现功能】贷款总亏损 = 累计实还额 + 服务费 − 累计已还本金 + 未付逾期罚息，任意时点成立；分期沿用逐项累加（本轮不动）。
+  /// 【使用限制】贷款侧的累计实还额 = opening_repaid_total + Σpaid.repaid_amount；累计已还本金 = opening_repaid_principal + Σpaid.principal_part。两者都由本方法在同一事务内从附表 + 期初快照现算，不另存累计列，避免双真源；每次还款写记录后重算，天然包含当次本金部分。主表只存结果、用户不手填；必须在事务内。
   /// 【入参与结果】收 txn / liabilityId / isInstallment；返回新的 total_loss 十进制字符串，必须 await。
   /// 【异常与调用方处理】DAO 异常上抛并回滚；调用方不得拿返回值写账户余额或支出统计。
   Future<String> recomputeTotalLossIn(
@@ -841,13 +871,40 @@ class AzLiabilityService {
       whereArgs: <Object?>[liabilityId, 'paid'],
     );
     double total = 0;
-    for (final Map<String, Object?> r in rows) {
-      total += _num(r['interest_part']) +
-          _num(r['fee']) +
-          _num(r['penalty_amount']);
+    if (isInstallment) {
+      // 分期本轮不动：沿用逐项累加口径（Σinterest_part + fee + penalty_amount）。
+      // 全额结清的 user 记录 repaid_amount 里还含当期手续费，换成
+      // 「实还 − 本金」会多算一次 perTermFee，故不套新恒等式。
+      for (final Map<String, Object?> r in rows) {
+        total += _num(r['interest_part']) +
+            _num(r['fee']) +
+            _num(r['penalty_amount']);
+      }
+    } else {
+      // 贷款：总亏损 = 累计实还额 + 服务费 − 累计已还本金，任意时点成立。
+      // 累计两值从附表 + 期初快照现算，不另存累计列；每次还款写记录后
+      // 重算，天然包含当次还款中的本金部分。
+      double repaidTotal = 0;
+      double repaidPrincipal = 0;
+      for (final Map<String, Object?> r in rows) {
+        repaidTotal += _num(r['repaid_amount']);
+        repaidPrincipal += _num(r['principal_part']);
+      }
+      final Map<String, Object?>? sub = (await txn.query(
+        _loanSub, where: 'liability_id = ?', whereArgs: <Object?>[liabilityId],
+        limit: 1)).firstOrNull;
+      double fee = 0;
+      if (sub != null) {
+        // 「实际使用额」取合同本金，不是实际到账（后者已扣服务费）；
+        // 期初差 = 上线前已付的利息 + 费用，正是这块债的历史亏损。
+        repaidTotal += _num(sub['opening_repaid_total']);
+        repaidPrincipal += _num(sub['opening_repaid_principal']);
+        fee = _num(sub['service_fee']);
+      }
+      total = repaidTotal + fee - repaidPrincipal;
     }
-    // 逾期罚息已经实际发生，也要计入「一共多付了多少钱」；
-    // 记录还完后会变成 paid，penalty 已在上面累加过，不会双计。
+    // 逾期罚息已经实际发生但尚未支付，单独计入「一共多付了多少钱」；
+    // 记录还完后会变成 paid，罚息已在上面累加过，不会双计。
     final List<Map<String, Object?>> overdue = await txn.query(
       repayTable,
       where: 'liability_id = ? AND state = ?',
@@ -855,12 +912,6 @@ class AzLiabilityService {
     );
     for (final Map<String, Object?> r in overdue) {
       total += _num(r['penalty_amount']);
-    }
-    if (!isInstallment) {
-      final Map<String, Object?>? sub = (await txn.query(
-        _loanSub, where: 'liability_id = ?', whereArgs: <Object?>[liabilityId],
-        limit: 1)).firstOrNull;
-      if (sub != null) total += _num(sub['service_fee']);
     }
     return _s(total);
   }
@@ -1091,13 +1142,17 @@ class AzLiabilityService {
     }
     return _periodAt(sub,
         isInstallment: false,
-        remaining: _num(sub['loan_amount']),
-        termNo: 1,
+        remaining: _num(sub['remaining_principal']) > 0
+            ? _num(sub['remaining_principal'])
+            : _num(sub['loan_amount']),
+        termNo: _int(sub['opening_paid_terms']) + 1,
         totalTerms: _int(sub['total_terms']));
   }
 
   /// 第 termNo 期本息。等额本金 / 等额本息 / 先息后本分别按公式算，
   /// 末期把尾差补齐、使 remaining_after 强制归零。
+  /// 补录后一切按剩余期数 `totalTerms - opening_paid_terms` 计算：
+  /// 年金系数、等额本金的分母、末期尾差判定都不能再用合同总期数。
   static _Period _periodAt(
     Map<String, Object?> sub, {
     required bool isInstallment,
@@ -1119,21 +1174,26 @@ class AzLiabilityService {
     final String unit = (sub['term_unit'] ?? 'month').toString();
     final double annual = _rate(sub['annual_rate']);
     final double r = _periodRate(annual, unit);
-    final int n = totalTerms > 0 ? totalTerms : 1;
+    // 补录后合同总期数不能当剩余期数用：年金系数、等额本金分母、末期
+    // 尾差都必须在剩余期内计算。termNo 是绝对期号，k 是剩余期内第几期。
+    final int opening = _int(sub['opening_paid_terms']);
+    final int rawN = totalTerms > 0 ? totalTerms - opening : 1;
+    final int n = rawN > 0 ? rawN : 1;
+    final int k = termNo - opening;
     final double p = remaining;
     switch (method) {
       case 'equal_installment':
         final double factor = r <= 0 ? 1 / n : r * _pow(1 + r, n) / (_pow(1 + r, n) - 1);
         final double monthly = _floor2(p * factor);
         final double interest = _floor2(p * r);
-        final double principal = termNo == n ? p : _floor2(monthly - interest);
+        final double principal = k == n ? p : _floor2(monthly - interest);
         return _Period(principal < 0 ? 0 : principal, interest, 0);
       case 'interest_first':
-        return _Period(termNo == n ? p : 0, _floor2(p * r), 0);
+        return _Period(k == n ? p : 0, _floor2(p * r), 0);
       case 'equal_principal':
       default:
         final double principal =
-            termNo == n ? p : _floor2(p / (n - termNo + 1));
+            k == n ? p : _floor2(p / (n - k + 1));
         return _Period(principal, _floor2(p * r), 0);
     }
   }

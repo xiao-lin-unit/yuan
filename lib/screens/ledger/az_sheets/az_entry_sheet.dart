@@ -140,15 +140,20 @@ Future<AzEntryDraft?> showAzEntrySheet(
       debitLabel: debitLabel,
       controller: controller,
       onSubmit: onSubmit,
+      isEdit: editId != null,
     ),
   );
   if (values == null) return null;
   final bool debit = allowDebit && values.flag(_kDebitKey);
   // 编辑时按补录口径（只显示成本单价、当前单价、持股数量），避免两套同列
   // 字段同时出现；新建按开关最终值分派模式。
+  // 负债策略没有 buyMode：编辑时借 newBuy 当「非新增」标记，
+  // 让 modes={backfill} 的期初快照字段只在新增表单出现。
   final AzEntryMode? mode = allowDebit
       ? (debit ? AzEntryMode.newBuy : AzEntryMode.backfill)
-      : (policy.buyMode != null ? AzEntryMode.backfill : null);
+      : (policy.buyMode != null
+          ? AzEntryMode.backfill
+          : (editId != null ? AzEntryMode.newBuy : null));
   final AzEntryDraft draft = _collectPolicy(
     policy,
     values,
@@ -181,6 +186,7 @@ class _AzEntryFormBody extends StatefulWidget {
     required this.debitLabel,
     required this.controller,
     required this.onSubmit,
+    required this.isEdit,
   });
 
   final AzTypePolicy policy;
@@ -192,6 +198,7 @@ class _AzEntryFormBody extends StatefulWidget {
   final String debitLabel;
   final FormSheetController controller;
   final Future<void> Function(SheetFormValues)? onSubmit;
+  final bool isEdit;
 
   @override
   State<_AzEntryFormBody> createState() => _AzEntryFormBodyState();
@@ -210,7 +217,9 @@ class _AzEntryFormBodyState extends State<_AzEntryFormBody> {
   Widget build(BuildContext context) {
     final AzEntryMode? mode = widget.allowDebit
         ? (_debitModeOn ? AzEntryMode.newBuy : AzEntryMode.backfill)
-        : (widget.policy.buyMode != null ? AzEntryMode.backfill : null);
+        : (widget.policy.buyMode != null
+            ? AzEntryMode.backfill
+            : (widget.isEdit ? AzEntryMode.newBuy : null));
     return FormSheetContent(
       controller: widget.controller,
       items: _policyItems(

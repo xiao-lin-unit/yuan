@@ -46,7 +46,7 @@ class DatabaseService {
   static const _dbName = 'yuan.db';
 
   /// 发布基线：所有表由 `_onCreate` 一次建齐，之后每个版本只追加迁移。
-  static const _dbVersion = 8;
+  static const _dbVersion = 9;
   Database? _db;
 
   /// 全新安装的**唯一 Schema 清单**。新增模块只需登记在这里，
@@ -179,6 +179,20 @@ class DatabaseService {
         // 资产不再按名称查重，撤掉旧库里的名称唯一索引（同名的房产 /
         // 车辆 / 生意是合法数据）；编码唯一由写入口的事务内断言承担。
         await txn.execute('DROP INDEX IF EXISTS uq_az_assets_active_name');
+      });
+    }
+    if (oldV < 9) {
+      await db.transaction((Transaction txn) async {
+        // 贷款期初快照三列：旧库全部按 0 回填（原本没有补录口径），
+        // 与 DEFAULT 一致，不动既有 remaining_principal / paid_terms。
+        for (final String col in const <String>[
+          'opening_paid_terms INTEGER NOT NULL DEFAULT 0',
+          "opening_repaid_total TEXT NOT NULL DEFAULT '0'",
+          "opening_repaid_principal TEXT NOT NULL DEFAULT '0'",
+        ]) {
+          await txn.execute(
+              'ALTER TABLE ${AzDb.az_liability_loan} ADD COLUMN $col');
+        }
       });
     }
   }

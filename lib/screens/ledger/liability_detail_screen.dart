@@ -100,6 +100,9 @@ class LiabilityDetailScreen extends StatelessWidget {
       plan: plan,
       dueTotal: dueTotal,
     );
+    // 可选的历史还款段由类型 section 自己声明，骨架只按是否有值插留白。
+    final Widget? repayHistory =
+        sections.buildRepayHistoryBlock(context, detailCtx);
 
     // 编辑 / 删除上移 header 右上角，与账户明细页同一形态。
     final List<Widget> headerActions = <Widget>[
@@ -211,6 +214,10 @@ class LiabilityDetailScreen extends StatelessWidget {
           if (spec != null) ...<Widget>[
             const SizedBox(height: AppSpacingSpec.gapXl),
             sections.buildSubInfoBlock(context, detailCtx),
+          ],
+          if (repayHistory != null) ...<Widget>[
+            const SizedBox(height: AppSpacingSpec.gapXl),
+            repayHistory,
           ],
         ],
       ),
