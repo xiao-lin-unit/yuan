@@ -98,12 +98,9 @@ class _LiabilityDetailScreenState extends State<LiabilityDetailScreen> {
         : (sub?.money('prepay_penalty_rate') ?? 0);
     // 当期应还只从负债侧的待还记录取（要-13）：账户侧只有累计量，查不出本期增量。
     final AzRecord? plan = azCurrentPlan(data, row.id, sections.planTable);
-    final double dueTotal = plan == null
-        ? 0
-        : plan.money('principal_part') +
-            plan.money('interest_part') +
-            plan.money('fee') +
-            plan.money('penalty_amount');
+    // 与负债服务同源（要-13）：四项相加，penalty_amount 不能漏。
+    final double dueTotal =
+        plan == null ? 0 : AzLiabilityService.dueTotalOf(plan.fields);
     final AzLiabilityDetailContext detailCtx = AzLiabilityDetailContext(
       data: data,
       row: row,

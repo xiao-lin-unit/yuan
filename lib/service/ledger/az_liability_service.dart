@@ -395,10 +395,10 @@ class AzLiabilityService {
             preferred: repayAccountId);
     final double before = _num(subRow['remaining_principal']);
     final double principal = _num(plan['principal_part']);
-    final double interest = _num(plan['interest_part']);
     final double planFee = fee ?? _num(plan['fee']);
-    final double penalty = _num(plan['penalty_amount']);
-    final double dueTotal = principal + interest + planFee + penalty;
+    // 当期应还合计走唯一口径；fee 允许还款时人工覆盖，叠上差额即可。
+    final double dueTotal =
+        dueTotalOf(plan) + (fee == null ? 0 : fee - _num(plan['fee']));
     // 架-2：还本期只还当前一期，不能顺带提前冲本金；多出的钱引导到
     // 「提前还款」唯一入口（IF-Z17），不在这里造第二个入口。
     if (repaidAmount > dueTotal + 1e-9) {
@@ -520,11 +520,17 @@ class AzLiabilityService {
         limit: 1,
       )).firstOrNull;
       if (plan != null) {
-        currentTotal = _num(plan['principal_part']) +
-            _num(plan['interest_part']) +
-            _num(plan['fee']);
+        currentTotal = dueTotalOf(plan);
       }
     }
+    // 原 auto 计划被标 cancelled 后，挂在它上面的逾期罚息不能凭空消失：
+    // penalty_amount 是「本条记录费用合计」，必须随这笔 user 记录承接留痕。
+    // 全程整数分，避免两段两位小数相加的 double 噪声。
+    final int planPenaltyCents =
+        plan == null ? 0 : _cents(plan['penalty_amount']);
+    // 原 auto 计划里由用户填的本期费用也不能丢：dueTotalOf 计入了 fee，
+    // 新 user 记录若硬写 0，详情页「费用」一列就会少一块。
+    final int planFeeCents = plan == null ? 0 : _cents(plan['fee']);
     final double balance = repaidAmount - currentTotal;
     final double prepayPrincipal = balance > 0 ? balance : 0;
     // 违约金是「占用本次实还金额」的一段标注，不是另一次扣款：
@@ -534,6 +540,12 @@ class AzLiabilityService {
     }
     // 违约金输入默认 0、留空按 0：参考值只是给用户看的数，不作为实际可用值。
     penalty = _floor2(hasPenalty ? (penaltyOverride ?? 0) : 0);
+    final int penaltyCents = _cents(penalty);
+    final List<String> feeNotes = <String>[
+      if (planPenaltyCents > 0)
+        '承接当期罚费 ${_formatCents(planPenaltyCents)} 元',
+      if (penaltyCents > 0) '提前还款违约金 ${_formatCents(penaltyCents)} 元',
+    ];
     if (penalty > repaidAmount + 1e-9) {
       throw ArgumentError('违约金金额不能超过本次实还金额（它含在这一笔里）');
     }
@@ -564,15 +576,15 @@ class AzLiabilityService {
       'due_at': now,
       'principal_part': _s(before - after),
       'interest_part': _s(plan == null ? 0 : _num(plan['interest_part'])),
-      'fee': '0',
-      'penalty_amount': _s(penalty),
+      'fee': _formatCents(planFeeCents),
+      'penalty_amount': _formatCents(planPenaltyCents + penaltyCents),
       'state': 'paid',
       'repaid_at': now,
       'repaid_amount': _s(repaidAmount),
       'repay_account_id': accountId,
       'remaining_after': _s(after),
       'manual_adjusted': 0,
-      'note': penalty > 0 ? '提前还款违约金 ${_s(penalty)} 元' : '',
+      'note': feeNotes.join('；'),
       ..._stamp(),
     });
     await dao.update(txn, _loanSub, _int(sub['id']), <String, Object?>{
@@ -1219,8 +1231,8 @@ class AzLiabilityService {
   }
 
   /// 【所属模块】service/ledger · 还款计划
-  /// 【实现功能】部分提前还后重算当前 pending 的本金 / 利息 / 手续费，不生成下期、不改 paid_terms。
-  /// 【使用限制】只修改 state 为 pending / overdue 的那一条；金额向下取整到分；必须在事务内。
+  /// 【实现功能】部分提前还后重算当前 pending 的本金 / 利息 / 手续费，不生成下期、不改 paid_terms；贷款侧与生成计划 / 撤回恢复共用 `_periodAt`。
+  /// 【使用限制】只修改 state 为 pending / overdue 的那一条；金额向下取整到分；必须在事务内；分期侧保留原口径（缩期模式会改 total_terms）。
   /// 【入参与结果】收 txn / liabilityId / 附表名 / 次表 / 新剩余本金；返回 `Future<void>`。
   /// 【异常与调用方处理】DAO 异常上抛并回滚；无 pending 时静默返回。
   Future<void> _recurrentPending(
@@ -1241,21 +1253,33 @@ class AzLiabilityService {
     final Map<String, Object?>? row = rows.firstOrNull;
     if (row == null) return;
     final int terms = _int(sub['total_terms']);
-    final int paid = _int(sub['paid_terms']);
-    final int rest = terms > paid ? terms - paid : 1;
-    final double principal = _floor2(remaining / rest);
-    final double interest = isInstallment
-        ? _floor2(remaining * _rate(sub['annual_rate']) / 12)
-        : _floor2(remaining *
-            _periodRate(_rate(sub['annual_rate']),
-                (sub['term_unit'] ?? 'month').toString()));
-    final double fee = isInstallment
-        ? _floor2(remaining * _rate(sub['per_term_fee_rate']))
-        : 0;
+    final _Period p;
+    if (isInstallment) {
+      // 分期的 total_terms 会被缩期模式改写，term_no 与 paid_terms 未必对齐，
+      // 保留原来的「remaining / rest」口径，本轮不动分期。
+      final int paid = _int(sub['paid_terms']);
+      final int rest = terms > paid ? terms - paid : 1;
+      p = _Period(
+        _floor2(remaining / rest),
+        _floor2(remaining * _rate(sub['annual_rate']) / 12),
+        _floor2(remaining * _rate(sub['per_term_fee_rate'])),
+      );
+    } else {
+      // 贷款侧必须与「生成计划 generateNextPendingIn / 撤回恢复」同源：
+      // 按 repay_method 分等额本息年金 / 等额本金 / 先息后本，
+      // 不能用「remaining / rest」一套等额本金公式覆盖全部形态。
+      p = _periodAt(
+        sub,
+        isInstallment: false,
+        remaining: remaining,
+        termNo: _int(row['term_no']),
+        totalTerms: terms,
+      );
+    }
     await dao.update(txn, table, _int(row['id']), <String, Object?>{
-      'principal_part': _s(principal),
-      'interest_part': _s(interest),
-      'fee': _s(fee),
+      'principal_part': _s(p.principal),
+      'interest_part': _s(p.interest),
+      'fee': _s(p.fee),
       'updated_at': DateTime.now().millisecondsSinceEpoch,
     });
   }
@@ -1342,6 +1366,18 @@ class AzLiabilityService {
   /// 【使用限制】纯函数、只供展示；A 应为非负余额；不判断免收条件 / 年限分档 / 计费基数；**禁止用作写库默认值、扣除推导或任何实际可用值**，是否采用由用户填进输入框决定。
   /// 【入参与结果】收 prepayPrincipal(A) / rate(r)；返回 double 元。
   /// 【异常与调用方处理】不抛异常；rate <= 0 或 A <= 0 返回 0。
+  /// 一条待还计划的「当期应还合计」：本金 + 利息 + 本期费用 + 罚费合计。
+  /// 【所属模块】service/ledger · 还款计划口径
+  /// 【实现功能】从还款附表一行读出四项金额相加；要-13 规定当期增量只从负债侧待还记录取，账户侧只有累计量查不出本期增量。
+  /// 【使用限制】纯函数、只读一行，不写库；`penalty_amount` 必须计入——漏掉会让逾期罚息在「提前还款 + 先还本期」里被当成冲本金，并随 cancelled 计划蒸发。
+  /// 【入参与结果】收还款附表一行 Map；返回 double 元。
+  /// 【异常与调用方处理】不抛异常；缺失或非法列按 0，与 `_num` 容错一致。
+  static double dueTotalOf(Map<String, Object?> plan) =>
+      _num(plan['principal_part']) +
+      _num(plan['interest_part']) +
+      _num(plan['fee']) +
+      _num(plan['penalty_amount']);
+
   static double penaltyEstimate(double prepayPrincipal, double rate) {
     if (rate <= 0 || prepayPrincipal <= 0) return 0;
     return _floor2(prepayPrincipal * rate / (1 + rate));
