@@ -1,6 +1,7 @@
 import 'package:sqflite/sqflite.dart';
 
 import 'package:yuan/database/ledger/az_dao.dart';
+import 'package:yuan/utils/money.dart';
 
 /// 本文件私有：取查询结果首行，避免引入 package:collection 依赖。
 /// 【所属模块】service/ledger · 内部工具
@@ -68,7 +69,7 @@ class AzWithdrawOutcome {
 /// 账户出账只由 AccountLedger 写，本类不碰 accounts 与 account_entries。
 /// 【所属模块】service/ledger · 负债功能
 /// 【实现功能】新建首条待还、逐期生成下一条、执行一期还款、提前还款、分期结清、随借随还支取、撤回最后一次还款、逾期扫描、总亏损累加、抵押状态同步、还款账户回落。
-/// 【使用限制】必须在 UnitOfWork.run 事务内调用；金额列一律 TEXT 十进制字符串写回、内部用 double 计算并向下取整到分；禁止定时生成、禁止一次排满全部期数、禁止预填 remaining_after；软件不判断「该不该收违约金」与「是不是一次性还清」。
+/// 【使用限制】必须在 UnitOfWork.run 事务内调用；金额列一律 TEXT 十进制字符串写回，计算中间量用 double 向下取整到分，**写库与累加一律走 Money 的整数分 / 十进制字面量**；禁止定时生成、禁止一次排满全部期数、禁止预填 remaining_after；软件不判断「该不该收违约金」与「是不是一次性还清」。
 /// 【入参与结果】构造收 AzDao；各方法收 txn 与业务参数，返回记录 id / 状态字符串 / AzRepayOutcome，必须 await；结果只用于对账与展示，不得写回 accounts.balance。
 /// 【异常与调用方处理】ArgumentError（金额非法、枚举非法、抵押缺资产、规则输入缺失、金额不是整期额）、StateError（无 pending、已结清、非 revolving、账户无效、无可撤回还款）、DAO/CHECK 异常原样上抛由外层事务整体回滚；调用方自行 try/catch 提示用户并保持旧快照。
 class AzLiabilityService {
@@ -1083,38 +1084,41 @@ class AzLiabilityService {
       where: 'liability_id = ? AND state = ?',
       whereArgs: <Object?>[liabilityId, 'paid'],
     );
-    double total = 0;
+    // 全程整数分：库里金额列都是 TEXT 十进制字符串，转成「分」再加减。
+    // 旧写法用 double 累加（如 128.01 − 108.01 = 19.999999999999996），
+    // 再经 _s 的 floor 截断就少一分，表现为「违约金 20 亏损只涨 19.99」。
+    int totalCents = 0;
     if (isInstallment) {
-      // 分期本轮不动：沿用逐项累加口径（Σinterest_part + fee + penalty_amount）。
+      // 分期沿用逐项累加口径（Σinterest_part + fee + penalty_amount）。
       // 全额结清的 user 记录 repaid_amount 里还含当期手续费，换成
       // 「实还 − 本金」会多算一次 perTermFee，故不套新恒等式。
       for (final Map<String, Object?> r in rows) {
-        total += _num(r['interest_part']) +
-            _num(r['fee']) +
-            _num(r['penalty_amount']);
+        totalCents += _cents(r['interest_part']) +
+            _cents(r['fee']) +
+            _cents(r['penalty_amount']);
       }
     } else {
       // 贷款：总亏损 = 累计实还额 + 服务费 − 累计已还本金，任意时点成立。
       // 累计两值从附表 + 期初快照现算，不另存累计列；每次还款写记录后
       // 重算，天然包含当次还款中的本金部分。
-      double repaidTotal = 0;
-      double repaidPrincipal = 0;
+      int repaidTotal = 0;
+      int repaidPrincipal = 0;
       for (final Map<String, Object?> r in rows) {
-        repaidTotal += _num(r['repaid_amount']);
-        repaidPrincipal += _num(r['principal_part']);
+        repaidTotal += _cents(r['repaid_amount']);
+        repaidPrincipal += _cents(r['principal_part']);
       }
       final Map<String, Object?>? sub = (await txn.query(
         _loanSub, where: 'liability_id = ?', whereArgs: <Object?>[liabilityId],
         limit: 1)).firstOrNull;
-      double fee = 0;
+      int feeCents = 0;
       if (sub != null) {
         // 「实际使用额」取合同本金，不是实际到账（后者已扣服务费）；
         // 期初差 = 上线前已付的利息 + 费用，正是这块债的历史亏损。
-        repaidTotal += _num(sub['opening_repaid_total']);
-        repaidPrincipal += _num(sub['opening_repaid_principal']);
-        fee = _num(sub['service_fee']);
+        repaidTotal += _cents(sub['opening_repaid_total']);
+        repaidPrincipal += _cents(sub['opening_repaid_principal']);
+        feeCents = _cents(sub['service_fee']);
       }
-      total = repaidTotal + fee - repaidPrincipal;
+      totalCents = repaidTotal + feeCents - repaidPrincipal;
     }
     // 逾期罚息已经实际发生但尚未支付，单独计入「一共多付了多少钱」；
     // 记录还完后会变成 paid，罚息已在上面累加过，不会双计。
@@ -1124,9 +1128,9 @@ class AzLiabilityService {
       whereArgs: <Object?>[liabilityId, 'overdue'],
     );
     for (final Map<String, Object?> r in overdue) {
-      total += _num(r['penalty_amount']);
+      totalCents += _cents(r['penalty_amount']);
     }
-    return _s(total);
+    return _formatCents(totalCents < 0 ? 0 : totalCents);
   }
 
   /// IF-Z22：抵押状态同步（负债侧触发，IF-Z09 同一接口）。
@@ -1343,10 +1347,43 @@ class AzLiabilityService {
     return _floor2(prepayPrincipal * rate / (1 + rate));
   }
 
-  static double _floor2(double v) =>
-      (v * 100).floorToDouble() / 100;
+  static double _floor2(double v) {
+    // (v * 100) 在 IEEE754 下可能比十进制字面量差一丝（4.35 * 100 =
+    // 434.99999999999994），直接 floor 会白吃掉一分。加 1e-6 分只吸收
+    // 浮点噪声，不改「计算中间量向下截断到分」的语义：1.005 仍截成 1.00。
+    return (v * 100 + 1e-6).floorToDouble() / 100;
+  }
 
-  static String _s(double v) => _floor2(v < 0 ? 0 : v).toStringAsFixed(2);
+  /// 库内金额值 → 整数分；非法格式按 0，与旧 `_num` 的容错一致。
+  /// 【所属模块】service/ledger · 内部工具
+  /// 【实现功能】TEXT 十进制字符串走 Money.parse，num 走 Money.centsOf，统一成「分」。
+  /// 【使用限制】只读库内金额列；不用于利率 / 比例 / 数量；非法格式静默按 0 保持旧行为。
+  /// 【入参与结果】收任意值；返回 int 分。
+  /// 【异常与调用方处理】num 为 NaN / 无穷 / 超上限时由 MoneyGuard 抛 ArgumentError。
+  static int _cents(Object? v) {
+    if (v == null) return 0;
+    if (v is num) return Money.centsOf(v);
+    final String s = v.toString().trim();
+    return Money.isValid(s) ? Money.parse(s) : 0;
+  }
+
+  /// 整数分 → 两位小数十进制字符串（纯整数拼接，不经过 double）。
+  /// 【所属模块】service/ledger · 内部工具
+  /// 【实现功能】把分格式化成写库用的 `x.xx`，与 `Money.format` 口径一致但保留两位小数。
+  /// 【使用限制】只收整数分；负数先由调用方处理；不用于展示层文案。
+  /// 【入参与结果】收 int 分；返回 String。
+  /// 【异常与调用方处理】不抛异常。
+  static String _formatCents(int cents) {
+    final int v = cents < 0 ? -cents : cents;
+    final String body = '${v ~/ 100}.${(v % 100).toString().padLeft(2, '0')}';
+    return cents < 0 ? '-$body' : body;
+  }
+
+  /// 写库金额统一出口：按十进制字面量四舍五入到分，再纯整数格式化。
+  /// 旧写法 `_floor2(...).toStringAsFixed(2)` 会把 double 累加噪声
+  /// （19.999999999999996）向下截成 19.99；这里按账面字面量归位成 20.00。
+  static String _s(double v) =>
+      _formatCents(Money.parse(Money.fromYuan(v < 0 ? 0 : v)));
 
   /// 期利率：日 = 年/365、周 = 日×7、月 /12、季 /4、年原值。
   static double _periodRate(double annual, String unit) {
