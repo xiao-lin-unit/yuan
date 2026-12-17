@@ -397,4 +397,51 @@ void main() {
     expect(screen.contains('result.prepay || plan == null'), isFalse);
   });
 
+  test('列表卡片状态徽章走中文映射，不再摆 normal', () {
+    final String card =
+        File('lib/screens/ledger/widgets/az_cards/az_entry_card.dart')
+            .readAsStringSync();
+    expect(card.contains('final String statusLabel = _kDetailLabels[status] ?? status;'),
+        isTrue);
+    expect(card.contains('                status,\n                color: overdue'),
+        isFalse, reason: '徽章不能再直接摆英文 code');
+    final String labels =
+        File('lib/screens/ledger/widgets/az_cards/az_entry_card.dart')
+            .readAsStringSync();
+    expect(labels.contains("'normal': '正常'"), isTrue);
+    expect(labels.contains("'overdue': '逾期'"), isTrue);
+  });
+
+  test('检查逾期撤出功能格，改为打开详情自动现算现标', () {
+    final String screen =
+        File('lib/screens/ledger/liability_detail_screen.dart')
+            .readAsStringSync();
+    expect(screen.contains("case 'overdue'"), isFalse);
+    expect(screen.contains("label: '检查逾期'"), isFalse);
+    expect(screen.contains('extends StatefulWidget'), isTrue);
+    expect(screen.contains('addPostFrameCallback'), isTrue);
+    expect(screen.contains('_openingScanned'), isTrue,
+        reason: '只自动扫一次，避免 load 触发 rebuild 再排一帧');
+    expect(screen.contains('_scanOpeningOverdue(row.id, isInstallment)'), isTrue,
+        reason: '跨帧不捕获 build 参数 context，用 State 自己的 context');
+    // _repay 里的还款前 quiet 扫描仍在，作为第二个触发时机。
+    expect(screen.contains('await _scanOverdue(context, row.id, isInstallment, quiet: true);'),
+        isTrue);
+    final String policy =
+        File('lib/service/ledger/az_type_policy.dart').readAsStringSync();
+    expect(policy.contains("'repay', 'prepay', 'overdue', 'edit', 'delete'"),
+        isFalse, reason: '贷款 / 分期策略都不再登记 overdue 动作');
+    expect(policy.contains("'repay', 'prepay', 'edit', 'delete'"), isTrue);
+  });
+
+  test('提前还款弹层文案：先还本期 / 是否有违约金', () {
+    final String repay =
+        File('lib/screens/ledger/az_sheets/az_repay_sheet.dart')
+            .readAsStringSync();
+    expect(repay.contains("label: '先还本期'"), isTrue);
+    expect(repay.contains("label: '是否有违约金'"), isTrue);
+    expect(repay.contains('先还完本期本金 + 利息 + 费用'), isFalse);
+    expect(repay.contains('本次有提前还款违约金'), isFalse);
+  });
+
 }

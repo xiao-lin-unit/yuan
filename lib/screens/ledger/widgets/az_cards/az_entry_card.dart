@@ -26,6 +26,9 @@ class AzEntryCard extends StatelessWidget {
     final String name = row.text('name').isEmpty ? '未命名' : row.text('name');
     final String note = row.text('note');
     final String status = row.text('status');
+    // 主表 status 是英文 code（normal / overdue / settled），徽章不能直接摆给
+    // 用户；与详情页共用 _kDetailLabels 一套中文，避免两处不一致。
+    final String statusLabel = _kDetailLabels[status] ?? status;
     final bool overdue = status == '逾期' || status == 'overdue';
     final bool liability = spec.side == 'liability';
     final IconData typeIcon = azTypeIcon(spec);
@@ -58,9 +61,9 @@ class AzEntryCard extends StatelessWidget {
             color: liability ? tokens.expense : null,
           ),
         ),
-        badge: status.isNotEmpty
+        badge: statusLabel.isNotEmpty
             ? kit.AppValueBadge(
-                status,
+                statusLabel,
                 color: overdue ? tokens.warning : cs.primary,
               )
             : null,

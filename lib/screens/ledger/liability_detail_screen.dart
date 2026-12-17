@@ -38,14 +38,22 @@ const String _kNotFoundBody = '这条记录可能已被删除。';
 /// AzLiabilityDetailRegistry 按 spec.code 分派）；
 /// 编辑 / 删除在 header 右上角（与账户明细页一致），其余动作留首屏横排功能格。
 /// 【所属模块】screens/ledger · 详情
-/// 【实现功能】按 debtId 从共享账本取主表行，展示主表 / 次表 / 当期应还，并提供编辑与删除。
-/// 【使用限制】页面不读库、不写库；编辑与删除走 AzWriteController；debtId 无效时展示空态。
+/// 【实现功能】按 debtId 从共享账本取主表行，展示主表 / 次表 / 当期应还，并提供编辑与删除；打开时自动做一次逾期现算现标。
+/// 【使用限制】页面不读库、不写库；编辑与删除走 AzWriteController；debtId 无效时展示空态；逾期扫描只在打开 / 还款动作时发生，不做定时跨天累计。
 /// 【入参与结果】构造收 debtId（由路由 /ledger/debt/:id 传入）；build 返回 AppDetailPage。
-/// 【异常与调用方处理】写库异常由 AzWriteController 上抛，本页 try/catch 后用 SnackBar 提示；不吞异常后返回上一页。
-class LiabilityDetailScreen extends StatelessWidget {
+/// 【异常与调用方处理】写库异常由 AzWriteController 上抛，本页 try/catch 后用 SnackBar 提示；不吞异常后返回上一页；自动扫描异常不打断页面。
+class LiabilityDetailScreen extends StatefulWidget {
   const LiabilityDetailScreen({super.key, required this.debtId});
 
   final int debtId;
+
+  @override
+  State<LiabilityDetailScreen> createState() => _LiabilityDetailScreenState();
+}
+
+class _LiabilityDetailScreenState extends State<LiabilityDetailScreen> {
+  /// 打开详情只自动扫一次，避免 catalog.load() 触发 rebuild 后再排一帧。
+  bool _openingScanned = false;
 
   @override
   Widget build(BuildContext context) {
@@ -53,7 +61,7 @@ class LiabilityDetailScreen extends StatelessWidget {
     final AzData data = az.data;
     AzRecord? found;
     for (final AzRecord r in data.liabilities) {
-      if (r.id == debtId) {
+      if (r.id == widget.debtId) {
         found = r;
         break;
       }
@@ -120,7 +128,7 @@ class LiabilityDetailScreen extends StatelessWidget {
     // 功能入口按类型策略给；只登记已有实现入口的动作。
     final List<AppFloatingAction> actions = <AppFloatingAction>[];
     for (final String code in policy?.actions ??
-        const <String>['repay', 'prepay', 'overdue', 'edit', 'delete']) {
+        const <String>['repay', 'prepay', 'edit', 'delete']) {
       if (code == 'edit' || code == 'delete') continue;
       switch (code) {
         case 'repay':
@@ -140,15 +148,17 @@ class LiabilityDetailScreen extends StatelessWidget {
                 isInstallment: isInstallment, prepay: true)),
           ));
           break;
-        case 'overdue':
-          actions.add(AppFloatingAction(
-            label: '检查逾期',
-            icon: AppIcons.schedule,
-            onPressed: () =>
-                unawaited(_scanOverdue(context, row.id, isInstallment)),
-          ));
-          break;
       }
+    }
+
+    // IF-Z20「软件不打开不处理数据」：进入详情这一刻现算现标逾期，
+    // 不再把内部维护动作摆成首屏功能格（正常数据点了 0 条、看起来没效果）。
+    // 还款动作前 _repay 里还有一次 quiet 扫描兜底，两处同一服务入口。
+    if (!_openingScanned) {
+      _openingScanned = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        unawaited(_scanOpeningOverdue(row.id, isInstallment));
+      });
     }
 
     return AppDetailPage(
@@ -302,12 +312,23 @@ class LiabilityDetailScreen extends StatelessWidget {
     }
   }
 
-  /// 用户打开 / 操作时现算现标逾期（软件不打开不处理数据）。
+  /// 打开详情时的自动逾期扫描：本帧结束后跑一次，异常静默、不打断页面。
   /// 【所属模块】screens/ledger · 详情
-  /// 【实现功能】调 AzWriteController.scanOverdue 在唯一事务里标逾期、算罚息与复利、累加总亏损。
-  /// 【使用限制】不做定时跨天累计；quiet=true 时不弹提示。
+  /// 【实现功能】用 State 自己的 context 调 quiet 扫描，避免跨帧捕获 build 参数 context。
+  /// 【使用限制】只在 _openingScanned 为 false 时由 postFrame 回调触发一次。
+  /// 【入参与结果】收 liabilityId / 是否分期；返回 `Future<void>`，调用方用 unawaited。
+  /// 【异常与调用方处理】未挂载时直接返回；扫描异常由 _scanOverdue 静默兜底。
+  Future<void> _scanOpeningOverdue(int liabilityId, bool isInstallment) async {
+    if (!mounted) return;
+    await _scanOverdue(context, liabilityId, isInstallment, quiet: true);
+  }
+
+  /// 打开详情 / 执行还款前现算现标逾期（软件不打开不处理数据）。
+  /// 【所属模块】screens/ledger · 详情
+  /// 【实现功能】调 AzWriteController.scanOverdue 在唯一事务里标逾期、算罚息与复利、累加总亏损；页面不再单独暴露「检查逾期」入口。
+  /// 【使用限制】不做定时跨天累计；当前两个调用点都是 quiet=true（自动后台扫描），不弹提示、不打断页面。
   /// 【入参与结果】收 context / liabilityId / 是否分期 / quiet；返回 `Future<void>`。
-  /// 【异常与调用方处理】DAO 异常只提示、不吞后继续走还款流程之外的其它动作。
+  /// 【异常与调用方处理】自动扫描异常静默保持旧快照；还款动作前的扫描失败不阻断后续流程。
   Future<void> _scanOverdue(
     BuildContext context,
     int liabilityId,

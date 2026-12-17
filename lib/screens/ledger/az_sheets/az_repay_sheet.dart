@@ -77,13 +77,13 @@ Future<AzRepaySheetResult?> showAzRepaySheet(
           if (!isInstallment) ...<SheetFormItem>[
             const SheetFormToggleItem(
               key: 'payCurrent',
-              label: '先还完本期本金 + 利息 + 费用',
+              label: '先还本期',
               initialValue: true,
               dividerAbove: true,
             ),
             const SheetFormToggleItem(
               key: 'hasPenalty',
-              label: '本次有提前还款违约金',
+              label: '是否有违约金',
               initialValue: false,
               dividerAbove: true,
             ),
