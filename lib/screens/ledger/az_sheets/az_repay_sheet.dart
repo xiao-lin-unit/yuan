@@ -104,9 +104,7 @@ Future<AzRepaySheetResult?> showAzRepaySheet(
               label: '是否有违约金',
               initialValue: false,
               dividerAbove: true,
-              infoMessage: '房贷满三年免收、按年限分档、按贷款总额还是按未还本金计算，'
-                  '各家合同都不一样。金额由你按合同填进下面的输入框，软件不替银行判断；'
-                  '这笔违约金已含在「本次实还金额」里，不会另外从账户扣一次。',
+              infoMessage: '这笔违约金已含在「本次实还金额」里，不会另外从账户扣一次。',
             ),
             SheetFormSingleLineTextItem(
               key: 'penaltyAmount',
