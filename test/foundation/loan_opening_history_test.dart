@@ -444,4 +444,83 @@ void main() {
     expect(repay.contains('本次有提前还款违约金'), isFalse);
   });
 
+  test('违约金金额输入接通 penaltyOverride，且已含在本次实还中', () {
+    final String sheet =
+        File('lib/screens/ledger/az_sheets/az_repay_sheet.dart')
+            .readAsStringSync();
+    expect(sheet.contains("key: 'penaltyAmount'"), isTrue);
+    expect(sheet.contains("label: '违约金（已含在本次实还中）'"), isTrue);
+    expect(sheet.contains('penaltyOverride: penaltyOverride'), isTrue);
+    final String drafts =
+        File('lib/screens/ledger/az_sheets/az_drafts.dart').readAsStringSync();
+    expect(drafts.contains('final double? penaltyOverride;'), isTrue);
+    final String screen =
+        File('lib/screens/ledger/liability_detail_screen.dart')
+            .readAsStringSync();
+    expect(screen.contains('penaltyOverride: result.penaltyOverride'), isTrue);
+    expect(screen.contains('penaltyRate: penaltyRate'), isTrue);
+    // 费率只作参考提示，弹层不拿它做唯一真源。
+    expect(screen.contains("sub?.money('prepay_penalty_rate')"), isTrue);
+  });
+
+  test('动态构成行与条件显隐走复制出的新公共组件，原组件不动', () {
+    final String dyn =
+        File('lib/components/sheet/contents/form_sheet_dynamic_content.dart')
+            .readAsStringSync();
+    expect(dyn.contains('class FormSheetDynamicContent'), isTrue);
+    expect(dyn.contains('class FormSheetDynamicController'), isTrue);
+    expect(dyn.contains('class SheetFormDynamicRow'), isTrue);
+    expect(dyn.contains('class SheetBreakdownRow'), isTrue);
+    // 文本输入变化要触发重建，构成行才跟得上输入。
+    expect(dyn.contains('..addListener(_onFieldChanged)'), isTrue);
+    expect(dyn.contains('removeListener(_onFieldChanged)'), isTrue);
+    // 显隐与值收集共用一份判据，隐藏项连草稿都不写。
+    expect(dyn.contains('Set<String> _hidden()'), isTrue);
+    expect(dyn.contains('if (!hidden.contains(item.key)) map[item.key]'), isTrue);
+    final String barrel =
+        File('lib/components/components.dart').readAsStringSync();
+    expect(
+        barrel.contains(
+            "export 'package:yuan/components/sheet/contents/form_sheet_dynamic_content.dart';"),
+        isTrue);
+    final String sheet =
+        File('lib/screens/ledger/az_sheets/az_repay_sheet.dart')
+            .readAsStringSync();
+    expect(sheet.contains('FormSheetDynamicContent('), isTrue);
+    expect(sheet.contains("afterKey: 'amount'"), isTrue);
+    expect(sheet.contains("if (!v.flag('hasPenalty')) 'penaltyAmount'"), isTrue);
+  });
+
+  test('口径提示：ⓘ 白话 + 动态等式 + 差额软校验确认后放行', () {
+    final String sheet =
+        File('lib/screens/ledger/az_sheets/az_repay_sheet.dart')
+            .readAsStringSync();
+    expect(sheet.contains('infoMessage:'), isTrue);
+    expect(sheet.contains('软件不替银行判断'), isTrue);
+    expect(sheet.contains('本次实还 = 本期应还 + 本次还本金 + 违约金'), isTrue);
+    expect(sheet.contains("title: '核对本次实还'"), isTrue);
+    expect(sheet.contains("primaryLabel: '确认按此记录'"), isTrue);
+    expect(sheet.contains('if (!confirmed) return null;'), isTrue,
+        reason: '取消则不记，确认才照常放行');
+    expect(sheet.contains('按当前填法，本次没有金额用于提前还本金'), isTrue);
+    expect(sheet.contains("SheetBreakdownPart('还本金', principal)"), isTrue,
+        reason: '差额时显示真实负数，不夹成 0 造假等式');
+  });
+
+  test('服务层违约金边界：越界拒绝，超出提前还本部分只夹住不硬拦', () {
+    final String svc =
+        File('lib/service/ledger/az_liability_service.dart').readAsStringSync();
+    expect(svc.contains("throw ArgumentError('违约金金额不能小于 0')"), isTrue);
+    expect(
+        svc.contains('违约金金额不能超过本次实还金额（它含在这一笔里）'), isTrue);
+    expect(
+        svc.contains(
+            'final double remainingPayPrincipal = payPrincipal > 0 ? payPrincipal : 0;'),
+        isTrue,
+        reason: '确认放行后不能让 after 变大、剩余本金不降反升');
+    expect(svc.contains("'note': penalty > 0 ? '提前还款违约金"), isTrue);
+    // 贷款侧总亏损仍走恒等式，不重复累加 penalty_amount。
+    expect(svc.contains('total = repaidTotal + fee - repaidPrincipal;'), isTrue);
+  });
+
 }

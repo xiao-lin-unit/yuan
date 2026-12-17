@@ -9,6 +9,13 @@ import 'package:yuan/components/sheet/app_sheet_shell.dart';
 import 'package:yuan/components/sheet/contents/category_sheet_content.dart';
 import 'package:yuan/components/sheet/contents/confirm_sheet_content.dart';
 import 'package:yuan/components/sheet/contents/form_sheet_content.dart';
+import 'package:yuan/components/components.dart'
+    show
+        FormSheetDynamicContent,
+        FormSheetDynamicController,
+        SheetFormDynamicRow,
+        SheetBreakdownPart,
+        SheetBreakdownRow;
 import 'package:yuan/components/sheet/parts/sheet_primitives.dart';
 import 'package:yuan/components/sheet/sheet_form_items.dart';
 import 'package:yuan/components/sheet/sheet_models.dart';

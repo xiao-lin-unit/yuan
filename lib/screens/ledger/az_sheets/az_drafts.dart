@@ -20,8 +20,8 @@ class AzEntryDraft {
 
 /// 一次还款动作的用户输入（只装动作，金额拆分与罚费由软件算）。
 /// 【所属模块】screens/ledger · 还款弹层
-/// 【实现功能】承载实还金额与「是否提前还款 / 是否还本期 / 是否有违约金 / 结清规则」等动作开关。
-/// 【使用限制】不可变；金额单位元；settleRule 用草案的英文 code；软件不判断用户是否一次性还清。
+/// 【实现功能】承载实还金额与「是否提前还款 / 是否还本期 / 是否有违约金 / 结清规则」等动作开关，以及用户按合同填的违约金金额。
+/// 【使用限制】不可变；金额单位元；penaltyOverride 只是占用本次实还金额的一段标注，不产生第二条账户流水；settleRule 用草案的英文 code；软件不判断用户是否一次性还清。
 /// 【入参与结果】构造收各动作字段；消费方只读字段并交给 AzRepaymentService。
 /// 【异常与调用方处理】不抛异常；非法组合由负债服务在事务内校验并上抛。
 class AzRepaySheetResult {
@@ -33,6 +33,7 @@ class AzRepaySheetResult {
     required this.settleAll,
     required this.partialMode,
     required this.repayAccountId,
+    this.penaltyOverride,
     this.settleRule,
     this.ruleRatio,
     this.serviceFee,
@@ -44,6 +45,14 @@ class AzRepaySheetResult {
   final bool prepay;
   final bool payCurrentTerm;
   final bool hasPenalty;
+
+  /// 用户按合同填的提前还款违约金；null 表示由服务按费率带出默认值。
+  /// 【所属模块】screens/ledger · 还款弹层
+  /// 【实现功能】把「是否有违约金」旁填的金额透传到 AzPrepayRequest.penaltyOverride。
+  /// 【使用限制】只在 hasPenalty 为 true 时有值；不判断计费基数、年限分档与免收条件；金额已含在 amount 里。
+  /// 【入参与结果】构造可空；消费方只读。
+  /// 【异常与调用方处理】不抛异常；越界由 AzLiabilityService 在事务内拒绝并回滚。
+  final double? penaltyOverride;
   final bool settleAll;
   final String partialMode;
   final String? settleRule;

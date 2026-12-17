@@ -455,7 +455,7 @@ class AzLiabilityService {
   /// IF-Z17：贷款主动提前还款（record_source='user'）。
   /// 【所属模块】service/ledger · 提前还款
   /// 【实现功能】按「是否还本期」两分支拆分实还金额，算违约金，重算剩余本金与当期待还；同一期只留一条 paid。
-  /// 【使用限制】软件不判断该不该收违约金；「有违约金」按提前还本金额 × 率带出默认值；选「还本期」时原 auto 计划改「已取消」；不展示省多少利息一类推演结论。
+  /// 【使用限制】软件不判断该不该收违约金、不判断计费基数与年限分档；用户填的金额优先，留空才按提前还本金额 × 率带出默认值；违约金已含在实还金额中，不另写账户流水；选「还本期」时原 auto 计划改「已取消」；不展示省多少利息一类推演结论。
   /// 【入参与结果】收 txn / liabilityId / 实还金额 / 还款时间 / 还款账户 / 是否还本期 / 是否有违约金 / 用户填的违约金；返回 user 记录 id 与实还金额封装的 AzRepayOutcome。
   /// 【异常与调用方处理】金额 <= 0、当期无 auto 计划可取消抛 ArgumentError / StateError；DAO 异常上抛并回滚。
   Future<AzRepayOutcome> prepayLoanIn(
@@ -504,10 +504,23 @@ class AzLiabilityService {
     }
     final double balance = repaidAmount - currentTotal;
     final double prepayPrincipal = balance > 0 ? balance : 0;
-    penalty = hasPenalty
+    // 违约金是「占用本次实还金额」的一段标注，不是另一次扣款：
+    // 只允许 0..本次实还之间，越界属于明确录入错误，事务内拒绝并回滚。
+    if (penaltyOverride != null && penaltyOverride < 0) {
+      throw ArgumentError('违约金金额不能小于 0');
+    }
+    penalty = _floor2(hasPenalty
         ? (penaltyOverride ?? _floor2(prepayPrincipal * rate))
-        : 0;
-    final double remainingPayPrincipal = prepayPrincipal - penalty;
+        : 0);
+    if (penalty > repaidAmount + 1e-9) {
+      throw ArgumentError('违约金金额不能超过本次实还金额（它含在这一笔里）');
+    }
+    // 违约金大于「可用于提前还款的部分」时不硬拦：用户已在弹层确认过
+    // 这种填法，软件容纳事实、不审判事实。这里只把冲本金金额夹到 0，
+    // 否则 remainingPayPrincipal 为负会让 after 变大、剩余本金不降反升；
+    // 差额由恒等式（累计实还 − 累计已还本金）自然计入总亏损。
+    final double payPrincipal = prepayPrincipal - penalty;
+    final double remainingPayPrincipal = payPrincipal > 0 ? payPrincipal : 0;
     final double planPrincipal = plan == null ? 0 : _num(plan['principal_part']);
     after = before - planPrincipal - remainingPayPrincipal;
     if (plan != null) {

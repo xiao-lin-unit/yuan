@@ -91,6 +91,11 @@ class _LiabilityDetailScreenState extends State<LiabilityDetailScreen> {
     final AzTypePolicy? policy =
         spec == null ? null : AzTypePolicies.maybeOf(spec.code);
     final bool isInstallment = sections.isInstallment;
+    // 提前还款违约金率只用于弹层「参考值」提示，不是唯一真源：
+    // 收费与否、按哪个基数、按几年分档都由用户按合同填金额（枚-7）。
+    final double penaltyRate = isInstallment
+        ? 0
+        : (sub?.money('prepay_penalty_rate') ?? 0);
     // 当期应还只从负债侧的待还记录取（要-13）：账户侧只有累计量，查不出本期增量。
     final AzRecord? plan = azCurrentPlan(data, row.id, sections.planTable);
     final double dueTotal = plan == null
@@ -137,7 +142,9 @@ class _LiabilityDetailScreenState extends State<LiabilityDetailScreen> {
             icon: AppIcons.repay,
             emphasized: true,
             onPressed: () => unawaited(_repay(context, row, plan, dueTotal,
-                isInstallment: isInstallment, prepay: false)),
+                isInstallment: isInstallment,
+                prepay: false,
+                penaltyRate: penaltyRate)),
           ));
           break;
         case 'prepay':
@@ -145,7 +152,9 @@ class _LiabilityDetailScreenState extends State<LiabilityDetailScreen> {
             label: '提前还款',
             icon: AppIcons.add,
             onPressed: () => unawaited(_repay(context, row, plan, dueTotal,
-                isInstallment: isInstallment, prepay: true)),
+                isInstallment: isInstallment,
+                prepay: true,
+                penaltyRate: penaltyRate)),
           ));
           break;
       }
@@ -238,7 +247,7 @@ class _LiabilityDetailScreenState extends State<LiabilityDetailScreen> {
   /// 【所属模块】screens/ledger · 详情
   /// 【实现功能】常规还本期调 repayLoanInstallment；主动提前还款 / 分期结清调 prepay；写库失败只提示、不跳页。
   /// 【使用限制】页面不拆金额、不判断该不该收违约金、不直接调账户出账；写库异常不吞。
-  /// 【入参与结果】收 context / 主表行 / 当期计划 / 建议金额 / 是否分期 / 是否提前；返回 `Future<void>`。
+  /// 【入参与结果】收 context / 主表行 / 当期计划 / 建议金额 / 是否分期 / 是否提前 / 违约金参考费率；返回 `Future<void>`。
   /// 【异常与调用方处理】服务抛异常时 SnackBar 提示「还款未生效」，保持页面与旧快照；调用方必须判 mounted。
   Future<void> _repay(
     BuildContext context,
@@ -247,6 +256,7 @@ class _LiabilityDetailScreenState extends State<LiabilityDetailScreen> {
     double dueTotal, {
     required bool isInstallment,
     required bool prepay,
+    double penaltyRate = 0,
   }) async {
     await _scanOverdue(context, row.id, isInstallment, quiet: true);
     if (!context.mounted) return;
@@ -259,6 +269,7 @@ class _LiabilityDetailScreenState extends State<LiabilityDetailScreen> {
       isInstallment: isInstallment,
       suggestedAmount: dueTotal,
       prepayMode: prepayMode,
+      penaltyRate: penaltyRate,
       title: plan == null ? '登记还款' : (prepay ? '提前还款' : '还本期'),
       defaultAccountId: row.intOf('link_account_id'),
     );
@@ -289,6 +300,7 @@ class _LiabilityDetailScreenState extends State<LiabilityDetailScreen> {
           // 无自动计划时不能勾选「先还完本期」，否则逻辑会去找不存在的计划。
           payCurrentTerm: result.payCurrentTerm && plan != null,
           hasPenalty: result.hasPenalty,
+          penaltyOverride: result.penaltyOverride,
         ));
       } else {
         outcome = await service.repayLoanInstallment(

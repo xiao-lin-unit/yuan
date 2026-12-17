@@ -130,6 +130,7 @@ export 'package:yuan/components/sheet/contents/category_picker_sheet_content.dar
 export 'package:yuan/components/sheet/contents/category_sheet_content.dart';
 export 'package:yuan/components/sheet/contents/confirm_sheet_content.dart';
 export 'package:yuan/components/sheet/contents/form_sheet_content.dart';
+export 'package:yuan/components/sheet/contents/form_sheet_dynamic_content.dart';
 export 'package:yuan/components/sheet/contents/operation_sheet_content.dart';
 export 'package:yuan/components/sheet/contents/overview_sheet_content.dart';
 export 'package:yuan/components/sheet/contents/select_sheet_content.dart';
