@@ -1,8 +1,8 @@
 part of '../az_sheets.dart';
 /// 还款动作弹层：还本期与提前还款两种形态，由入口的 prepayMode 决定。
 /// 【所属模块】screens/ledger · 还款弹层
-/// 【实现功能】带出当期应还额作默认金额；还本期只问付款账户与实还金额，提前还款才展开「先还本期 / 违约金 / 结清规则」等动作输入；金额下方给一条随输入实时重算的构成行，取消返回 null。
-/// 【使用限制】只收集动作输入，不做金额拆分、不判断该不该收违约金；违约金金额由用户按合同填、已含在本次实还中；结清规则五值由业务层校验；不再由弹层里的开关决定走哪个服务入口。
+/// 【实现功能】带出当期应还额作默认金额；还本期只问付款账户与实还金额，提前还款才展开「先还本期 / 违约金 / 结清规则」等动作输入；金额下方给实时构成行，违约金输入框下方给「本次可能要缴纳的违约金」参考值（提示文案走简洁口径，ⓘ 只说「已含在本次实还中」），取消返回 null。
+/// 【使用限制】只收集动作输入，不做金额拆分、不判断该不该收违约金；违约金参考值只由本次实还（扣本期后）与登记费率反推、供用户填金额时参考，不参与扣除推导；实际还本金 = 实还 [− 本期] − 实际违约金；结清规则五值由业务层校验；不再由弹层里的开关决定走哪个服务入口。
 /// 【入参与结果】收 context / 名称 / 是否分期 / 建议金额 / prepayMode / 违约金参考费率 / 可选标题 / 主表已绑定账户 id；返回 `Future<AzRepaySheetResult?>`，调用方必须判 null 与 mounted。
 /// 【异常与调用方处理】不抛异常；无可用账户时 repayAccountId 为 null，调用方须提示先建账户；写库异常由 AzRepaymentService 上抛。
 Future<AzRepaySheetResult?> showAzRepaySheet(
@@ -52,18 +52,29 @@ Future<AzRepaySheetResult?> showAzRepaySheet(
       hiddenKeys: (SheetFormValues v) => <String>{
         if (!v.flag('hasPenalty')) 'penaltyAmount',
       },
-      // 金额下方紧跟一条实时构成行：把「实还 = 本期 + 还本金 + 违约金」
-      // 摆成可核对的数字，代替「注意违约金已包含」这类需要用户自己翻译的警告。
-      dynamicRow: SheetFormDynamicRow(
-        afterKey: 'amount',
-        builder: (SheetFormValues v) => _repayBreakdown(
-          v,
-          suggestedAmount: suggestedAmount,
-          prepayMode: prepayMode,
-          isInstallment: isInstallment,
-          penaltyRate: penaltyRate,
+      // 两处提示各管一件事，位置跟着被解释的字段走：
+      // · 实还金额下方：构成行（可核对的数字，代替「注意违约金已包含」这类警告）
+      // · 违约金输入框下方：本次可能要缴纳的违约金参考值（填金额时就在视野里）
+      dynamicRows: <SheetFormDynamicRow>[
+        SheetFormDynamicRow(
+          afterKey: 'amount',
+          builder: (SheetFormValues v) => _repayBreakdown(
+            v,
+            suggestedAmount: suggestedAmount,
+            prepayMode: prepayMode,
+            isInstallment: isInstallment,
+            penaltyRate: penaltyRate,
+          ),
         ),
-      ),
+        SheetFormDynamicRow(
+          afterKey: 'penaltyAmount',
+          builder: (SheetFormValues v) => _penaltyReference(
+            v,
+            suggestedAmount: suggestedAmount,
+            penaltyRate: penaltyRate,
+          ),
+        ),
+      ],
       items: <SheetFormItem>[
         SheetFormCustomItem(
           key: 'repayAccountId',
@@ -110,7 +121,7 @@ Future<AzRepaySheetResult?> showAzRepaySheet(
               key: 'penaltyAmount',
               label: '违约金（已含在本次实还中）',
               initialValue: '',
-              hint: '按合同填写，0.00',
+              hint: '留空用参考值',
               keyboardType: TextInputType.numberWithOptions(decimal: true),
               showClearButton: true,
               validator: _penaltyValidator,
@@ -185,7 +196,10 @@ Future<AzRepaySheetResult?> showAzRepaySheet(
           result.payCurrentTerm)
       ? suggestedAmount
       : 0;
-  final double penalty = penaltyOverride ?? 0;
+  // 留空时服务会按参考值带出，界面构成行也显示同一个数，所以软校验同样
+  // 用这个拟用值判断，避免「没填就不检查、写库却按参考值扣」的错位。
+  final double penalty = penaltyOverride ??
+      _repayEstimate(amount, currentTotal, penaltyRate);
   if (penalty > 0 && amount < currentTotal + penalty - 0.005) {
     final double gap = currentTotal + penalty - amount;
     bool confirmed = false;
@@ -222,17 +236,34 @@ Future<AzRepaySheetResult?> showAzRepaySheet(
 /// 违约金金额只校验格式与下限，不校验「该不该收」「按什么基数算」。
 String? _penaltyValidator(String v) {
   final String t = v.trim();
-  if (t.isEmpty) return null; // 留空 = 由服务按费率带出默认值
+  if (t.isEmpty) return null; // 留空 = 按下面的参考值记账
   final double? d = double.tryParse(t);
   if (d == null || d < 0) return '请填不小于 0 的金额';
   return null;
 }
 
+/// 按本次实还（扣本期后）与登记费率反推「本次可能要缴纳的违约金」参考值。
+///
+/// A = 实还 − 本期，r = 登记费率，且合同口径 A = P + F、F = P × r，
+/// 故 F = r × A / (1 + r)。只依赖 A 与 r，**不含用户已填的违约金**，
+/// 也不会拿扣掉违约金后的净额去反推 —— 那会自指循环。
+/// 与写库留空默认值共用 `AzLiabilityService.penaltyEstimate` 一个函数。
+/// 【所属模块】screens/ledger · 还款弹层
+/// 【实现功能】把 A 与费率交给服务层纯函数算参考值，供构成行、参考值行与软校验共用。
+/// 【使用限制】纯计算；A 夹到 0；不判断免收 / 分档 / 基数。
+/// 【入参与结果】收实还 / 本期 / 费率；返回 double 元。
+/// 【异常与调用方处理】不抛异常；费率或 A 非正返回 0。
+double _repayEstimate(double amount, double current, double rate) =>
+    AzLiabilityService.penaltyEstimate(
+      amount - current > 0 ? amount - current : 0,
+      rate,
+    );
+
 /// 实时构成行：把「本次实还 = 本期 + 还本金 + 违约金」摆成可核对的等式。
 /// 【所属模块】screens/ledger · 还款弹层
-/// 【实现功能】按当前表单值算本期、还本金、违约金三段，给出口径说明、费率参考与差额警示。
-/// 【使用限制】纯展示；不写值、不判断规则、不调服务；参考费率只作提示、不是唯一真源。
-/// 【入参与结果】收当前表单值与建议金额 / 形态 / 参考费率；返回 SheetBreakdownRow。
+/// 【实现功能】按当前表单值算本期、还本金、违约金三段，给出口径说明与差额警示；参考值不在这里出现。
+/// 【使用限制】纯展示；不写值、不判断规则、不调服务；违约金用「用户填的」或「留空时的参考值」，不参与参考值自身的推导。
+/// 【入参与结果】收当前表单值与建议金额 / 形态 / 登记费率；返回 SheetBreakdownRow。
 /// 【异常与调用方处理】解析失败按 0 处理；不抛异常。
 Widget _repayBreakdown(
   SheetFormValues v, {
@@ -246,31 +277,51 @@ Widget _repayBreakdown(
   final double current = (prepayMode && !isInstallment && v.flag('payCurrent'))
       ? suggestedAmount
       : 0;
-  final double penalty = withPenalty
-      ? (double.tryParse(v.text('penaltyAmount').trim()) ?? 0)
-      : 0;
+  final double? typed = withPenalty
+      ? double.tryParse(v.text('penaltyAmount').trim())
+      : null;
+  // 留空 = 按参考值记账；写了 = 用用户决定的实际金额。两者都不影响参考值推导。
+  final double penalty =
+      typed ?? (withPenalty ? _repayEstimate(amount, current, penaltyRate) : 0);
+  // 实际本次还款本金 = 本次还款金额 [− 本期还款额] − 实际违约金额。
+  // 不夹取：等式「实还 = 本期 + 违约金 + 还本金」任意时点恒成立，
+  // 负数本身就是最直观的「这么填不对」，夹成 0 反而造假等式。
   final double principal = amount - current - penalty;
   final double gap = current + penalty - amount;
-  // 还本金是推导量，可能为负：等式「实还 = 本期 + 违约金 + 还本金」
-  // 任意时点恒成立，负数本身就是最直观的「这么填不对」，不夹成 0 造假等式。
   final List<SheetBreakdownPart> parts = <SheetBreakdownPart>[
     if (current > 0) SheetBreakdownPart('本期', current),
     if (penalty > 0) SheetBreakdownPart('违约金', penalty),
     SheetBreakdownPart('还本金', principal),
   ];
-  final String reference = (withPenalty && penaltyRate > 0 && principal > 0)
-      ? '按当前还本金 × 费率参考 ${(principal * penaltyRate).toStringAsFixed(2)} 元；'
-          '金额以合同为准'
-      : '';
   return SheetBreakdownRow(
     totalLabel: '本次实还',
     total: amount,
     parts: parts,
-    hint: reference.isEmpty
-        ? '本次实还 = 本期应还 + 本次还本金 + 违约金，三项都从这一笔里扣'
-        : '违约金已含在本次实还中，不另外扣款；$reference',
+    hint: withPenalty
+        ? '实际还本金 = 本次实还 [− 本期] − 实际违约金'
+        : '本次实还 = 本期应还 + 本次还本金 + 违约金，三项都从这一笔里扣',
     warning: gap > 0.005
         ? '本期与违约金合计已超出本次实还 ${gap.toStringAsFixed(2)} 元，请核对'
         : null,
   );
+}
+
+/// 违约金输入框下方的参考值行：本次可能要缴纳的违约金，供用户填金额时对照。
+/// 【所属模块】screens/ledger · 还款弹层
+/// 【实现功能】显示按 `r×A/(1+r)` 反推的参考值，说明留空即按此值记账、可直接改成合同上的数。
+/// 【使用限制】纯展示；只在勾了「是否有违约金」时随输入框一起出现；不写值、不判断规则。
+/// 【入参与结果】收当前表单值与建议金额 / 登记费率；返回 SheetCaption。
+/// 【异常与调用方处理】解析失败按 0 处理；不抛异常。
+Widget _penaltyReference(
+  SheetFormValues v, {
+  required double suggestedAmount,
+  required double penaltyRate,
+}) {
+  final double amount = double.tryParse(v.text('amount').trim()) ?? 0;
+  final double current = v.flag('payCurrent') ? suggestedAmount : 0;
+  final double estimate = _repayEstimate(amount, current, penaltyRate);
+  final String text = penaltyRate > 0
+      ? '参考值 ${estimate.toStringAsFixed(2)} 元，留空即按此值记账；可按合同修改。'
+      : '未登记违约金率，留空按 0 记账。';
+  return SheetCaption(text: text, align: TextAlign.start);
 }

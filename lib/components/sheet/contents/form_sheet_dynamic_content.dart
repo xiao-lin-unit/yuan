@@ -131,7 +131,7 @@ class SheetBreakdownRow extends StatelessWidget {
 ///
 /// 由 [FormSheetContent] 复制而来，**原组件一行未改**。差异只有四处：
 ///   1. 自带 [FormSheetDynamicController]（跨 library 私有字段问题，见其注释）；
-///   2. [dynamicRow]：在指定表单项之后插入一行随输入实时重算的说明；
+///   2. [dynamicRows]：在指定表单项之后插入随输入实时重算的说明行，可挂多处；
 ///   3. [hiddenKeys]：按当前值算「本次不渲染、也不进提交值」的项，
 ///      显隐与值收集共用一份判据，关闭时连草稿都不写（与资产侧
 ///      `visibleWhenToggle` 三道锁同一口径）；
@@ -143,14 +143,14 @@ class SheetBreakdownRow extends StatelessWidget {
 /// 成功才 `SheetActions.close`；使用方只传 [SheetFormItem] 声明，不写样式。
 /// 【所属模块】components/sheet · 动态表单
 /// 【实现功能】在原公共表单能力上提供实时构成行与按值条件显隐，值收集与校验仍由本组件统一负责。
-/// 【使用限制】items 的 key 必须唯一；hiddenKeys / dynamicRow 的 builder 不得有副作用；提交仍走 FormSheetDynamicController 或底部按钮。
-/// 【入参与结果】构造收 items / 可选 dynamicRow / hiddenKeys / controller 等；build 返回 Form。
+/// 【使用限制】items 的 key 必须唯一；hiddenKeys / dynamicRows 的 builder 不得有副作用；提交仍走 FormSheetDynamicController 或底部按钮。
+/// 【入参与结果】构造收 items / 可选 dynamicRows / hiddenKeys / controller 等；build 返回 Form。
 /// 【异常与调用方处理】提交异常提示并保留弹窗；builder 抛异常由调用方自行保证不发生。
 class FormSheetDynamicContent extends StatefulWidget {
   const FormSheetDynamicContent({
     super.key,
     required this.items,
-    this.dynamicRow,
+    this.dynamicRows = const <SheetFormDynamicRow>[],
     this.hiddenKeys,
     this.submitLabel = '提交修改',
     this.submit = false,
@@ -162,8 +162,8 @@ class FormSheetDynamicContent extends StatefulWidget {
   /// 表单项声明（label + 控件类型 + 配置），顺序即渲染顺序。
   final List<SheetFormItem> items;
 
-  /// 实时构成行；null 时与原组件完全一致。
-  final SheetFormDynamicRow? dynamicRow;
+  /// 实时说明行；空列表时与原组件完全一致。
+  final List<SheetFormDynamicRow> dynamicRows;
 
   /// 按当前值算「本次隐藏」的 key 集合；隐藏项不渲染、不进提交值。
   final Set<String> Function(SheetFormValues values)? hiddenKeys;
@@ -292,7 +292,7 @@ class _FormSheetDynamicContentState extends State<FormSheetDynamicContent> {
   }
 
   // ── 值收集 ────────────────────────────────────────────────────
-  /// 全部项的原始快照（不过滤隐藏项），专供 hiddenKeys / dynamicRow 求值。
+  /// 全部项的原始快照（不过滤隐藏项），专供 hiddenKeys / dynamicRows 求值。
   SheetFormValues _snapshot() {
     final map = <String, Object?>{};
     for (final item in widget.items) {
@@ -492,7 +492,7 @@ class _FormSheetDynamicContentState extends State<FormSheetDynamicContent> {
   Widget build(BuildContext context) {
     final p = SheetPalette.of(context);
     final hidden = _hidden();
-    final SheetFormDynamicRow? row = widget.dynamicRow;
+    final List<SheetFormDynamicRow> rows = widget.dynamicRows;
 
     return Form(
       key: _formKey,
@@ -518,10 +518,13 @@ class _FormSheetDynamicContentState extends State<FormSheetDynamicContent> {
                 const SizedBox(height: AppSheetSize.itemGap),
               ],
               _buildItem(widget.items[i]),
-              if (row != null && row.afterKey == widget.items[i].key) ...<Widget>[
-                const SizedBox(height: AppSheetSize.itemGap),
-                row.builder(_collect()),
-              ],
+              // 说明行挂在「非隐藏项」块内：条件显隐关掉 penaltyAmount 时，
+              // 挂在它后面的违约金参考值行自然一并消失，不会留一条孤儿提示。
+              for (final SheetFormDynamicRow row in rows)
+                if (row.afterKey == widget.items[i].key) ...<Widget>[
+                  const SizedBox(height: AppSheetSize.itemGap),
+                  row.builder(_collect()),
+                ],
             ],
           if (widget.submit) ...<Widget>[
             const SizedBox(height: AppSheetSize.sectionGap),

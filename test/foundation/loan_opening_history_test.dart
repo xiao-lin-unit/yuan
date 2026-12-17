@@ -496,7 +496,13 @@ void main() {
         File('lib/screens/ledger/az_sheets/az_repay_sheet.dart')
             .readAsStringSync();
     expect(sheet.contains('infoMessage:'), isTrue);
-    expect(sheet.contains('软件不替银行判断'), isTrue);
+    // 5675d7c「描述简化」：ⓘ 由用户改成一句，补丁不得加回长解释。
+    expect(sheet.contains('这笔违约金已含在「本次实还金额」里'), isTrue);
+    expect(sheet.contains('各家合同都不一样'), isFalse,
+        reason: '不覆盖用户简化后的提示信息');
+    expect(sheet.contains("hint: '留空用参考值'"), isTrue);
+    expect(sheet.contains(r'参考值 ${estimate.toStringAsFixed(2)} 元，留空即按此值记账'),
+        isTrue);
     expect(sheet.contains('本次实还 = 本期应还 + 本次还本金 + 违约金'), isTrue);
     expect(sheet.contains("title: '核对本次实还'"), isTrue);
     expect(sheet.contains("primaryLabel: '确认按此记录'"), isTrue);
@@ -505,6 +511,40 @@ void main() {
     expect(sheet.contains('按当前填法，本次没有金额用于提前还本金'), isTrue);
     expect(sheet.contains("SheetBreakdownPart('还本金', principal)"), isTrue,
         reason: '差额时显示真实负数，不夹成 0 造假等式');
+  });
+
+  test('参考值 = r×A/(1+r)：语义、公式、位置、与写库同一个函数', () {
+    final String sheet =
+        File('lib/screens/ledger/az_sheets/az_repay_sheet.dart')
+            .readAsStringSync();
+    final String svc =
+        File('lib/service/ledger/az_liability_service.dart').readAsStringSync();
+    final String dyn =
+        File('lib/components/sheet/contents/form_sheet_dynamic_content.dart')
+            .readAsStringSync();
+    // 公式：A = P + F、F = P×r ⇒ F = r×A/(1+r)，基数只由 A 与 r 决定。
+    expect(svc.contains('return _floor2(prepayPrincipal * rate / (1 + rate));'),
+        isTrue);
+    expect(svc.contains('static double penaltyEstimate('), isTrue);
+    expect(sheet.contains('AzLiabilityService.penaltyEstimate('), isTrue,
+        reason: '界面与写库共用同一个纯函数，不另写一份取整');
+    expect(svc.contains('(penaltyOverride ?? penaltyEstimate(prepayPrincipal, rate))'),
+        isTrue, reason: '留空时写库按参考值带出');
+    // 参考值不参与扣除推导：不能减去用户填的违约金再乘费率。
+    expect(sheet.contains('按当前还本金 × 费率参考'), isFalse);
+    expect(sheet.contains('principal * rate'), isFalse);
+    expect(sheet.contains('prepayPrincipal * rate)'), isFalse);
+    expect(sheet.contains('实际还本金 = 本次实还 [− 本期] − 实际违约金'), isTrue);
+    // 位置：挂在违约金输入框之后，不是实还金额之后。
+    expect(sheet.contains("afterKey: 'penaltyAmount'"), isTrue);
+    expect(sheet.contains('dynamicRows: <SheetFormDynamicRow>['), isTrue);
+    expect(dyn.contains('final List<SheetFormDynamicRow> dynamicRows;'), isTrue);
+    expect(sheet.contains("'参考值 "), isTrue);
+    expect(sheet.contains('留空即按此值记账'), isTrue);
+    expect(sheet.contains('return SheetCaption(text: text'), isTrue);
+    // 软校验也用同一个拟用值，避免「没填就不检查、写库却按参考值扣」。
+    expect(sheet.contains('_repayEstimate(amount, currentTotal, penaltyRate)'),
+        isTrue);
   });
 
   test('服务层违约金边界：越界拒绝，超出提前还本部分只夹住不硬拦', () {
