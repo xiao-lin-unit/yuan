@@ -7,6 +7,7 @@ import 'package:yuan/screens/ledger/liability_detail/az_liability_detail_context
 import 'package:yuan/screens/ledger/liability_detail/az_liability_detail_shared.dart';
 import 'package:yuan/styles/app_typography.dart';
 import 'package:yuan/styles/spec/app_spec.dart';
+import 'package:yuan/utils/money.dart';
 import 'package:yuan/utils/money_format.dart';
 
 /// 贷款（subTable = az_liability_loan）的详情页区块。
@@ -30,22 +31,25 @@ class AzLoanLiabilitySections extends AzLiabilitySectionsBase {
 /// 贷款累计还款口径，从期初快照 + 已还附表行现算，与主表 total_loss 同源。
 /// 【所属模块】screens/ledger/liability_detail · 贷款
 /// 【实现功能】读次表 opening_* 三列与还款附表 paid 行，算出累计实还额、累计已还本金与上线前已还期数。
-/// 【使用限制】纯内存只读派生；不写库、不重算 total_loss；与 AzLiabilityService.recomputeTotalLossIn 同一公式口径。
+/// 【使用限制】纯内存只读派生；不写库、不重算 total_loss；与 AzLiabilityService.recomputeTotalLossIn 同一整数分口径，不用 double 累加，避免详情页累计与主表总亏损差一分。
 /// 【入参与结果】收 AzLiabilityDetailContext；返回 `Map<String, double>`（repaidTotal / repaidPrincipal / openingTerms）。
 /// 【异常与调用方处理】不抛异常；缺次表或无已还记录时返回期初值。
 Map<String, double> azLoanRepayTotals(AzLiabilityDetailContext ctx) {
   final AzRecord? sub = ctx.sub;
-  double repaidTotal = sub?.money('opening_repaid_total') ?? 0;
-  double repaidPrincipal = sub?.money('opening_repaid_principal') ?? 0;
+  // 与 recomputeTotalLossIn 同一套整数分：库里金额列都是 TEXT 十进制字符串。
+  int repaidTotalCents =
+      sub == null ? 0 : Money.centsOfText(sub.text('opening_repaid_total'));
+  int repaidPrincipalCents =
+      sub == null ? 0 : Money.centsOfText(sub.text('opening_repaid_principal'));
   for (final AzRecord r in ctx.data.rowsOf('az_liability_loan_repay')) {
     if (r.intOf('liability_id') != ctx.liabilityId) continue;
     if (r.text('state') != 'paid') continue;
-    repaidTotal += r.money('repaid_amount');
-    repaidPrincipal += r.money('principal_part');
+    repaidTotalCents += Money.centsOfText(r.text('repaid_amount'));
+    repaidPrincipalCents += Money.centsOfText(r.text('principal_part'));
   }
   return <String, double>{
-    'repaidTotal': repaidTotal,
-    'repaidPrincipal': repaidPrincipal,
+    'repaidTotal': Money.toYuan(repaidTotalCents),
+    'repaidPrincipal': Money.toYuan(repaidPrincipalCents),
     'openingTerms': (sub?.intOf('opening_paid_terms') ?? 0).toDouble(),
   };
 }

@@ -10,6 +10,7 @@ import 'package:yuan/service/core/entity_registry.dart';
 import 'package:yuan/service/core/lifecycle_service.dart';
 import 'package:yuan/service/core/unit_of_work.dart';
 import 'package:yuan/service/ledger/az_controller.dart';
+import 'package:yuan/utils/money.dart';
 import 'package:yuan/service/ledger/az_type_policy.dart';
 
 /// A7~A11 实物 / 经营 / 其他资产交易记录的唯一写入口。
@@ -149,8 +150,9 @@ class AzPhysicalTradeService {
         if (kind == 'buy' && policy.buyAccumulateAmountColumn.isNotEmpty) {
           final int subId = _num(sub['id']).toInt();
           final Map<String, Object?> patch = <String, Object?>{
-            policy.buyAccumulateAmountColumn:
-                _fmt(_num(sub[policy.buyAccumulateAmountColumn]) + effectiveAmount, 2),
+            policy.buyAccumulateAmountColumn: Money.addText(
+                sub[policy.buyAccumulateAmountColumn], effectiveAmount,
+                padZeros: true),
             'updated_at': DateTime.now().millisecondsSinceEpoch,
           };
           if (ratioToWrite != null) {
@@ -161,10 +163,10 @@ class AzPhysicalTradeService {
         // 房产 / 车辆：出租收入即收益，累加主表 total_gain；
         // 钱已由上面的 income 流水转入流动账户，资产侧只做记录与收益归集。
         if (kind == 'rent' && policy.rentGainColumn.isNotEmpty) {
-          final double gain =
-              _num(rows.main[policy.rentGainColumn]) + effectiveAmount;
           await dao.update(txn, _mainTable, assetId, <String, Object?>{
-            policy.rentGainColumn: _fmt(gain, 2),
+            policy.rentGainColumn: Money.addText(
+                rows.main[policy.rentGainColumn], effectiveAmount,
+                padZeros: true),
             'updated_at': DateTime.now().millisecondsSinceEpoch,
           });
         }

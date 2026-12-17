@@ -7,6 +7,7 @@ import 'package:yuan/service/account/account_ledger.dart';
 import 'package:yuan/service/ledger/az_type_policy.dart';
 import 'package:yuan/service/core/unit_of_work.dart';
 import 'package:yuan/service/ledger/az_controller.dart';
+import 'package:yuan/utils/money.dart';
 
 /// 一条基金买入批次的只读视图：剩余份额 = 买入份额 − 已分摊卖出份额。
 /// 【所属模块】service/ledger · 基金交易
@@ -346,15 +347,15 @@ class AzFundTradeService {
         await dao.update(txn, _subTable, rows.subId, <String, Object?>{
           'quantity': newQty,
           'total_cost': _fmt(newTotal, 2),
-          'total_redemption_fee': _fmt(
-              _num(rows.sub['total_redemption_fee']) + redemptionFee, 2),
+          'total_redemption_fee': Money.addText(
+              rows.sub['total_redemption_fee'], redemptionFee),
           'confirmed_income':
-              _fmt(_num(rows.sub['confirmed_income']) + net, 2),
+              Money.addText(rows.sub['confirmed_income'], net),
           'updated_at': at.millisecondsSinceEpoch,
         });
         await dao.update(txn, _mainTable, assetId, <String, Object?>{
           'total_gain':
-              _fmt(_num(rows.main['total_gain']) + realized, 2),
+              Money.addText(rows.main['total_gain'], realized),
           'updated_at': at.millisecondsSinceEpoch,
         });
 

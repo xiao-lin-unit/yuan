@@ -8,6 +8,7 @@ import 'package:yuan/service/account/account_ledger.dart';
 import 'package:yuan/service/core/unit_of_work.dart';
 import 'package:yuan/service/ledger/az_controller.dart';
 import 'package:yuan/service/ledger/az_type_policy.dart';
+import 'package:yuan/utils/money.dart';
 
 /// A6 记录表的三种业务类型。A6 的「卖出」就是资金离开，不另设提现。
 /// 【所属模块】service/ledger · 其他投资
@@ -304,7 +305,8 @@ class AzOtherInvestService {
           'updated_at': DateTime.now().millisecondsSinceEpoch,
         });
         await dao.update(txn, _mainTable, assetId, <String, Object?>{
-          'total_gain': _fmt(_num(rows.main['total_gain']) + amount, 2),
+          'total_gain':
+              Money.addText(rows.main['total_gain'], amount, padZeros: true),
           'updated_at': DateTime.now().millisecondsSinceEpoch,
         });
       },
@@ -493,9 +495,9 @@ class AzOtherInvestService {
       ],
     );
     if (due.isEmpty) return;
-    double total = 0;
+    int totalCents = 0;
     for (final Map<String, Object?> r in due) {
-      total += _num(r['amount']);
+      totalCents += Money.centsOfText(r['amount']);
       await dao.update(
         txn,
         _recordTable,
@@ -507,7 +509,9 @@ class AzOtherInvestService {
       );
     }
     await dao.update(txn, _mainTable, assetId, <String, Object?>{
-      'total_gain': _fmt(_num(rows.main['total_gain']) + total, 2),
+      'total_gain': Money.fromCents(
+          Money.centsOfText(rows.main['total_gain']) + totalCents,
+          padZeros: true),
       'updated_at': DateTime.now().millisecondsSinceEpoch,
     });
   }

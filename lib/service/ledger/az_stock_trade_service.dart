@@ -6,6 +6,7 @@ import 'package:yuan/database/ledger/az_dao.dart';
 import 'package:yuan/service/account/account_ledger.dart';
 import 'package:yuan/service/core/unit_of_work.dart';
 import 'package:yuan/service/ledger/az_controller.dart';
+import 'package:yuan/utils/money.dart';
 
 /// A4 股票的交易动作入口：再次买入 / 卖出 / 更新实时价。
 ///
@@ -85,7 +86,7 @@ class AzStockTradeService {
               'total_quantity': newQty,
               'total_cost': _fmt(newTotal, 2),
               'total_commission':
-                  _fmt(_num(rows.sub['total_commission']) + fee, 2),
+                  Money.addText(rows.sub['total_commission'], fee),
               'updated_at': at.millisecondsSinceEpoch,
             });
 
@@ -201,7 +202,7 @@ class AzStockTradeService {
           'updated_at': at.millisecondsSinceEpoch,
         });
         await dao.update(txn, 'az_assets', assetId, <String, Object?>{
-          'total_gain': _fmt(_num(rows.main['total_gain']) + realized, 2),
+          'total_gain': Money.addText(rows.main['total_gain'], realized),
           'updated_at': at.millisecondsSinceEpoch,
         });
 

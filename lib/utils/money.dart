@@ -6,7 +6,7 @@ import 'package:yuan/utils/money_guard.dart';
 /// SQLite 的 REAL 是 IEEE754 双精度，0.1 + 0.2 != 0.3；DECIMAL(18,2)
 /// 在 SQLite 里只是亲和性、不强制小数位。因此金额列一律 `TEXT` 存
 /// 十进制字符串，parse 成「分」的 [int] 再加减，format 回字符串落库。
-/// **内部禁用 double**，不引第三方 decimal 依赖。
+/// **内部禁用 double**，不引第三方 decimal 依赖；金额累计列统一走 [addText]。
 ///
 /// 【桥接】模型层仍用 double（元）给 UI / Controller，只在 fromMap /
 /// toMap 的边界做转换；[AccountEntryDao.append] 的累加链路全程走
@@ -96,6 +96,43 @@ abstract final class Money {
   /// 若某处确实需要跳过校验（仅有展示用途），改用 `fromYuan` 或
   /// `parse(fromYuan(v))`，不要另开一条换算口子。
   static int centsOf(num v) => MoneyGuard.centsOf(v);
+
+  /// 库内金额值 → 整数分（TEXT 走 [parse]、num 走 [centsOf]）。
+  ///
+  /// 与 [parse] 的区别是容错：null / 空串 / 非法格式按 0，保持旧
+  /// `_num` 读库值的语义，不让一条历史脏数据把整笔事务掀翻。
+  static int centsOfText(Object? v) {
+    if (v == null) return 0;
+    if (v is num) return centsOf(v);
+    final String s = v.toString().trim();
+    return isValid(s) ? parse(s) : 0;
+  }
+
+  /// 整数分 → 落库字符串，纯整数拼接、不经 double。
+  ///
+  /// [padZeros] 只决定字符串形态：false 与 `format` 一致（去尾零，
+  /// `20` / `20.5`，对应 `_fmt` / `_numText` 口径）；true 固定两位
+  /// （`20.00`，对应 `toStringAsFixed(2)` 口径）。两者都能被 [parse] 读回。
+  static String fromCents(int cents, {bool padZeros = false}) {
+    if (!padZeros) return format(cents);
+    final bool neg = cents < 0;
+    final int v = neg ? -cents : cents;
+    final String body =
+        '${v ~/ scale}.${(v % scale).toString().padLeft(2, '0')}';
+    return neg ? '-$body' : body;
+  }
+
+  /// 金额累计列的唯一出口：库内旧值 + 本次增量，全程整数分。
+  ///
+  /// 旧写法 `_fmt(_num(row['col']) + delta, 2)` 先把 TEXT 金额转 double
+  /// 再相加，IEEE754 噪声（`19.99 + 0.005 = 19.994999999999997`）会让
+  /// `toStringAsFixed(2)` 把账面该进的一分抹掉。这里旧值走
+  /// [centsOfText]、增量走 [centsOf]（含 MoneyGuard 边界校验），相加后
+  /// 由 [fromCents] 格式化，任何时点精确到分。
+  ///
+  /// [padZeros] 传给 [fromCents]，用于对齐各服务原有的落库字符串形态。
+  static String addText(Object? oldText, num delta, {bool padZeros = false}) =>
+      fromCents(centsOfText(oldText) + centsOf(delta), padZeros: padZeros);
 
   /// 分 → double 元，供 append 返回值 / 展示。
   static double toYuan(int cents) => cents / scale;
