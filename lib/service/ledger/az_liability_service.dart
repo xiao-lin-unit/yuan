@@ -455,7 +455,7 @@ class AzLiabilityService {
   /// IF-Z17：贷款主动提前还款（record_source='user'）。
   /// 【所属模块】service/ledger · 提前还款
   /// 【实现功能】按「是否还本期」两分支拆分实还金额，算违约金，重算剩余本金与当期待还；同一期只留一条 paid。
-  /// 【使用限制】软件不判断该不该收违约金、不判断计费基数与年限分档；用户填的金额优先，留空才按 `penaltyEstimate(A, rate) = r×A/(1+r)` 带出参考值；违约金已含在实还金额中，不另写账户流水；选「还本期」时原 auto 计划改「已取消」；不展示省多少利息一类推演结论。
+  /// 【使用限制】软件不判断该不该收违约金、不判断计费基数与年限分档；违约金只取用户填的金额，留空按 0；`penaltyEstimate` 算出的参考值仅供弹层展示、不得带进写库路径；违约金已含在实还金额中，不另写账户流水；选「还本期」时原 auto 计划改「已取消」；不展示省多少利息一类推演结论。
   /// 【入参与结果】收 txn / liabilityId / 实还金额 / 还款时间 / 还款账户 / 是否还本期 / 是否有违约金 / 用户填的违约金；返回 user 记录 id 与实还金额封装的 AzRepayOutcome。
   /// 【异常与调用方处理】金额 <= 0、当期无 auto 计划可取消抛 ArgumentError / StateError；DAO 异常上抛并回滚。
   Future<AzRepayOutcome> prepayLoanIn(
@@ -509,9 +509,8 @@ class AzLiabilityService {
     if (penaltyOverride != null && penaltyOverride < 0) {
       throw ArgumentError('违约金金额不能小于 0');
     }
-    penalty = _floor2(hasPenalty
-        ? (penaltyOverride ?? penaltyEstimate(prepayPrincipal, rate))
-        : 0);
+    // 违约金输入默认 0、留空按 0：参考值只是给用户看的数，不作为实际可用值。
+    penalty = _floor2(hasPenalty ? (penaltyOverride ?? 0) : 0);
     if (penalty > repaidAmount + 1e-9) {
       throw ArgumentError('违约金金额不能超过本次实还金额（它含在这一笔里）');
     }
@@ -1130,16 +1129,17 @@ class AzLiabilityService {
   }
 
   /// 向下取整到分（L2：尾差全放末期）。
-  /// 本次可能要缴纳的违约金「参考值」，也是用户留空时唯一带出的默认值。
+  /// 本次可能要缴纳的违约金「参考值」，**仅用于弹层展示**。
   ///
   /// 推导（A = 本次实还扣除本期后的余额，r = 登记费率，P = 实际还本金，F = 违约金）：
   ///   A = P + F，且 F = P × r  ⇒  P = A / (1 + r)，F = r × A / (1 + r)。
   /// 所以参考值只能由 A 与 r 决定，**绝不扣掉用户已填的违约金再乘费率**
   /// （那是「用扣掉违约金后的净额反推违约金」的自指循环）。
-  /// 弹层与写库都调这一个方法，保证「界面看到的数」与「留空时记进库的数」一致。
+  /// 刻意不放进写库路径：违约金输入默认 0、留空按 0，参考值只给用户看，
+  /// 由用户决定是否按合同改成实际金额；把它当默认值会让估算结果冒充事实。
   /// 【所属模块】service/ledger · 债务统计写回
-  /// 【实现功能】按 A 与费率反推违约金候选值，向下截断到分。
-  /// 【使用限制】纯函数；A 应为非负余额；不判断免收条件 / 年限分档 / 计费基数，是否采用由用户决定。
+  /// 【实现功能】按 A 与费率反推违约金候选值供界面展示，向下截断到分。
+  /// 【使用限制】纯函数、只供展示；A 应为非负余额；不判断免收条件 / 年限分档 / 计费基数；**禁止用作写库默认值、扣除推导或任何实际可用值**，是否采用由用户填进输入框决定。
   /// 【入参与结果】收 prepayPrincipal(A) / rate(r)；返回 double 元。
   /// 【异常与调用方处理】不抛异常；rate <= 0 或 A <= 0 返回 0。
   static double penaltyEstimate(double prepayPrincipal, double rate) {

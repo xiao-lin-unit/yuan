@@ -523,7 +523,7 @@ CREATE INDEX IF NOT EXISTS idx_az_liabilities_list
   paid_terms             INTEGER NOT NULL DEFAULT 0,  -- 已还期数
   total_terms            INTEGER,  -- 总期数
   term_unit              TEXT   DEFAULT 'month',  -- 期数单位：day/week/month/quarter/year，默认月；无固定期数显式写 NULL。day=每 N 天、week=每周六、month/quarter/year=每月固定几号；见标注 5
-  prepay_penalty_rate    REAL   NOT NULL DEFAULT 0 CHECK (prepay_penalty_rate >= 0),  -- 提前还款违约金率，5% 写 0.05；按「实还扣本期后的余额 A」反推参考值 r×A/(1+r)，用户按合同填的金额优先、留空才按参考值带出，逐笔记在附表
+  prepay_penalty_rate    REAL   NOT NULL DEFAULT 0 CHECK (prepay_penalty_rate >= 0),  -- 提前还款违约金率，5% 写 0.05；按「实还扣本期后的余额 A」反推参考值 r×A/(1+r) 仅供展示，违约金输入默认 0、留空按 0，用户按合同填的金额优先，逐笔记在附表
   has_collateral         INTEGER NOT NULL DEFAULT 0,  -- 是否有抵押；允许值：0/1（0=否，1=是）
   link_asset_id          INTEGER,  -- 抵押资产 → az_assets.id；多笔贷款可指同一资产
   created_at             INTEGER NOT NULL,

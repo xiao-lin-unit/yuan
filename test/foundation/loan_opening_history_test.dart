@@ -500,8 +500,9 @@ void main() {
     expect(sheet.contains('这笔违约金已含在「本次实还金额」里'), isTrue);
     expect(sheet.contains('各家合同都不一样'), isFalse,
         reason: '不覆盖用户简化后的提示信息');
-    expect(sheet.contains("hint: '留空用参考值'"), isTrue);
-    expect(sheet.contains(r'参考值 ${estimate.toStringAsFixed(2)} 元，留空即按此值记账'),
+    expect(sheet.contains("hint: '默认 0，可按合同修改'"), isTrue);
+    expect(sheet.contains("initialValue: '0'"), isTrue);
+    expect(sheet.contains(r'参考值 ${estimate.toStringAsFixed(2)} 元，仅供参考；默认 0，可按合同修改。'),
         isTrue);
     expect(sheet.contains('本次实还 = 本期应还 + 本次还本金 + 违约金'), isTrue);
     expect(sheet.contains("title: '核对本次实还'"), isTrue);
@@ -513,7 +514,7 @@ void main() {
         reason: '差额时显示真实负数，不夹成 0 造假等式');
   });
 
-  test('参考值 = r×A/(1+r)：语义、公式、位置、与写库同一个函数', () {
+  test('参考值 = r×A/(1+r)：语义、公式、位置、只供展示', () {
     final String sheet =
         File('lib/screens/ledger/az_sheets/az_repay_sheet.dart')
             .readAsStringSync();
@@ -527,9 +528,16 @@ void main() {
         isTrue);
     expect(svc.contains('static double penaltyEstimate('), isTrue);
     expect(sheet.contains('AzLiabilityService.penaltyEstimate('), isTrue,
-        reason: '界面与写库共用同一个纯函数，不另写一份取整');
-    expect(svc.contains('(penaltyOverride ?? penaltyEstimate(prepayPrincipal, rate))'),
-        isTrue, reason: '留空时写库按参考值带出');
+        reason: '弹层调用服务层纯函数算参考值，不另写一份取整');
+    // be7fc41：参考值不能因为是算出来的就当实际可用值。
+    expect(svc.contains('penalty = _floor2(hasPenalty ? (penaltyOverride ?? 0) : 0);'),
+        isTrue, reason: '服务留空按 0，不拿参考值当默认值');
+    expect(svc.contains('penaltyOverride ?? penaltyEstimate('), isFalse,
+        reason: 'penaltyEstimate 绝不进写库路径');
+    expect(sheet.contains('final double penalty = penaltyOverride ?? 0;'), isTrue,
+        reason: '软校验只按用户实际填的金额判断');
+    expect(sheet.contains('final double penalty = typed ?? 0;'), isTrue,
+        reason: '构成行留空按 0，不用参考值兜底');
     // 参考值不参与扣除推导：不能减去用户填的违约金再乘费率。
     expect(sheet.contains('按当前还本金 × 费率参考'), isFalse);
     expect(sheet.contains('principal * rate'), isFalse);
@@ -540,11 +548,11 @@ void main() {
     expect(sheet.contains('dynamicRows: <SheetFormDynamicRow>['), isTrue);
     expect(dyn.contains('final List<SheetFormDynamicRow> dynamicRows;'), isTrue);
     expect(sheet.contains("'参考值 "), isTrue);
-    expect(sheet.contains('留空即按此值记账'), isTrue);
+    expect(sheet.contains('仅供参考；默认 0'), isTrue);
     expect(sheet.contains('return SheetCaption(text: text'), isTrue);
-    // 软校验也用同一个拟用值，避免「没填就不检查、写库却按参考值扣」。
+    // _repayEstimate 只被参考值行调用，不进构成行与软校验。
     expect(sheet.contains('_repayEstimate(amount, currentTotal, penaltyRate)'),
-        isTrue);
+        isFalse);
   });
 
   test('服务层违约金边界：越界拒绝，超出提前还本部分只夹住不硬拦', () {
