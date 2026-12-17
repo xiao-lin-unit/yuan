@@ -119,6 +119,7 @@ const Map<String, String> _kDetailLabels = <String, String>{
   'pending': '待还',
   'paid': '已还',
   'cancelled': '已取消',
+  'withdrawn': '已撤回',
   'auto': '软件生成',
   'user': '用户主动还款',
   'waive_unbilled': '免收未出账手续费',

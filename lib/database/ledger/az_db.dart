@@ -543,7 +543,7 @@ CREATE INDEX IF NOT EXISTS idx_az_liabilities_list
   remaining_after    TEXT,  -- 还完后剩余本金：生成 pending 时留空，执行还款动作算出后才填
   fee                TEXT    NOT NULL DEFAULT '0' CHECK (CAST(fee AS REAL) >= 0),  -- 本期费用：用户还款时填写，软件不预测
   penalty_amount     TEXT    NOT NULL DEFAULT '0' CHECK (CAST(penalty_amount AS REAL) >= 0),  -- 本条记录的所有额外费用/罚费合计：提前还款违约金 / 逾期罚息 / 复利等相加；构成由软件写进 note，不拆列
-  state              TEXT    NOT NULL DEFAULT 'pending',  -- 状态：未还 / 已还 / 逾期 …
+  state              TEXT    NOT NULL DEFAULT 'pending',  -- 状态：未还 / 已还 / 逾期 / 已取消 / 已撤回（最后一次还款撤回留痕，不参与累计与恒等式）…
   repaid_at          INTEGER,  -- 实际还款时间，未还留空
   repaid_amount      TEXT,  -- 实还金额，未还留空
   repay_account_id   INTEGER,  -- 还款账户：这一期实际从哪个账户还的，未单独选沿用主表 link_account_id

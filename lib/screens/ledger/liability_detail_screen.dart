@@ -38,8 +38,8 @@ const String _kNotFoundBody = '这条记录可能已被删除。';
 /// AzLiabilityDetailRegistry 按 spec.code 分派）；
 /// 编辑 / 删除在 header 右上角（与账户明细页一致），其余动作留首屏横排功能格。
 /// 【所属模块】screens/ledger · 详情
-/// 【实现功能】按 debtId 从共享账本取主表行，展示主表 / 次表 / 当期应还，并提供编辑与删除；打开时自动做一次逾期现算现标。
-/// 【使用限制】页面不读库、不写库；编辑与删除走 AzWriteController；debtId 无效时展示空态；逾期扫描只在打开 / 还款动作时发生，不做定时跨天累计。
+/// 【实现功能】按 debtId 从共享账本取主表行，展示主表 / 次表 / 当期应还，并提供编辑与删除；贷款有可撤回还款时给「撤回还款」入口；打开时自动做一次逾期现算现标。
+/// 【使用限制】页面不读库、不写库；编辑与删除走 AzWriteController，撤回走 AzRepaymentService 唯一编排入口；debtId 无效时展示空态；逾期扫描只在打开 / 还款动作时发生，不做定时跨天累计。
 /// 【入参与结果】构造收 debtId（由路由 /ledger/debt/:id 传入）；build 返回 AppDetailPage。
 /// 【异常与调用方处理】写库异常由 AzWriteController 上抛，本页 try/catch 后用 SnackBar 提示；不吞异常后返回上一页；自动扫描异常不打断页面。
 class LiabilityDetailScreen extends StatefulWidget {
@@ -130,6 +130,19 @@ class _LiabilityDetailScreenState extends State<LiabilityDetailScreen> {
         onPressed: () => unawaited(_remove(context, row, spec)),
       ),
     ];
+    // 撤回入口只认最后一笔有效还款；页面只读共享账本，不读库。
+    AzRecord? lastRepay;
+    for (final AzRecord r in data.rowsOf('az_liability_loan_repay')) {
+      if (r.intOf('liability_id') != row.id || r.text('state') != 'paid') {
+        continue;
+      }
+      final AzRecord? cur = lastRepay;
+      if (cur == null ||
+          r.intOf('repaid_at') > cur.intOf('repaid_at') ||
+          (r.intOf('repaid_at') == cur.intOf('repaid_at') && r.id > cur.id)) {
+        lastRepay = r;
+      }
+    }
     // 功能入口按类型策略给；只登记已有实现入口的动作。
     final List<AppFloatingAction> actions = <AppFloatingAction>[];
     for (final String code in policy?.actions ??
@@ -155,6 +168,16 @@ class _LiabilityDetailScreenState extends State<LiabilityDetailScreen> {
                 isInstallment: isInstallment,
                 prepay: true,
                 penaltyRate: penaltyRate)),
+          ));
+          break;
+        case 'withdraw':
+          // 分期本轮不做；没有可撤回还款时不摆死按钮。
+          if (isInstallment || lastRepay == null) break;
+          final AzRecord target = lastRepay!;
+          actions.add(AppFloatingAction(
+            label: '撤回还款',
+            icon: AppIcons.refresh,
+            onPressed: () => unawaited(_withdraw(context, row, target)),
           ));
           break;
       }
@@ -320,6 +343,43 @@ class _LiabilityDetailScreenState extends State<LiabilityDetailScreen> {
     } catch (e) {
       if (context.mounted) {
         AppFeedback.of(context).error('还款未生效：${AppErrorText.of(e)}');
+      }
+    }
+  }
+
+  /// 撤回最后一次还款：二次确认后走全库唯一的跨模块编排入口。
+  /// 【所属模块】screens/ledger · 详情
+  /// 【实现功能】弹层带出最后一笔还款信息，确认后调 AzRepaymentService.withdrawLastRepay；成功给一条提示，失败只提示不跳页。
+  /// 【使用限制】页面不回溯金额、不删记录、不直接调账户入账；写库异常不吞；调用方必须判 mounted。
+  /// 【入参与结果】收 context / 主表行 / 最后一笔还款记录；返回 `Future<void>`。
+  /// 【异常与调用方处理】服务抛异常时 SnackBar 提示「撤回未生效」，保持页面与旧快照。
+  Future<void> _withdraw(
+    BuildContext context,
+    AzRecord row,
+    AzRecord lastRepay,
+  ) async {
+    bool done = false;
+    try {
+      await showAzWithdrawSheet(
+        context,
+        name: row.text('name'),
+        amount: lastRepay.money('repaid_amount'),
+        repaidAt: lastRepay.intOf('repaid_at'),
+        termNo: lastRepay.intOf('term_no'),
+        onWithdraw: () async {
+          await context.read<AzRepaymentService>().withdrawLastRepay(
+                liabilityId: row.id,
+              );
+          done = true;
+        },
+      );
+      if (done && context.mounted) {
+        AppFeedback.of(context)
+            .success('已撤回最后一次还款，债务与账户余额回到还款前');
+      }
+    } catch (e) {
+      if (context.mounted) {
+        AppFeedback.of(context).error('撤回未生效：${AppErrorText.of(e)}');
       }
     }
   }

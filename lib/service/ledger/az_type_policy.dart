@@ -1236,7 +1236,7 @@ class AzTypePolicies {
       'term_unit',
       'repay_day',
     ],
-    actions: <String>['repay', 'prepay', 'edit', 'delete'],
+    actions: <String>['repay', 'prepay', 'withdraw', 'edit', 'delete'],
     fields: <AzFieldSpec>[
       AzFieldSpec(
         column: 'name',

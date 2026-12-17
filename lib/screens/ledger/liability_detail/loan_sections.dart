@@ -52,7 +52,7 @@ Map<String, double> azLoanRepayTotals(AzLiabilityDetailContext ctx) {
 
 /// 历史还款行归一化并按日期倒序分组，复用账户明细页的 AppLedgerList 形态。
 /// 【所属模块】screens/ledger/liability_detail · 贷款
-/// 【实现功能】从已还附表行生成逐笔记录；有期初已还时补一条只读「上线前」汇总行（不写库、不冒充流水）。
+/// 【实现功能】从已还 / 已撤回附表行生成逐笔记录；已撤回行只作留痕展示、不计入累计；有期初已还时补一条只读「上线前」汇总行（不写库、不冒充流水）。
 /// 【使用限制】纯内存派生；入参只读；期初行只作展示。
 /// 【入参与结果】收 AzLiabilityDetailContext；返回 `List<AppLedgerGroupData>`。
 /// 【异常与调用方处理】不抛异常。
@@ -60,22 +60,27 @@ List<AppLedgerGroupData> azLoanRepayGroups(AzLiabilityDetailContext ctx) {
   final List<_RepayLine> lines = <_RepayLine>[];
   for (final AzRecord r in ctx.data.rowsOf('az_liability_loan_repay')) {
     if (r.intOf('liability_id') != ctx.liabilityId) continue;
-    if (r.text('state') != 'paid') continue;
+    final String state = r.text('state');
+    if (state != 'paid' && state != 'withdrawn') continue;
+    final bool withdrawn = state == 'withdrawn';
     final double amount = r.money('repaid_amount');
     final int term = r.intOf('term_no');
-    final String title = term > 0
-        ? '第 $term 期 · 实还 ${MoneyFormat.yuan(amount)}'
-        : '提前还款 · 实还 ${MoneyFormat.yuan(amount)}';
-    final String subtitle = '本金 ${MoneyFormat.yuan(r.money('principal_part'))}'
-        ' · 利息 ${MoneyFormat.yuan(r.money('interest_part'))}'
-        ' · 费用 ${MoneyFormat.yuan(r.money('fee') + r.money('penalty_amount'))}';
+    final String title = (term > 0
+            ? '第 $term 期 · 实还 ${MoneyFormat.yuan(amount)}'
+            : '提前还款 · 实还 ${MoneyFormat.yuan(amount)}') +
+        (withdrawn ? '（已撤回）' : '');
+    final String subtitle = withdrawn
+        ? '已撤回，不计入累计'
+        : '本金 ${MoneyFormat.yuan(r.money('principal_part'))}'
+            ' · 利息 ${MoneyFormat.yuan(r.money('interest_part'))}'
+            ' · 费用 ${MoneyFormat.yuan(r.money('fee') + r.money('penalty_amount'))}';
     lines.add(_RepayLine(
       date: azLiabilityDateLabel(r.intOf('repaid_at')),
       data: AppLedgerRowData(
         title: title,
         subtitle: subtitle,
         amountText: '−${MoneyFormat.yuan(amount)}',
-        icon: AppIcons.repay,
+        icon: withdrawn ? AppIcons.refresh : AppIcons.repay,
         positive: false,
       ),
       at: r.intOf('repaid_at'),

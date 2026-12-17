@@ -552,7 +552,7 @@ class AzSchema {
       const AzColumn('remaining_after', '还完后剩余本金', 'TEXT', required: false, kind: AzInputKind.money),
       const AzColumn('fee', '本期费用', 'TEXT', required: true, kind: AzInputKind.money),
       const AzColumn('penalty_amount', '本笔费用合计', 'TEXT', required: true, kind: AzInputKind.money),
-      const AzColumn('state', '状态', 'TEXT', required: true, kind: AzInputKind.choice, options: const <String>['pending', 'paid', 'overdue', 'cancelled']),
+      const AzColumn('state', '状态', 'TEXT', required: true, kind: AzInputKind.choice, options: const <String>['pending', 'paid', 'overdue', 'cancelled', 'withdrawn']),
       const AzColumn('repaid_at', '实际还款时间', 'INTEGER', required: false, kind: AzInputKind.integer),
       const AzColumn('repaid_amount', '实还金额', 'TEXT', required: false, kind: AzInputKind.money),
       const AzColumn('repay_account_id', '还款账户 id', 'INTEGER', required: false, kind: AzInputKind.integer),

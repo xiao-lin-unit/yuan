@@ -36,6 +36,7 @@ part 'az_sheets/az_other_invest_sheets.dart';
 part 'az_sheets/az_physical_trade_sheets.dart';
 part 'az_sheets/az_loan_sheets.dart';
 part 'az_sheets/az_repay_sheet.dart';
+part 'az_sheets/az_withdraw_sheet.dart';
 part 'az_sheets/az_policy_form.dart';
 part 'az_sheets/az_delete_sheet.dart';
 

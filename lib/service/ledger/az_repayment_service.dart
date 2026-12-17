@@ -1,6 +1,7 @@
 import 'package:sqflite/sqflite.dart';
 
 import 'package:yuan/database/account/account_record.dart';
+import 'package:yuan/database/account/record_source.dart';
 import 'package:yuan/service/account/account_ledger.dart';
 import 'package:yuan/service/core/unit_of_work.dart';
 import 'package:yuan/service/ledger/az_controller.dart';
@@ -11,9 +12,9 @@ import 'package:yuan/service/ledger/az_liability_service.dart';
 /// 账户出账失败 → 债务侧已写的还款状态 / 次表进度 / 下一条待还一并回滚，
 /// 满足硬-19 / 契-18；提交成功后才刷新资债与账户两侧快照。
 /// 【所属模块】service/ledger · 跨模块编排
-/// 【实现功能】全库唯一还款编排入口：组合 AzWriteController.markPlanPaidIn（IF-Z16）与 AccountLedger.debit/credit（IF-05/06）；挂卡分期同事务写 2 条等值 credit_repay 流水。
+/// 【实现功能】全库唯一还款编排入口：组合 AzWriteController.markPlanPaidIn（IF-Z16）与 AccountLedger.debit/credit（IF-05/06）；挂卡分期同事务写 2 条等值 credit_repay 流水；撤回时同事务写一条 adjustment 反向入账。
 /// 【使用限制】必须经 uow.run；页面不得分别调债务与账户两个接口；不得在 body 内刷新快照；不得用本类返回值写 accounts.balance；软件不判断用户是否一次性还清。
-/// 【入参与结果】构造收 uow / azWrite / ledger / 可选 refreshAccounts；repayLoanInstallment 收 liabilityId / planId / 实还金额 / 还款时间 / 还款账户 / 是否分期，返回 AzRepayOutcome，必须 await。
+/// 【入参与结果】构造收 uow / azWrite / ledger / 可选 refreshAccounts；repayLoanInstallment 收 liabilityId / planId / 实还金额 / 还款时间 / 还款账户 / 是否分期，返回 AzRepayOutcome，必须 await；withdrawLastRepay 收 liabilityId，返回 AzWithdrawOutcome。
 /// 【异常与调用方处理】金额 <= 0、账户非法、无 pending、DAO/CHECK 异常均导致整体回滚并原样上抛；调用方自行 try/catch 提示「还款未生效」，保持旧快照与旧余额，不得吞异常后当成功。
 class AzRepaymentService {
   const AzRepaymentService({
@@ -96,6 +97,46 @@ class AzRepaymentService {
             refId: outcome.repayId,
           );
         }
+      },
+      afterCommit: () async {
+        await azWrite.catalog.load();
+        if (refreshAccounts != null) await refreshAccounts!();
+      },
+    );
+    return outcome;
+  }
+
+  /// IF-Z25 的编排入口：撤回贷款最后一次还款，账户侧同事务写反向入账。
+  /// 【所属模块】service/ledger · 跨模块编排
+  /// 【实现功能】同事务调 withdrawLastRepayIn 回溯债务状态，再按被撤回记录的实还金额给原付款账户写一条 adjustment 入账（冲正），提交后刷新两侧快照。
+  /// 【使用限制】只做贷款；不删除任何还款 / 流水记录；冲正流水 reason 必填（account_entries 的 CHECK）；必须经 uow.run；页面不得分别调债务与账户两个接口。
+  /// 【入参与结果】收 liabilityId；返回 AzWithdrawOutcome，调用方必须 await。
+  /// 【异常与调用方处理】无可撤回记录 / 记录缺账户或金额 / DAO 异常整体回滚并原样上抛；调用方自行 try/catch 提示「撤回未生效」，保持旧快照与旧余额。
+  Future<AzWithdrawOutcome> withdrawLastRepay({
+    required int liabilityId,
+  }) async {
+    late AzWithdrawOutcome outcome;
+    await uow.run(
+      (DatabaseExecutor txn) async {
+        outcome = await azWrite.liability.withdrawLastRepayIn(
+          txn,
+          liabilityId: liabilityId,
+        );
+        if (outcome.repayAccountId <= 0 || outcome.amount <= 0) {
+          throw StateError('这笔还款记录缺少账户或金额，不能撤回');
+        }
+        // 账户流水 append-only：原出账留痕，另写一条等额入账把余额回溯。
+        await ledger.credit(
+          txn,
+          accountId: outcome.repayAccountId,
+          amount: outcome.amount,
+          entryType: AccountEntryType.adjustment,
+          occurredAt: DateTime.now(),
+          reason: '撤回贷款还款 #${outcome.repayId}',
+          refType: 'liability_repay_withdraw',
+          refId: outcome.repayId,
+          recordSource: RecordSource.auto,
+        );
       },
       afterCommit: () async {
         await azWrite.catalog.load();
