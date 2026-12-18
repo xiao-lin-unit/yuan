@@ -114,9 +114,8 @@ class AssetDetailScreen extends StatelessWidget {
             icon: AppIcons.add,
             onPressed: () => unawaited(switch (spec?.code) {
               'A5' => _buyAgainFund(context, row, sub),
-              'A6' => _a6Action(context, row, sub, 'buy'),
-              'A9' || 'A10' || 'A11' =>
-                _physicalAction(context, row, sub, 'buy'),
+              'A6' => _a6Buy(context, row, sub),
+              'A9' || 'A10' || 'A11' => _physicalBuy(context, row, sub),
               _ => _buyAgain(context, row),
             }),
           ));
@@ -127,9 +126,9 @@ class AssetDetailScreen extends StatelessWidget {
             icon: AppIcons.transfer,
             onPressed: () => unawaited(switch (spec?.code) {
               'A5' => _sellFund(context, row, sub, data),
-              'A6' => _a6Action(context, row, sub, 'sell'),
+              'A6' => _a6Sell(context, row, sub),
               'A7' || 'A8' || 'A9' || 'A10' || 'A11' =>
-                _physicalAction(context, row, sub, 'sell'),
+                _physicalSell(context, row, sub),
               _ => _sell(context, row, sub),
             }),
           ));
@@ -139,7 +138,7 @@ class AssetDetailScreen extends StatelessWidget {
             label: '登记出租',
             icon: AppIcons.giftMoney,
             onPressed: () =>
-                unawaited(_physicalAction(context, row, sub, 'rent')),
+                unawaited(_physicalRent(context, row, sub)),
           ));
           break;
         case 'repay':
@@ -299,7 +298,7 @@ class AssetDetailScreen extends StatelessWidget {
 
   /// 再次买入：弹层收集参数后交给唯一交易服务，页面不碰事务与 SQL。
   Future<void> _buyAgain(BuildContext context, AzRecord row) async {
-    final AzStockActionDraft? draft = await showAzStockBuySheet(
+    final AzStockBuyDraft? draft = await showAzStockBuySheet(
       context,
       defaultAccountId: row.intOf('link_account_id'),
     );
@@ -353,7 +352,7 @@ class AssetDetailScreen extends StatelessWidget {
     AzRecord row,
     AzRecord? sub,
   ) async {
-    final AzStockActionDraft? draft = await showAzStockSellSheet(
+    final AzStockSellDraft? draft = await showAzStockSellSheet(
       context,
       defaultAccountId: row.intOf('link_account_id'),
       maxQuantity: sub?.money('total_quantity') ?? 0,
@@ -381,12 +380,12 @@ class AssetDetailScreen extends StatelessWidget {
 
   /// 实时价由用户自己填，不联网查询；清空表示暂不估值。
   Future<void> _updatePrice(BuildContext context, AzRecord row) async {
-    final AzStockActionDraft? draft = await showAzStockPriceSheet(context);
-    if (draft == null || !context.mounted) return;
+    final double? price = await showAzStockPriceSheet(context);
+    if (!context.mounted || price == null) return;
     try {
       await context.read<AzStockTradeService>().updateCurrentPrice(
             assetId: row.id,
-            price: draft.price > 0 ? draft.price : null,
+            price: price > 0 ? price : null,
           );
     } catch (e) {
       if (context.mounted) {
@@ -395,58 +394,37 @@ class AssetDetailScreen extends StatelessWidget {
     }
   }
 
-  /// A7~A11 交易动作：由 buyAgain / sell / rent 三个功能格进同一个方法，参数与文案全读类型策略。
+  /// A7~A11「再次买入」：策略声明要不要累加占比，弹层收完交给唯一服务。
   /// 【所属模块】screens/ledger · 资产详情骨架
-  /// 【实现功能】按策略声明决定「本次买入占比」是否必填、卖出金额是否取当时估值；弹层收完交给唯一服务在同一事务写记录与账户流水。
-  /// 【使用限制】只用于策略已登记 tradeKinds 的类型；按估值卖出却没录估值时先提示并放弃弹层；整笔卖出成功后返回上一页；写库异常只提示不关闭页面。
-  /// 【入参与结果】收 context / 主表行 / 次表行 / 动作 code；返回 `Future<void>`。
+  /// 【实现功能】按类型策略决定是否要「本次买入占比」，调对应买入弹层后交给 AzPhysicalTradeService。
+  /// 【使用限制】页面不碰事务与账户流水；写库异常只提示不关闭页面。
+  /// 【入参与结果】收 context / 主表行 / 次表行；返回 `Future<void>`。
   /// 【异常与调用方处理】服务异常经 AppErrorText 清洗后提示，不重新抛出。
-  Future<void> _physicalAction(
+  Future<void> _physicalBuy(
     BuildContext context,
     AzRecord row,
     AzRecord? sub,
-    String kind,
   ) async {
     final AzTypePolicy? policy =
         AzTypePolicies.maybeOf(row.text('asset_class'));
-    final bool requiresShareRatio = kind == 'buy' &&
-        (policy?.buyAccumulateRatioColumn.isNotEmpty ?? false);
-    double? fixedAmount;
-    if (kind == 'sell' &&
-        (policy?.sellAtValuationColumn.isNotEmpty ?? false)) {
-      final double valuation = sub?.money(policy!.sellAtValuationColumn) ?? 0;
-      if (valuation <= 0) {
-        AppFeedback.of(context).error('请先录入当前估值再卖出');
-        return;
-      }
-      fixedAmount = valuation;
-    }
-    final AzPhysicalTradeDraft? draft = await showAzPhysicalTradeSheet(
+    final bool requiresShareRatio =
+        policy?.buyAccumulateRatioColumn.isNotEmpty ?? false;
+    final AzPhysicalBuyDraft? draft = await showAzPhysicalBuySheet(
       context,
-      kind: kind,
-      label: policy?.tradeLabelOf(kind) ?? kind,
       defaultAccountId: row.intOf('link_account_id'),
       requiresShareRatio: requiresShareRatio,
-      fixedAmount: fixedAmount,
-      disposeOnSell: kind == 'sell' && (policy?.sellDisposesAsset ?? false),
     );
     if (draft == null || !context.mounted) return;
     try {
       await context.read<AzPhysicalTradeService>().record(
             assetId: row.id,
-            kind: kind,
+            kind: 'buy',
             amount: draft.amount,
             accountId: draft.accountId,
             shareRatio: draft.shareRatio,
             occurredAt: draft.occurredAt,
             note: draft.note,
           );
-      // 房产 / 车辆整笔卖出后资产已软删，详情页不再有可展示的主表行，直接返回上一页。
-      if (kind == 'sell' &&
-          (policy?.sellDisposesAsset ?? false) &&
-          context.mounted) {
-        context.pop();
-      }
     } catch (e) {
       if (context.mounted) {
         AppFeedback.of(context).error('登记失败：${AppErrorText.of(e)}');
@@ -454,59 +432,151 @@ class AssetDetailScreen extends StatelessWidget {
     }
   }
 
-  /// A6 其他投资：追加买入 / 卖出共用一个弹层，按 kind 分派到唯一服务；A6 卖出即资金取回。
+  /// A7~A11「卖出」：按估值卖出的类型由策略给出固定金额，整笔卖出后返回上一页。
   /// 【所属模块】screens/ledger · 资产详情骨架
-  /// 【实现功能】从共享账本现算可卖出额度作提示阈值，收表单结果（含超阈值确认）后调用 AzOtherInvestService；页面不碰事务与账户流水。
-  /// 【使用限制】只用于 A6；sub 为空直接返回；写库异常只提示不关闭页面。
-  /// 【入参与结果】收 context / 主表行 / 次表行 / 动作类型；返回 `Future<void>`。
+  /// 【实现功能】从次表读当前估值、按策略决定是否只读金额与是否处置资产，调对应卖出弹层后交给 AzPhysicalTradeService。
+  /// 【使用限制】页面不碰事务与账户流水；写库异常只提示不关闭页面。
+  /// 【入参与结果】收 context / 主表行 / 次表行；返回 `Future<void>`。
   /// 【异常与调用方处理】服务异常经 AppErrorText 清洗后提示，不重新抛出。
-  Future<void> _a6Action(
+  Future<void> _physicalSell(
     BuildContext context,
     AzRecord row,
     AzRecord? sub,
-    String kind,
+  ) async {
+    final AzTypePolicy? policy =
+        AzTypePolicies.maybeOf(row.text('asset_class'));
+    double? fixedAmount;
+    if (policy?.sellAtValuationColumn.isNotEmpty ?? false) {
+      final double valuation = sub?.money(policy!.sellAtValuationColumn) ?? 0;
+      if (valuation <= 0) {
+        AppFeedback.of(context).error('请先录入当前估值再卖出');
+        return;
+      }
+      fixedAmount = valuation;
+    }
+    final bool disposeOnSell = policy?.sellDisposesAsset ?? false;
+    final AzPhysicalSellDraft? draft = await showAzPhysicalSellSheet(
+      context,
+      defaultAccountId: row.intOf('link_account_id'),
+      fixedAmount: fixedAmount,
+      disposeOnSell: disposeOnSell,
+    );
+    if (draft == null || !context.mounted) return;
+    try {
+      await context.read<AzPhysicalTradeService>().record(
+            assetId: row.id,
+            kind: 'sell',
+            amount: draft.amount,
+            accountId: draft.accountId,
+            occurredAt: draft.occurredAt,
+            note: draft.note,
+          );
+      // 房产 / 车辆整笔卖出后资产已软删，详情页不再有可展示的主表行，直接返回上一页。
+      if (disposeOnSell && context.mounted) context.pop();
+    } catch (e) {
+      if (context.mounted) {
+        AppFeedback.of(context).error('登记失败：${AppErrorText.of(e)}');
+      }
+    }
+  }
+
+  /// A7~A11「登记出租」：调对应出租弹层后交给唯一服务。
+  /// 【所属模块】screens/ledger · 资产详情骨架
+  /// 【实现功能】调登记出租弹层收完金额、日期、到账账户与备注，交给 AzPhysicalTradeService。
+  /// 【使用限制】页面不碰事务与账户流水；写库异常只提示不关闭页面。
+  /// 【入参与结果】收 context / 主表行 / 次表行；返回 `Future<void>`。
+  /// 【异常与调用方处理】服务异常经 AppErrorText 清洗后提示，不重新抛出。
+  Future<void> _physicalRent(
+    BuildContext context,
+    AzRecord row,
+    AzRecord? sub,
+  ) async {
+    final AzPhysicalRentDraft? draft = await showAzPhysicalRentSheet(
+      context,
+      defaultAccountId: row.intOf('link_account_id'),
+    );
+    if (draft == null || !context.mounted) return;
+    try {
+      await context.read<AzPhysicalTradeService>().record(
+            assetId: row.id,
+            kind: 'rent',
+            amount: draft.amount,
+            accountId: draft.accountId,
+            occurredAt: draft.occurredAt,
+            note: draft.note,
+          );
+    } catch (e) {
+      if (context.mounted) {
+        AppFeedback.of(context).error('登记失败：${AppErrorText.of(e)}');
+      }
+    }
+  }
+
+  /// A6 其他投资「追加买入」：调对应买入弹层后交给 AzOtherInvestService.buy。
+  /// 【所属模块】screens/ledger · 资产详情骨架
+  /// 【实现功能】从共享账本现算当前市值作默认账户回落依据，收表单结果后调用买入接口；页面不碰事务与账户流水。
+  /// 【使用限制】只用于 A6；sub 为空直接返回；写库异常只提示不关闭页面。
+  /// 【入参与结果】收 context / 主表行 / 次表行；返回 `Future<void>`。
+  /// 【异常与调用方处理】服务异常经 AppErrorText 清洗后提示，不重新抛出。
+  Future<void> _a6Buy(
+    BuildContext context,
+    AzRecord row,
+    AzRecord? sub,
   ) async {
     if (sub == null) return;
-    // 卖出时服务会在同事务自动确认已到期收益，阈值按确认后的可卖出额度算，
-    // 不拿展示市值（不含 pending）去多弹一次确认。
-    final double maxAmount = kind == 'buy'
-        ? AzMath.otherInvestValueOf(
-            context.read<AzController>().data, row.id, sub)
-        : AzMath.otherInvestSellableOf(
-            context.read<AzController>().data, row.id, sub);
     int defaultAccount = sub.intOf('account_id');
     if (defaultAccount <= 0) defaultAccount = row.intOf('link_account_id');
-    final AzOtherInvestActionDraft? draft =
-        await showAzOtherInvestActionSheet(
+    final AzOtherInvestBuyDraft? draft = await showAzOtherInvestBuySheet(
       context,
-      kind: kind,
-      maxAmount: maxAmount,
       defaultAccountId: defaultAccount,
     );
     if (draft == null || !context.mounted) return;
     try {
-      final AzOtherInvestService service =
-          context.read<AzOtherInvestService>();
-      switch (kind) {
-        case 'buy':
-          await service.buy(
+      await context.read<AzOtherInvestService>().buy(
             assetId: row.id,
             amount: draft.amount,
             debit: draft.debit,
             accountId: draft.accountId > 0 ? draft.accountId : null,
             note: draft.note,
           );
-          break;
-        case 'sell':
-          await service.sell(
+    } catch (e) {
+      if (context.mounted) {
+        AppFeedback.of(context).error('操作失败：${AppErrorText.of(e)}');
+      }
+    }
+  }
+
+  /// A6 其他投资「卖出」：调对应卖出弹层后交给 AzOtherInvestService.sell。
+  /// 【所属模块】screens/ledger · 资产详情骨架
+  /// 【实现功能】从共享账本现算可卖出额度作提示阈值（含卖出时自动确认的已到期收益），收表单结果（含超阈值确认）后调用卖出接口。
+  /// 【使用限制】只用于 A6；sub 为空直接返回；不拿展示市值去多弹一次确认；写库异常只提示不关闭页面。
+  /// 【入参与结果】收 context / 主表行 / 次表行；返回 `Future<void>`。
+  /// 【异常与调用方处理】服务异常经 AppErrorText 清洗后提示，不重新抛出。
+  Future<void> _a6Sell(
+    BuildContext context,
+    AzRecord row,
+    AzRecord? sub,
+  ) async {
+    if (sub == null) return;
+    // 卖出时服务会在同事务自动确认已到期收益，阈值按确认后的可卖出额度算。
+    final double maxAmount = AzMath.otherInvestSellableOf(
+        context.read<AzController>().data, row.id, sub);
+    int defaultAccount = sub.intOf('account_id');
+    if (defaultAccount <= 0) defaultAccount = row.intOf('link_account_id');
+    final AzOtherInvestSellDraft? draft = await showAzOtherInvestSellSheet(
+      context,
+      maxAmount: maxAmount,
+      defaultAccountId: defaultAccount,
+    );
+    if (draft == null || !context.mounted) return;
+    try {
+      await context.read<AzOtherInvestService>().sell(
             assetId: row.id,
             amount: draft.amount,
             accountId: draft.accountId,
             note: draft.note,
             allowOver: draft.allowOver,
           );
-          break;
-      }
     } catch (e) {
       if (context.mounted) {
         AppFeedback.of(context).error('操作失败：${AppErrorText.of(e)}');

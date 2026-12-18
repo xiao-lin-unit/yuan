@@ -114,11 +114,11 @@ class _CategoryManagementScreenState
           icon: const Icon(AppIcons.add),
           tooltip: '新增分类',
           onPressed: () => unawaited(
-            showCategoryEditorSheet(
-              context,
-              kind: _kind,
-              controller: controller,
-            ),
+            _kind == CategoryKind.expense
+                ? showExpenseCategoryEditorSheet(
+                    context, controller: controller)
+                : showIncomeCategoryEditorSheet(
+                    context, controller: controller),
           ),
         ),
       ],
@@ -232,12 +232,11 @@ class _CategoryManagementScreenState
               displayIndex: displayIndex,
               dragIndex: i,
               onEdit: () => unawaited(
-                showCategoryEditorSheet(
-                  context,
-                  kind: _kind,
-                  controller: controller,
-                  category: record,
-                ),
+                _kind == CategoryKind.expense
+                    ? showExpenseCategoryEditorSheet(
+                        context, controller: controller, category: record)
+                    : showIncomeCategoryEditorSheet(
+                        context, controller: controller, category: record),
               ),
               onToggleHidden: () => unawaited(
                 _run(context, () => controller.toggleHidden(record.id!)),

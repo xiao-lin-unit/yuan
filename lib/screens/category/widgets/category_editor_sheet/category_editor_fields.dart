@@ -329,3 +329,22 @@ class _MiniButton extends StatelessWidget {
     );
   }
 }
+
+/// 编辑对象没动图标时的兜底值（用户不改图标 → FormSheetValues 里是 null）。
+CategoryIconInput _initialIconFor(CategoryRecord? category) {
+  final CategoryIcon icon = category?.icon ??
+      const CategoryIcon(kind: CategoryIconKind.icon, value: 'other');
+  return switch (icon.kind) {
+    CategoryIconKind.icon => CategoryIconInput(
+        kind: CategoryIconKind.icon,
+        iconKey: icon.value,
+      ),
+    CategoryIconKind.image => CategoryIconInput(
+        kind: CategoryIconKind.image,
+        imageRef: icon.imageRef,
+      ),
+    CategoryIconKind.text => CategoryIconInput(
+        kind: CategoryIconKind.text,
+      ),
+  };
+}

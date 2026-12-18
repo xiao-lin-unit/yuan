@@ -479,12 +479,21 @@ class _AccountsScreenState extends State<AccountsScreen> {
   ) async {
     final AccountKind? kind = await showAccountKindPicker(context);
     if (kind == null || !context.mounted) return;
-    await showAccountEditorSheet(
-      context,
-      catalog: controller,
-      savings: context.read<SavingsAccountController>(),
-      credit: context.read<CreditCardAccountController>(),
-      kind: kind,
-    );
+    // 账户类别 × 编辑弹层：一个类别对应一个独立组件，页面负责分发。
+    final AccountController catalog = controller;
+    final SavingsAccountController savings =
+        context.read<SavingsAccountController>();
+    final CreditCardAccountController credit =
+        context.read<CreditCardAccountController>();
+    await switch (kind) {
+      AccountKind.liquid => showLiquidAccountEditorSheet(context,
+          catalog: catalog, savings: savings),
+      AccountKind.investment => showInvestmentAccountEditorSheet(context,
+          catalog: catalog, savings: savings),
+      AccountKind.restricted => showRestrictedAccountEditorSheet(context,
+          catalog: catalog, savings: savings),
+      AccountKind.credit => showCreditAccountEditorSheet(context,
+          catalog: catalog, credit: credit),
+    };
   }
 }

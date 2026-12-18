@@ -19,7 +19,8 @@ import 'package:yuan/components/sheet/contents/form_sheet_content.dart';
 import 'package:yuan/components/sheet/parts/sheet_primitives.dart';
 import 'package:yuan/components/sheet/sheet_form_items.dart';
 import 'package:yuan/styles/spec/app_spec.dart';
-part 'category_editor_sheet/category_editor_core.dart';
+part 'category_editor_sheet/category_expense_editor_sheet.dart';
+part 'category_editor_sheet/category_income_editor_sheet.dart';
 part 'category_editor_sheet/category_editor_fields.dart';
 
 // ── 组件私有内容（只服务本文件）────────────────────────────────
@@ -30,7 +31,7 @@ const int _kIconColumns = 8;
 const double _kIconPreviewSize = 44;
 const double _kIconCellSize = 34;
 
-/// 打开分类编辑器（新增 / 编辑共用同一个入口）。
+/// 打开分类编辑器（支出 / 收入各一个入口，由页面按当前类别分发）。
 ///
 /// 【项目约定】所有「修改 / 新增」类 Sheet 一律用 [FormSheetContent]，
 /// 由本函数直接声明 items；不新建 `XxxSheetContent` 之类的业务包装

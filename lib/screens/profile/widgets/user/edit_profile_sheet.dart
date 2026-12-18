@@ -28,7 +28,7 @@ const String _kSaveLabel = '保存';
 /// `XxxSheet` 包装组件。控件使用方式与样式（圆角容器、字号、清除按钮、
 /// 字数统计、分隔线、头像整圆、保存失败不关闭）全部由公共组件负责。
 ///
-/// 结构（构造期静态可读完，与 showCategoryEditorSheet 逐行同构）：
+/// 结构（构造期静态可读完，与分类编辑弹层逐行同构）：
 ///   ① new 一个 [FormSheetController]；
 ///   ② header：取消 / 标题 / 保存（静态槽位，壳固定在顶端）；
 ///   ③ child：[FormSheetContent]，同一个 controller 传进去 + items 声明；

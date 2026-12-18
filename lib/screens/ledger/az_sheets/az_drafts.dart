@@ -37,17 +37,18 @@ const List<String> _kSettleRules = <String>[
 ];
 
 /// ⑤ 新增第一步：按类型组选类型。与账户页 `showAccountKindPicker` 同构。
-/// 【所属模块】screens/ledger · 新增表单
-/// 【实现功能】弹出按 AzSchema.groups 顺序排好的类型选择表，取消返回 null，选中返回 AzTypeSpec。
-/// 【使用限制】side 只能是 'asset' / 'liability'；页面拿到 null 时不得继续新增流程。
-/// 【入参与结果】收 context 与 side；返回 Future<AzTypeSpec?>，调用方必须 await 并判 mounted。
-/// 【异常与调用方处理】不抛异常；弹层被系统关闭返回 null；调用方需自行判空、判 mounted。
-class AzStockActionDraft {
-  const AzStockActionDraft({
+/// A4 股票「再次买入」的用户输入。
+/// 【所属模块】screens/ledger · 股票交易弹层（再次买入）
+/// 【实现功能】承载单价 / 数量 / 手续费 / 是否扣款 / 扣款账户，交给 AzStockTradeService.buyAgain。
+/// 【使用限制】不可变；price / quantity 必须 > 0，fee >= 0；debit 为 false 时 accountId 可为空；不写库。
+/// 【入参与结果】构造收 5 个值；消费方只读。
+/// 【异常与调用方处理】不抛异常；合法性由表单 onSubmit 与服务双重校验。
+class AzStockBuyDraft {
+  const AzStockBuyDraft({
     required this.price,
     required this.quantity,
     required this.fee,
-    this.debit = true,
+    required this.debit,
     this.accountId,
   });
 
@@ -58,13 +59,32 @@ class AzStockActionDraft {
   final int? accountId;
 }
 
+/// A4 股票「卖出」的用户输入。
+/// 【所属模块】screens/ledger · 股票交易弹层（卖出）
+/// 【实现功能】承载单价 / 数量 / 手续费 / 到账账户，交给 AzStockTradeService.sell。
+/// 【使用限制】不可变；price / quantity 必须 > 0，fee >= 0；accountId 是到账账户、必选；不写库。
+/// 【入参与结果】构造收 4 个值；消费方只读。
+/// 【异常与调用方处理】不抛异常；合法性由表单 onSubmit 与服务双重校验。
+class AzStockSellDraft {
+  const AzStockSellDraft({
+    required this.price,
+    required this.quantity,
+    required this.fee,
+    this.accountId,
+  });
+
+  final double price;
+  final double quantity;
+  final double fee;
+  final int? accountId;
+}
+
 const String _kStockPriceKey = 'price';
 const String _kStockQtyKey = 'quantity';
 const String _kStockFeeKey = 'fee';
 const String _kStockDebitKey = 'debit';
 const String _kStockAccountKey = 'accountId';
 
-/// 通用股票动作弹层：字段由调用方给，值收集、校验、防连点与关闭统一走 FormSheetContent。
 class AzLoanRepayDraft {
   const AzLoanRepayDraft({
     required this.amount,
@@ -147,3 +167,5 @@ const String _kFundSellAccountKey = 'creditAccountId';
 /// 【使用限制】账户候选只给流动资金账户；totalQuantity / sellable / locked / nextUnlockAt 由详情页从共享账本算出；不写库。
 /// 【入参与结果】收 context / 默认账户 / 持有份额 / 已解锁份额 / 锁定份额 / 最近解锁日；取消或确认框取消都返回 null。
 /// 【异常与调用方处理】超出持有份额、账户未选、净额 <= 0 均抛 ArgumentError 保留弹窗；写库异常由服务上抛。
+/// 数量展示（股数取整数），供股票卖出弹层的数量上限提示用。
+String _qtyText(double v) => v.toStringAsFixed(0);

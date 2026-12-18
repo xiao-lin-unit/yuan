@@ -229,3 +229,12 @@ class _AccountPickerFieldState extends State<_AccountPickerField> {
         ),
       );
 }
+
+/// 账单日 / 还款日的范围校验（信用卡编辑弹层共用的一段抽象校验）。
+String? _dayError(String raw, String label) {
+  final int? day = int.tryParse(raw.trim());
+  if (day == null || day < 1 || day > 31) {
+    return '请输入有效的$label（1 ~ 31）';
+  }
+  return null;
+}

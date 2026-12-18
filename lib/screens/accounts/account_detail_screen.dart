@@ -172,14 +172,20 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
             icon: const Icon(AppIcons.edit),
             tooltip: '编辑账户',
             onPressed: () => unawaited(
-              showAccountEditorSheet(
-                context,
-                catalog: catalog,
-                savings: savings,
-                credit: credit,
-                kind: account.kind,
-                account: account,
-              ),
+              switch (account.kind) {
+                AccountKind.liquid => showLiquidAccountEditorSheet(
+                    context, catalog: catalog, savings: savings,
+                    account: account),
+                AccountKind.investment => showInvestmentAccountEditorSheet(
+                    context, catalog: catalog, savings: savings,
+                    account: account),
+                AccountKind.restricted => showRestrictedAccountEditorSheet(
+                    context, catalog: catalog, savings: savings,
+                    account: account),
+                AccountKind.credit => showCreditAccountEditorSheet(
+                    context, catalog: catalog, credit: credit,
+                    account: account),
+              },
             ),
           ),
           IconButton(
