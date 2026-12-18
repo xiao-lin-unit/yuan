@@ -6,8 +6,8 @@ import 'package:yuan/service/ledger/az_liability_service.dart';
 import '../support/az_flows.dart';
 import '../support/db_harness.dart';
 
-/// 分期提前还清：金额构成唯一真源、五规则算定、写库与构成行同源、
-/// 部分提前还 / 缩期降额已删除（统-21 / 枚-7 / IF-Z18）。
+/// 分期提前还清：金额构成唯一真源、实还额由用户填、二次确认、
+/// 无论能否覆盖参考值都结清、分期详情页历史还款段（统-21 / 枚-7 / IF-Z18）。
 void main() {
   const AzSettleFacts facts = AzSettleFacts(
     remainingPrincipal: 6000,
@@ -79,7 +79,7 @@ void main() {
     });
   });
 
-  group('真库：规则算定的实还额与构成行同源', () {
+  group('真库：实还额取用户填的值，参考合计只作提示', () {
     late AzFlows f;
     setUp(() async => f = await AzFlows.create());
     tearDown(() async => f.dispose());
@@ -106,6 +106,7 @@ void main() {
     Future<void> settle(
       int id,
       String rule, {
+      required double repaidAmount,
       double? ratio,
       double? fee,
     }) =>
@@ -113,6 +114,7 @@ void main() {
           await f.write.liability.settleInstallmentIn(
             txn,
             liabilityId: id,
+            repaidAmount: repaidAmount,
             repaidAt: DateTime.now(),
             settleRule: rule,
             ruleRatio: ratio,
@@ -120,16 +122,18 @@ void main() {
           );
         });
 
-    test('收齐剩余各期手续费：写库金额等于构成行合计', () async {
+    Future<Map<String, Object?>> paidRow(int id) async =>
+        (await f.repayPlans('az_liability_installment_repay', id))
+            .firstWhere((Map<String, Object?> r) => r['state'] == 'paid');
+
+    test('收齐剩余各期手续费：写库金额等于用户填的金额', () async {
       final int id = await setup();
-      await settle(id, 'charge_all_remaining');
-      final List<Map<String, Object?>> rows = await f.repayPlans(
-          'az_liability_installment_repay', id);
-      final Map<String, Object?> paid =
-          rows.firstWhere((Map<String, Object?> r) => r['state'] == 'paid');
+      await settle(id, 'charge_all_remaining', repaidAmount: 6100);
+      final Map<String, Object?> paid = await paidRow(id);
       final AzSettleBreakdown b = facts.breakdown(rule: 'charge_all_remaining');
       expect(double.parse(paid['repaid_amount'].toString()),
-          closeTo(b.total, 0.005));
+          closeTo(6100, 0.005),
+          reason: '实还额取用户填的值，不取参考合计 ${b.total}');
       expect(double.parse(paid['principal_part'].toString()),
           closeTo(b.remainingPrincipal, 0.005));
       expect(double.parse(paid['interest_part'].toString()),
@@ -139,26 +143,25 @@ void main() {
       expect(double.parse(paid['penalty_amount'].toString()), 0);
       expect(paid['remaining_after'], '0.00');
       expect(paid['settle_rule'], 'charge_all_remaining');
+      expect(paid['note'].toString().contains('按规则参考合计'), isTrue);
 
       final Map<String, Object?> sub =
           await f.debtSubRow('az_liability_installment', debtId: id);
       expect(sub['remaining_principal'], '0.00');
       expect((await f.debtRow(id))['status'], 'settled');
-      // 分期总亏损仍为逐项累加，与构成行各段一致。
+      // 分期总亏损仍为逐项累加，与构成行各段息费一致，不受实还额影响。
       expect(double.parse((await f.debtRow(id))['total_loss'].toString()),
           closeTo(b.perTermInterest + b.remainingFee, 0.005));
     });
 
     test('按剩余本金比例：比例与服务费只写对应列', () async {
       final int id = await setup();
-      await settle(id, 'ratio_of_remaining', ratio: 0.03);
-      final Map<String, Object?> paid = (await f.repayPlans(
-              'az_liability_installment_repay', id))
-          .firstWhere((Map<String, Object?> r) => r['state'] == 'paid');
+      await settle(id, 'ratio_of_remaining', repaidAmount: 6240, ratio: 0.03);
+      final Map<String, Object?> paid = await paidRow(id);
       final AzSettleBreakdown b =
           facts.breakdown(rule: 'ratio_of_remaining', ratio: 0.03);
       expect(double.parse(paid['repaid_amount'].toString()),
-          closeTo(b.total, 0.005));
+          closeTo(6240, 0.005));
       expect(double.parse(paid['penalty_amount'].toString()),
           closeTo(b.extraFee, 0.005));
       expect(double.parse(paid['settle_rule_ratio'].toString()),
@@ -169,26 +172,45 @@ void main() {
 
     test('另收一笔服务费：服务费只进 penalty_amount', () async {
       final int id = await setup();
-      await settle(id, 'extra_service_fee', fee: 200);
-      final Map<String, Object?> paid = (await f.repayPlans(
-              'az_liability_installment_repay', id))
-          .firstWhere((Map<String, Object?> r) => r['state'] == 'paid');
+      await settle(id, 'extra_service_fee', repaidAmount: 6260, fee: 200);
+      final Map<String, Object?> paid = await paidRow(id);
       final AzSettleBreakdown b =
           facts.breakdown(rule: 'extra_service_fee', fee: 200);
       expect(double.parse(paid['repaid_amount'].toString()),
-          closeTo(b.total, 0.005));
+          closeTo(6260, 0.005));
       expect(double.parse(paid['penalty_amount'].toString()),
           closeTo(b.extraFee, 0.005));
       expect(paid['settle_service_fee'], '200');
       expect(paid['settle_rule_ratio'], isNull);
     });
 
-    test('规则非法 / 必填缺失在事务内拒绝', () async {
+    test('用户填的金额远低于参考合计也照样结清，不生成后续计划', () async {
       final int id = await setup();
-      await expectThrows<ArgumentError>(() => settle(id, 'not_a_rule'));
+      await settle(id, 'charge_all_remaining', repaidAmount: 100);
+      final Map<String, Object?> paid = await paidRow(id);
+      expect(double.parse(paid['repaid_amount'].toString()),
+          closeTo(100, 0.005));
+      expect((await f.debtRow(id))['status'], 'settled');
+      expect(
+          (await f.repayPlans('az_liability_installment_repay', id))
+              .where((Map<String, Object?> r) =>
+                  r['state'] == 'pending' || r['state'] == 'overdue')
+              .length,
+          0);
+      expect((await f.debtSubRow('az_liability_installment', debtId: id))[
+          'remaining_principal'], '0.00');
+    });
+
+    test('实还金额 <= 0、规则非法 / 必填缺失在事务内拒绝', () async {
+      final int id = await setup();
       await expectThrows<ArgumentError>(
-          () => settle(id, 'ratio_of_remaining'));
-      await expectThrows<ArgumentError>(() => settle(id, 'extra_service_fee'));
+          () => settle(id, 'waive_unbilled', repaidAmount: 0));
+      await expectThrows<ArgumentError>(
+          () => settle(id, 'not_a_rule', repaidAmount: 100));
+      await expectThrows<ArgumentError>(
+          () => settle(id, 'ratio_of_remaining', repaidAmount: 100));
+      await expectThrows<ArgumentError>(
+          () => settle(id, 'extra_service_fee', repaidAmount: 100));
       // 拒绝后债务状态不变，不产生已还记录。
       expect((await f.debtRow(id))['status'], isNot('settled'));
       expect(
@@ -202,13 +224,16 @@ void main() {
   group('静态契约：分期只走提前还清', () {
     String rd(String p) => File(p).readAsStringSync();
 
-    test('弹层无手填金额、无结清开关、无部分提前还模式', () {
+    test('弹层有实还金额输入框、参考构成只作提示、无结清开关与部分提前还模式', () {
       final String sheet =
           rd('lib/screens/ledger/az_sheets/az_installment_prepay_sheet.dart');
       expect(sheet.contains('settleAll'), isFalse);
       expect(sheet.contains('partialMode'), isFalse);
-      expect(sheet.contains('本次实还金额'), isFalse,
-          reason: '实还额由规则算定，不给手填输入框');
+      expect(sheet.contains("key: 'amount'"), isTrue);
+      expect(sheet.contains('本次实还金额'), isTrue);
+      expect(sheet.contains('按规则参考'), isTrue);
+      expect(sheet.contains('实际扣款以「本次实还金额」输入框为准'), isTrue);
+      expect(sheet.contains("afterKey: 'amount'"), isTrue);
       expect(sheet.contains('提前还清'), isTrue);
       expect(sheet.contains('SheetBreakdownRow'), isTrue);
       expect(sheet.contains('settleBreakdownOf'), isFalse,
@@ -216,25 +241,49 @@ void main() {
       expect(sheet.contains("'ratio_of_remaining'"), isTrue);
       expect(sheet.contains("'extra_service_fee'"), isTrue);
       expect(sheet.contains('hiddenKeys:'), isTrue);
+      expect(sheet.contains('referenceAmount'), isFalse,
+          reason: '参考合计只在弹层内展示，不进结果类');
     });
 
-    test('请求类与服务层不再有死字段', () {
+    test('确认还清后二次确认，说明用户金额与自动结清后果', () {
+      final String sheet =
+          rd('lib/screens/ledger/az_sheets/az_installment_prepay_sheet.dart');
+      expect(sheet.contains("title: '确认提前还清'"), isTrue);
+      expect(sheet.contains('你本次填写的实还金额是'), isTrue);
+      expect(sheet.contains('确认后该笔分期将自动结清结束'), isTrue);
+      expect(sheet.contains('无论本次金额能否覆盖参考合计都按你填的金额入账'),
+          isTrue);
+      expect(sheet.contains("primaryLabel: '确认结清'"), isTrue);
+      expect(sheet.contains('if (!confirmed) return null;'), isTrue);
+    });
+
+    test('请求类与服务层不再有死字段，实还额参数贯通', () {
       final String req = rd('lib/service/ledger/az_repayment_service.dart');
       expect(req.contains('settleAll'), isFalse);
       expect(req.contains('partialMode'), isFalse);
+      expect(req.contains('repaidAmount: request.amount'), isTrue);
       final String svc = rd('lib/service/ledger/az_liability_service.dart');
       expect(svc.contains('partialMode'), isFalse);
       expect(svc.contains('settleBreakdownOf'), isTrue);
       expect(svc.contains('class AzSettleFacts'), isTrue);
       expect(svc.contains('class AzSettleBreakdown'), isTrue);
+      expect(svc.contains('final double effectiveAmount = repaidAmount;'),
+          isTrue);
     });
 
-    test('详情页文案与四分支分发', () {
+    test('详情页分期历史还款段与四分支分发', () {
       final String s = rd('lib/screens/ledger/liability_detail_screen.dart');
       expect(s.contains("isInstallment ? '提前还清' : '提前还款'"), isTrue);
       expect(s.contains('settleFacts: settleFacts'), isTrue);
       expect(s.contains('④ 分期 · 提前还清'), isTrue);
       expect(s.contains('settleAll'), isFalse);
+      final String sec =
+          rd('lib/screens/ledger/liability_detail/installment_sections.dart');
+      expect(sec.contains('buildRepayHistoryBlock'), isTrue);
+      expect(sec.contains('AzInstallmentRepayHistory'), isTrue);
+      expect(sec.contains('azInstallmentRepayTotals'), isTrue);
+      expect(sec.contains('azInstallmentRepayGroups'), isTrue);
+      expect(sec.contains('AppLedgerList'), isTrue);
     });
 
     test('文档口径同步', () {

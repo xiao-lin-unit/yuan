@@ -920,19 +920,21 @@ class AzLiabilityService {
 
   /// IF-Z18：分期提前还清（信用卡 / 消费分期的常规操作）。
   /// 【所属模块】service/ledger · 分期结清
-  /// 【实现功能】按 `settle_rule` 五值算「本次实还」总额并写一条已还记录；当期 `auto` 计划改「已取消」，剩余本金归零、主表标 `settled`。
-  /// 【使用限制】`settle_rule` 五值必须校验；`ratio_of_remaining` / `extra_service_fee` 要求对应输入；已收手续费不退；同一次收费只进 `fee` 或 `penalty_amount` 一列；实还金额只由 `settleBreakdownOf` 算定，调用方不传。
-  /// 【入参与结果】收 txn / liabilityId / 时间 / 账户 / 结清规则 / 比例 / 服务费；返回 `AzRepayOutcome`（`amount` 为规则算出的实还总额）。
-  /// 【异常与调用方处理】规则非法、必填输入缺失抛 `ArgumentError`；DAO 异常上抛并回滚。
+  /// 【实现功能】按 `settle_rule` 五值算出参考构成（各段息费），实还金额取用户填的 `repaidAmount` 写一条已还记录；当期 `auto` 计划改「已取消」，剩余本金归零、主表标 `settled`。
+  /// 【使用限制】`settle_rule` 五值必须校验；`ratio_of_remaining` / `extra_service_fee` 要求对应输入；同一次收费只进 `fee` 或 `penalty_amount` 一列；`settleBreakdownOf` 的合计**只作参考提示值**，不代表实际值、不代替用户输入、不做金额比对验证；无论实还额能否覆盖参考值，确认还清后一律结清，不生成后续待还计划。
+  /// 【入参与结果】收 txn / liabilityId / 实还金额 / 时间 / 账户 / 结清规则 / 比例 / 服务费；返回 `AzRepayOutcome`（`amount` 为用户填的实还金额）。
+  /// 【异常与调用方处理】实还金额 <= 0、规则非法、必填输入缺失抛 `ArgumentError`；DAO 异常上抛并回滚。
   Future<AzRepayOutcome> settleInstallmentIn(
     DatabaseExecutor txn, {
     required int liabilityId,
+    required double repaidAmount,
     required DateTime repaidAt,
     int? repayAccountId,
     required String settleRule,
     double? ruleRatio,
     double? serviceFee,
   }) async {
+    if (repaidAmount <= 0) throw ArgumentError('实还金额必须大于 0');
     if (!_settleRules.contains(settleRule)) {
       throw ArgumentError('提前结清规则只能是五种之一：$settleRule');
     }
@@ -962,7 +964,8 @@ class AzLiabilityService {
       limit: 1,
     );
     final Map<String, Object?>? plan = plans.firstOrNull;
-    // 唯一真源：弹层构成行与写库共用同一份金额构成，不另拼相加式。
+    // 唯一真源：弹层参考构成与各段息费写库共用同一份金额构成，不另拼相加式。
+    // breakdown.total 只是参考提示值，实际扣款与落库金额取用户填的 repaidAmount。
     final AzSettleBreakdown breakdown = settleBreakdownOf(
       remainingPrincipal: before,
       paidTerms: paidTerms,
@@ -973,13 +976,14 @@ class AzLiabilityService {
       ratio: ruleRatio,
       serviceFee: serviceFee,
     );
-    final double effectiveAmount = breakdown.total;
+    final double effectiveAmount = repaidAmount;
     final String note = '提前还清规则：$settleRule；'
         '本期手续费 ${_s(breakdown.perTermFee)} 元、'
         '本期利息 ${_s(breakdown.perTermInterest)} 元、'
         '剩余手续费 ${_s(breakdown.remainingFee)} 元、'
         '额外费用 ${_s(breakdown.extraFee)} 元；'
-        '实还 ${_s(effectiveAmount)} 元按规则算定';
+        '按规则参考合计 ${_s(breakdown.total)} 元，'
+        '本次实还 ${_s(effectiveAmount)} 元由用户填写';
     if (plan != null) {
       await dao.update(txn, _instRepay, _int(plan['id']),
           <String, Object?>{'state': 'cancelled', 'updated_at': now});

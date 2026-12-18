@@ -146,10 +146,10 @@ class AzRepaymentService {
     return outcome;
   }
 
-  /// IF-Z17 / IF-Z18 的编排入口：用户主动提前还款 / 分期提前结清。
+  /// IF-Z17 / IF-Z18 的编排入口：用户主动提前还款 / 分期提前还清。
   /// 【所属模块】service/ledger · 跨模块编排
   /// 【实现功能】按是否分期分派 prepayLoanIn / settleInstallmentIn，同事务写付款卡出账（挂卡分期再写等值入账），提交后刷新两侧。
-  /// 【使用限制】软件不判断「该不该收违约金」与「是不是一次性还清」，由调用方给动作输入；规则校验在负债服务内完成；必须经 uow.run。
+  /// 【使用限制】软件不判断「该不该收违约金」，也不拿规则算出的参考合计代替用户填的实还金额；规则校验在负债服务内完成；必须经 uow.run。
   /// 【入参与结果】收 prepay 参数对象；返回 AzRepayOutcome，调用方必须 await。
   /// 【异常与调用方处理】规则非法 / 金额不一致 / DAO 异常整体回滚并上抛；调用方自行 try/catch 提示用户。
   Future<AzRepayOutcome> prepay(AzPrepayRequest request) async {
@@ -158,11 +158,12 @@ class AzRepaymentService {
     await uow.run(
       (DatabaseExecutor txn) async {
         if (request.isInstallment) {
-          // 分期只走「提前还清」：实还额由服务按 settle_rule 算定，
-          // 请求里的 amount 不参与债务侧计算（账户出账仍以 outcome.amount 为准）。
+          // 分期只走「提前还清」：实还额就是用户填的 amount；
+          // settle_rule 算出的合计只是弹层参考提示值，不代替用户输入。
           outcome = await azWrite.liability.settleInstallmentIn(
             txn,
             liabilityId: request.liabilityId,
+            repaidAmount: request.amount,
             repaidAt: request.repaidAt,
             repayAccountId: request.repayAccountId,
             settleRule: request.settleRule ?? '',
@@ -181,8 +182,8 @@ class AzRepaymentService {
             penaltyOverride: request.penaltyOverride,
           );
         }
-        // 出账金额以债务侧结果为准：分期全额结清时会按 settle_rule 重算总额，
-        // 债务侧与账户侧必须用同一个数，否则两侧对不上账。
+        // 出账金额以债务侧结果为准：债务侧与账户侧必须用同一个数，
+        // 否则两侧对不上账；分期一律用用户填的实还金额，不按规则重算。
         final int? creditCardId = outcome.mountCreditcardId;
         final String group = 'liability_repay_${outcome.repayId}';
         await ledger.debit(
@@ -222,7 +223,7 @@ class AzRepaymentService {
 /// 提前还款动作输入（只装用户填的动作，不装软件算出的金额）。
 /// 【所属模块】service/ledger · 动作契约
 /// 【实现功能】承载贷款主动提前还款 / 分期提前还清的全部用户输入，供 AzRepaymentService.prepay 分派。
-/// 【使用限制】不可变；金额单位元；分期侧 `amount` 是弹层按规则算出的总额，仅用于入口合法性校验，债务侧实还额由 `settleInstallmentIn` 算定；软件不判断规则是否适用。
+/// 【使用限制】不可变；金额单位元；分期侧 `amount` 是用户在弹层填的实还金额（实际值），规则算出的参考合计只作提示、不代替它；软件不判断规则是否适用。
 /// 【入参与结果】构造收 liabilityId / amount / repaidAt / 各动作开关；消费方只读字段。
 /// 【异常与调用方处理】不抛异常；非法值由负债服务在事务内校验并上抛。
 class AzPrepayRequest {
