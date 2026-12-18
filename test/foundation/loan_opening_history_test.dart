@@ -381,20 +381,65 @@ void main() {
         isTrue);
   });
 
-  test('还本期与提前还款两张表：简化形态不含动作开关', () {
-    final String repay =
-        File('lib/screens/ledger/az_sheets/az_repay_sheet.dart')
+  test('债务类型 × 还款方式 = 四个独立弹层，一个对应一个', () {
+    const String dir = 'lib/screens/ledger/az_sheets/';
+    final String loanCurrent =
+        File('${dir}az_loan_current_repay_sheet.dart').readAsStringSync();
+    final String instCurrent =
+        File('${dir}az_installment_current_repay_sheet.dart')
             .readAsStringSync();
-    expect(repay.contains('required bool prepayMode'), isTrue);
-    expect(repay.contains('if (prepayMode) ...<SheetFormItem>'), isTrue);
-    expect(repay.contains("key: 'prepay'"), isFalse,
-        reason: '弹层里不再有「是否是提前还款」开关，入口已决定');
-    expect(repay.contains('prepay: prepayMode'), isTrue);
+    final String loanPrepay =
+        File('${dir}az_loan_prepay_sheet.dart').readAsStringSync();
+    final String instPrepay =
+        File('${dir}az_installment_prepay_sheet.dart').readAsStringSync();
+    final String barrel =
+        File('lib/screens/ledger/az_sheets.dart').readAsStringSync();
+    // 四个 part 各自登记，旧的一体组件已删除。
+    for (final String p in <String>[
+      'az_loan_current_repay_sheet.dart',
+      'az_installment_current_repay_sheet.dart',
+      'az_loan_prepay_sheet.dart',
+      'az_installment_prepay_sheet.dart',
+    ]) {
+      expect(barrel.contains("part 'az_sheets/$p';"), isTrue, reason: p);
+    }
+    expect(barrel.contains("part 'az_sheets/az_repay_sheet.dart';"), isFalse);
+    // 每个弹层只带自己的表单项，没有形态标记与别的形态的内容。
+    for (final String body in <String>[loanCurrent, instCurrent]) {
+      expect(body.contains("key: 'amount'"), isTrue);
+      expect(body.contains("key: 'repayAccountId'"), isTrue);
+      expect(body.contains("key: 'prepay'"), isFalse,
+          reason: '弹层里不再有「是否是提前还款」开关，入口已决定');
+      expect(body.contains('prepayMode'), isFalse);
+      expect(body.contains('isInstallment'), isFalse);
+      expect(body.contains('SheetFormDynamicRow'), isFalse,
+          reason: '还本期不挂实时构成行');
+      expect(body.contains('penaltyAmount'), isFalse);
+      expect(body.contains('settleRule'), isFalse);
+    }
+    expect(loanPrepay.contains('SheetFormDynamicRow'), isTrue);
+    expect(loanPrepay.contains('settleRule'), isFalse);
+    expect(instPrepay.contains("key: 'settleRule'"), isTrue);
+    expect(instPrepay.contains('SheetFormDynamicRow'), isFalse,
+        reason: '分期结清实还额由服务算定覆盖，不是构成行那个等式');
+    expect(instPrepay.contains('penaltyAmount'), isFalse);
+    // 入口分发：四个分支各自直连对应弹层，不再有 usePrepay 标记。
     final String screen =
         File('lib/screens/ledger/liability_detail_screen.dart')
             .readAsStringSync();
-    expect(screen.contains('final bool usePrepay = prepayMode;'), isTrue);
+    for (final String fn in <String>[
+      'showLoanCurrentRepaySheet(',
+      'showInstallmentCurrentRepaySheet(',
+      'showLoanPrepaySheet(',
+      'showInstallmentPrepaySheet(',
+    ]) {
+      expect(screen.contains(fn), isTrue, reason: fn);
+    }
+    expect(screen.contains('final bool usePrepay = prepayMode;'), isFalse);
+    expect(screen.contains('showAzRepaySheet('), isFalse);
     expect(screen.contains('result.prepay || plan == null'), isFalse);
+    expect(screen.contains('penaltyOverride: result.penaltyOverride'), isTrue);
+    expect(screen.contains('penaltyRate: penaltyRate'), isTrue);
   });
 
   test('列表卡片状态徽章走中文映射，不再摆 normal', () {
@@ -436,7 +481,7 @@ void main() {
 
   test('提前还款弹层文案：先还本期 / 是否有违约金', () {
     final String repay =
-        File('lib/screens/ledger/az_sheets/az_repay_sheet.dart')
+        File('lib/screens/ledger/az_sheets/az_loan_prepay_sheet.dart')
             .readAsStringSync();
     expect(repay.contains("label: '先还本期'"), isTrue);
     expect(repay.contains("label: '是否有违约金'"), isTrue);
@@ -446,14 +491,17 @@ void main() {
 
   test('违约金金额输入接通 penaltyOverride，且已含在本次实还中', () {
     final String sheet =
-        File('lib/screens/ledger/az_sheets/az_repay_sheet.dart')
+        File('lib/screens/ledger/az_sheets/az_loan_prepay_sheet.dart')
             .readAsStringSync();
     expect(sheet.contains("key: 'penaltyAmount'"), isTrue);
     expect(sheet.contains("label: '违约金（已含在本次实还中）'"), isTrue);
     expect(sheet.contains('penaltyOverride: penaltyOverride'), isTrue);
+    expect(sheet.contains('final double? penaltyOverride;'), isTrue,
+        reason: '结果类与弹层同文件，一个形态一个结果');
     final String drafts =
         File('lib/screens/ledger/az_sheets/az_drafts.dart').readAsStringSync();
-    expect(drafts.contains('final double? penaltyOverride;'), isTrue);
+    expect(drafts.contains('class AzRepaySheetResult'), isFalse,
+        reason: '四形态共用大结果类已删除');
     final String screen =
         File('lib/screens/ledger/liability_detail_screen.dart')
             .readAsStringSync();
@@ -484,7 +532,7 @@ void main() {
             "export 'package:yuan/components/sheet/contents/form_sheet_dynamic_content.dart';"),
         isTrue);
     final String sheet =
-        File('lib/screens/ledger/az_sheets/az_repay_sheet.dart')
+        File('lib/screens/ledger/az_sheets/az_loan_prepay_sheet.dart')
             .readAsStringSync();
     expect(sheet.contains('FormSheetDynamicContent('), isTrue);
     expect(sheet.contains("afterKey: 'amount'"), isTrue);
@@ -493,7 +541,7 @@ void main() {
 
   test('口径提示：ⓘ 白话 + 动态等式 + 差额软校验确认后放行', () {
     final String sheet =
-        File('lib/screens/ledger/az_sheets/az_repay_sheet.dart')
+        File('lib/screens/ledger/az_sheets/az_loan_prepay_sheet.dart')
             .readAsStringSync();
     expect(sheet.contains('infoMessage:'), isTrue);
     // 5675d7c「描述简化」：ⓘ 由用户改成一句，补丁不得加回长解释。
@@ -516,7 +564,7 @@ void main() {
 
   test('参考值 = r×A/(1+r)：语义、公式、位置、只供展示', () {
     final String sheet =
-        File('lib/screens/ledger/az_sheets/az_repay_sheet.dart')
+        File('lib/screens/ledger/az_sheets/az_loan_prepay_sheet.dart')
             .readAsStringSync();
     final String svc =
         File('lib/service/ledger/az_liability_service.dart').readAsStringSync();
@@ -566,9 +614,11 @@ void main() {
             'final double remainingPayPrincipal = payPrincipal > 0 ? payPrincipal : 0;'),
         isTrue,
         reason: '确认放行后不能让 after 变大、剩余本金不降反升');
-    expect(svc.contains("'note': penalty > 0 ? '提前还款违约金"), isTrue);
-    // 贷款侧总亏损仍走恒等式，不重复累加 penalty_amount。
-    expect(svc.contains('total = repaidTotal + fee - repaidPrincipal;'), isTrue);
+    expect(svc.contains("'note': feeNotes.join('；')"), isTrue);
+    expect(svc.contains('承接当期罚费'), isTrue);
+    // 贷款侧总亏损仍走恒等式（整数分），不重复累加 penalty_amount。
+    expect(svc.contains('totalCents = repaidTotal + feeCents - repaidPrincipal;'),
+        isTrue);
   });
 
 }

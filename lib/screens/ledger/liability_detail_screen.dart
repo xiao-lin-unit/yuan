@@ -280,68 +280,135 @@ class _LiabilityDetailScreenState extends State<LiabilityDetailScreen> {
   }) async {
     await _scanOverdue(context, row.id, isInstallment, quiet: true);
     if (!context.mounted) return;
+    // 入口分发：债务类型 × 还款方式 = 四个独立弹层，一个对应一个。
     // 没有自动计划（一次性 / 随借随还 / 计划被取消）时本质上是主动登记还款，
-    // 走完整动作弹层；其余「还本期」只收金额与付款账户两项。
+    // 走提前还款弹层，但 hasCurrentPlan 为 false、不给「先还本期」开关。
     final bool prepayMode = prepay || plan == null;
-    final AzRepaySheetResult? result = await showAzRepaySheet(
-      context,
-      name: row.text('name'),
-      isInstallment: isInstallment,
-      suggestedAmount: dueTotal,
-      prepayMode: prepayMode,
-      penaltyRate: penaltyRate,
-      title: plan == null ? '登记还款' : (prepay ? '提前还款' : '还本期'),
-      defaultAccountId: row.intOf('link_account_id'),
-    );
-    if (result == null || !context.mounted) return;
-    if (result.repayAccountId == null) {
-      AppFeedback.of(context)
-          .warning('请先到「账户」页新建一个流动资金账户，再回来还款');
-      return;
-    }
-    // 入口决定路径，不再由弹层里的开关反过来覆盖：还本期直达 IF-Z16，
-    // 提前还款与无计划登记直达 IF-Z17 / IF-Z18。
-    final bool usePrepay = prepayMode;
+    final String title =
+        plan == null ? '登记还款' : (prepay ? '提前还款' : '还本期');
+    final String sheetName = row.text('name');
+    final int defaultAccountId = row.intOf('link_account_id');
+    late AzRepayOutcome outcome;
+    double enteredAmount = 0;
     try {
       final AzRepaymentService service = context.read<AzRepaymentService>();
-      AzRepayOutcome outcome;
-      if (usePrepay) {
+      if (!isInstallment && !prepayMode) {
+        // ① 贷款 · 还本期 → IF-Z16
+        final LoanCurrentRepayResult? r = await showLoanCurrentRepaySheet(
+          context,
+          name: sheetName,
+          suggestedAmount: dueTotal,
+          title: title,
+          defaultAccountId: defaultAccountId,
+        );
+        if (r == null || !context.mounted) return;
+        if (!_hasRepayAccount(context, r.repayAccountId)) return;
+        enteredAmount = r.amount;
+        outcome = await service.repayLoanInstallment(
+          liabilityId: row.id,
+          planId: plan!.id,
+          amount: r.amount,
+          repaidAt: DateTime.now(),
+          repayAccountId: r.repayAccountId,
+          isInstallment: false,
+        );
+      } else if (isInstallment && !prepayMode) {
+        // ② 分期 · 还本期 → IF-Z16
+        final InstallmentCurrentRepayResult? r =
+            await showInstallmentCurrentRepaySheet(
+          context,
+          name: sheetName,
+          suggestedAmount: dueTotal,
+          title: title,
+          defaultAccountId: defaultAccountId,
+        );
+        if (r == null || !context.mounted) return;
+        if (!_hasRepayAccount(context, r.repayAccountId)) return;
+        enteredAmount = r.amount;
+        outcome = await service.repayLoanInstallment(
+          liabilityId: row.id,
+          planId: plan!.id,
+          amount: r.amount,
+          repaidAt: DateTime.now(),
+          repayAccountId: r.repayAccountId,
+          isInstallment: true,
+        );
+      } else if (!isInstallment && prepayMode) {
+        // ③ 贷款 · 提前还款（含无计划登记还款）→ IF-Z17
+        final LoanPrepayResult? result = await showLoanPrepaySheet(
+          context,
+          name: sheetName,
+          suggestedAmount: dueTotal,
+          hasCurrentPlan: plan != null,
+          penaltyRate: penaltyRate,
+          title: title,
+          defaultAccountId: defaultAccountId,
+        );
+        if (result == null || !context.mounted) return;
+        if (!_hasRepayAccount(context, result.repayAccountId)) return;
+        enteredAmount = result.amount;
         outcome = await service.prepay(AzPrepayRequest(
           liabilityId: row.id,
           amount: result.amount,
           repaidAt: DateTime.now(),
           repayAccountId: result.repayAccountId,
-          isInstallment: isInstallment,
-          settleAll: result.settleAll,
-          settleRule: result.settleRule,
-          ruleRatio: result.ruleRatio,
-          serviceFee: result.serviceFee,
-          partialMode: result.partialMode,
-          // 无自动计划时不能勾选「先还完本期」，否则逻辑会去找不存在的计划。
-          payCurrentTerm: result.payCurrentTerm && plan != null,
+          isInstallment: false,
+          settleAll: false,
+          settleRule: null,
+          ruleRatio: null,
+          serviceFee: null,
+          partialMode: 'B',
+          payCurrentTerm: result.payCurrentTerm,
           hasPenalty: result.hasPenalty,
           penaltyOverride: result.penaltyOverride,
         ));
       } else {
-        outcome = await service.repayLoanInstallment(
+        // ④ 分期 · 提前还款 / 全额提前结清 → IF-Z18
+        final InstallmentPrepayResult? result =
+            await showInstallmentPrepaySheet(
+          context,
+          name: sheetName,
+          suggestedAmount: dueTotal,
+          title: title,
+          defaultAccountId: defaultAccountId,
+        );
+        if (result == null || !context.mounted) return;
+        if (!_hasRepayAccount(context, result.repayAccountId)) return;
+        enteredAmount = result.amount;
+        outcome = await service.prepay(AzPrepayRequest(
           liabilityId: row.id,
-          planId: plan.id,
           amount: result.amount,
           repaidAt: DateTime.now(),
           repayAccountId: result.repayAccountId,
-          isInstallment: isInstallment,
-        );
+          isInstallment: true,
+          settleAll: result.settleAll,
+          settleRule: result.settleRule,
+          ruleRatio: result.ruleRatio,
+          serviceFee: result.serviceFee,
+          partialMode: 'B',
+          payCurrentTerm: false,
+          hasPenalty: false,
+          penaltyOverride: null,
+        ));
       }
       // 全额结清按规则重算过金额时，明确告诉用户实际扣了多少。
-      if (context.mounted && (outcome.amount - result.amount).abs() > 0.01) {
+      if (context.mounted && (outcome.amount - enteredAmount).abs() > 0.01) {
         AppFeedback.of(context).success(
-            '已按结清规则以 ${outcome.amount.toStringAsFixed(2)} 元入账（与你填的 ${result.amount.toStringAsFixed(2)} 元不同）');
+            '已按结清规则以 ${outcome.amount.toStringAsFixed(2)} 元入账（与你填的 ${enteredAmount.toStringAsFixed(2)} 元不同）');
       }
     } catch (e) {
       if (context.mounted) {
         AppFeedback.of(context).error('还款未生效：${AppErrorText.of(e)}');
       }
     }
+  }
+
+  /// 四个入口共用的「无可用账户」提示：页面级工具，不是业务组件复用层。
+  bool _hasRepayAccount(BuildContext context, int? accountId) {
+    if (accountId != null) return true;
+    AppFeedback.of(context)
+        .warning('请先到「账户」页新建一个流动资金账户，再回来还款');
+    return false;
   }
 
   /// 撤回最后一次还款：二次确认后走全库唯一的跨模块编排入口。
