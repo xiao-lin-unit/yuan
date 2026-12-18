@@ -213,6 +213,8 @@ class AzFlows {
     String amount = '6000',
     num terms = 6,
     num repayDay = 5,
+    num annualRate = 0,
+    num perTermFeeRate = 0,
     int? accountId,
     int? startMs,
   }) =>
@@ -227,8 +229,8 @@ class AzFlows {
           'installment_amount': amount,
           'total_terms': terms,
           'repay_day': repayDay,
-          'annual_rate': 0,
-          'per_term_fee_rate': 0,
+          'annual_rate': annualRate,
+          'per_term_fee_rate': perTermFeeRate,
         },
       );
 

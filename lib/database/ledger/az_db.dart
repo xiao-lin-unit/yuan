@@ -576,13 +576,13 @@ CREATE INDEX IF NOT EXISTS idx_az_liability_loan_repay_sub
     await db.execute('''CREATE TABLE IF NOT EXISTS az_liability_installment (
   id                    INTEGER PRIMARY KEY AUTOINCREMENT,
   liability_id          INTEGER NOT NULL UNIQUE,  -- → az_liabilities.id（主表主键）
-  installment_amount    TEXT   NOT NULL CHECK (CAST(installment_amount AS REAL) > 0),  -- 分期总额（订单 / 账单金额）
+  installment_amount    TEXT   NOT NULL CHECK (CAST(installment_amount AS REAL) > 0),  -- 分期总额（订单 / 账单金额）；等本等费下每期本金与每期息费的唯一计费基数，固定不随剩余本金递减
   remaining_principal   TEXT   NOT NULL CHECK (CAST(remaining_principal AS REAL) >= 0),  -- 剩余待还本金
   total_terms           INTEGER NOT NULL,  -- 总期数，固定 N 期、恒按月
   paid_terms            INTEGER NOT NULL DEFAULT 0,  -- 已还期数
   repay_day             INTEGER,  -- 还款日：每期第几号
-  annual_rate           REAL   CHECK (annual_rate IS NULL OR annual_rate >= 0),  -- 年利率，5% 写 0.05；有息计费填，免息计费留空/0。软件按它算利息写附表 interest_part
-  per_term_fee_rate     REAL   CHECK (per_term_fee_rate IS NULL OR per_term_fee_rate >= 0),  -- 每期手续费率，5% 写 0.05；软件按它算手续费写附表 fee（与年利率分开两笔）
+  annual_rate           REAL   CHECK (annual_rate IS NULL OR annual_rate >= 0),  -- 年利率，5% 写 0.05；有息计费填，免息计费留空/0。等本等费：每期利息 = installment_amount × annual_rate/12，固定不递减，软件写附表 interest_part
+  per_term_fee_rate     REAL   CHECK (per_term_fee_rate IS NULL OR per_term_fee_rate >= 0),  -- 每期手续费率，5% 写 0.05；等本等费：每期手续费 = installment_amount × per_term_fee_rate，固定不递减，软件写附表 fee（与年利率分开两笔）
   overdue_penalty_rate  REAL   NOT NULL DEFAULT 0 CHECK (overdue_penalty_rate >= 0),  -- 逾期罚息率（年化，合同载明的罚息利率，常为合同利率上浮 30%~50%，不是正常年利率），9% 写 0.09；软件按「逾期本金 × 率/365 × 逾期天数」算罚息，并对到期应付未付的期内利息按同率计复利
   mount_creditcard_id   INTEGER,  -- 挂载信用卡 → 账户侧信用卡账户；仅信用卡分期填，商品分期留空（关联标记）
   created_at            INTEGER NOT NULL,
@@ -600,7 +600,7 @@ CREATE INDEX IF NOT EXISTS idx_az_liability_loan_repay_sub
   principal_part     TEXT    NOT NULL DEFAULT '0' CHECK (CAST(principal_part AS REAL) >= 0),  -- 本期本金
   interest_part      TEXT    NOT NULL DEFAULT '0' CHECK (CAST(interest_part AS REAL) >= 0),  -- 本期利息：只由次表 annual_rate 算出；免息计费为 0
   remaining_after    TEXT,  -- 还完后剩余本金：生成 pending 时留空，执行还款动作算出后才填
-  fee                TEXT    NOT NULL DEFAULT '0' CHECK (CAST(fee AS REAL) >= 0),  -- 本期手续费：只由次表 per_term_fee_rate 算出 / 软件算出的提前结清剩余手续费
+  fee                TEXT    NOT NULL DEFAULT '0' CHECK (CAST(fee AS REAL) >= 0),  -- 本期手续费：等本等费按 installment_amount × per_term_fee_rate 固定算出 / 提前结清时整数分承接本期手续费 + 剩余手续费
   penalty_amount     TEXT    NOT NULL DEFAULT '0' CHECK (CAST(penalty_amount AS REAL) >= 0),  -- 本条记录的所有额外费用/罚费合计：提前结清违约金 / 服务费 / 逾期罚息 / 复利等相加；构成由软件写进 note，不拆列
   settle_rule        TEXT,  -- 提前结清规则名：仅 user 结清记录填（免收未出账/收齐剩余各期/只加收一期/按剩余本金比例/另收服务费）；auto 留空
   settle_rule_ratio  REAL   CHECK (settle_rule_ratio IS NULL OR settle_rule_ratio >= 0),  -- 规则输入：选「按剩余本金比例」时用户填的比例，5% 写 0.05；仅该规则用，其余规则留空

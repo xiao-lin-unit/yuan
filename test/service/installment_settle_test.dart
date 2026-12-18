@@ -10,6 +10,7 @@ import '../support/db_harness.dart';
 /// 无论能否覆盖参考值都结清、分期详情页历史还款段（统-21 / 枚-7 / IF-Z18）。
 void main() {
   const AzSettleFacts facts = AzSettleFacts(
+    installmentAmount: 6000,
     remainingPrincipal: 6000,
     paidTerms: 2,
     totalTerms: 6,
@@ -25,7 +26,7 @@ void main() {
       facts.breakdown(rule: rule, ratio: ratio, serviceFee: fee);
 
   group('金额构成唯一真源 settleBreakdownOf', () {
-    test('本期息费由剩余本金与费率算出', () {
+    test('本期息费按分期总额固定算出（等本等费）', () {
       final AzSettleBreakdown b = bd(rule: 'waive_unbilled');
       expect(b.remainingPrincipal, 6000);
       expect(b.perTermFee, closeTo(30, 1e-9));
@@ -57,6 +58,7 @@ void main() {
       expect(bd(rule: 'ratio_of_remaining').extraFee, 0);
       expect(bd(rule: 'extra_service_fee').extraFee, 0);
       const AzSettleFacts last = AzSettleFacts(
+        installmentAmount: 6000,
         remainingPrincipal: 1000,
         paidTerms: 5,
         totalTerms: 6,
@@ -68,6 +70,7 @@ void main() {
       expect(
         facts.breakdown(rule: 'charge_one_more').total,
         AzLiabilityService.settleBreakdownOf(
+          installmentAmount: 6000,
           remainingPrincipal: 6000,
           paidTerms: 2,
           totalTerms: 6,
@@ -139,7 +142,8 @@ void main() {
       expect(double.parse(paid['interest_part'].toString()),
           closeTo(b.perTermInterest, 0.005));
       expect(double.parse(paid['fee'].toString()),
-          closeTo(b.remainingFee, 0.005));
+          closeTo(b.perTermFee + b.remainingFee, 0.005),
+          reason: '原 auto 计划 cancelled 后，本期手续费由 user 记录整数分承接');
       expect(double.parse(paid['penalty_amount'].toString()), 0);
       expect(paid['remaining_after'], '0.00');
       expect(paid['settle_rule'], 'charge_all_remaining');
@@ -151,7 +155,7 @@ void main() {
       expect((await f.debtRow(id))['status'], 'settled');
       // 分期总亏损仍为逐项累加，与构成行各段息费一致，不受实还额影响。
       expect(double.parse((await f.debtRow(id))['total_loss'].toString()),
-          closeTo(b.perTermInterest + b.remainingFee, 0.005));
+          closeTo(b.perTermInterest + b.perTermFee + b.remainingFee, 0.005));
     });
 
     test('按剩余本金比例：比例与服务费只写对应列', () async {
@@ -167,7 +171,8 @@ void main() {
       expect(double.parse(paid['settle_rule_ratio'].toString()),
           closeTo(0.03, 1e-9));
       expect(paid['settle_service_fee'], isNull);
-      expect(paid['fee'], '0.00');
+      expect(double.parse(paid['fee'].toString()),
+          closeTo(b.perTermFee, 0.005));
     });
 
     test('另收一笔服务费：服务费只进 penalty_amount', () async {
@@ -255,6 +260,22 @@ void main() {
           isTrue);
       expect(sheet.contains("primaryLabel: '确认结清'"), isTrue);
       expect(sheet.contains('if (!confirmed) return null;'), isTrue);
+    });
+
+    test('等本等费：分期总额是每期息费唯一计费基数', () {
+      final String svc = rd('lib/service/ledger/az_liability_service.dart');
+      expect(svc.contains('installmentAmount'), isTrue);
+      expect(svc.contains('_floor2(installmentAmount * perTermFeeRate)'),
+          isTrue);
+      expect(svc.contains('_floor2(installmentAmount * annualRate / 12)'),
+          isTrue);
+      expect(svc.contains("_floor2(amount * _rate(sub['per_term_fee_rate']))"),
+          isTrue);
+      expect(svc.contains('remaining * _rate'), isFalse,
+          reason: '分期息费不得再按剩余本金递减');
+      final String detail = rd('lib/screens/ledger/liability_detail_screen.dart');
+      expect(detail.contains("installmentAmount: sub?.money('installment_amount')"),
+          isTrue);
     });
 
     test('请求类与服务层不再有死字段，实还额参数贯通', () {

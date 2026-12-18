@@ -94,6 +94,7 @@ class _LiabilityDetailScreenState extends State<LiabilityDetailScreen> {
     final bool isInstallment = sections.isInstallment;
     // 分期提前还清的金额构成所需次表事实：只读快照，弹层不读库、不另算公式。
     final AzSettleFacts settleFacts = AzSettleFacts(
+      installmentAmount: sub?.money('installment_amount') ?? 0,
       remainingPrincipal: sub?.money('remaining_principal') ?? 0,
       paidTerms: sub?.intOf('paid_terms') ?? 0,
       totalTerms: sub?.intOf('total_terms') ?? 0,

@@ -98,12 +98,13 @@ class AzSettleBreakdown {
 
 /// 分期提前还清时所需的次表事实（只读快照，不含任何规则判断）。
 /// 【所属模块】service/ledger · 分期结清
-/// 【实现功能】把次表五列带到弹层，由 `breakdown` 委托唯一真源算金额构成。
-/// 【使用限制】不可变；费率一律小数（与落库 REAL 一致）；弹层不另算公式。
-/// 【入参与结果】构造收剩余本金 / 已还期数 / 总期数 / 年利率 / 每期手续费率；`breakdown` 返回 `AzSettleBreakdown`。
+/// 【实现功能】把次表六列带到弹层，由 `breakdown` 委托唯一真源算金额构成。
+/// 【使用限制】不可变；费率一律小数（与落库 REAL 一致）；弹层不另算公式；`installmentAmount` 是等本等费的固定计费基数，不是剩余本金。
+/// 【入参与结果】构造收分期总额 / 剩余本金 / 已还期数 / 总期数 / 年利率 / 每期手续费率；`breakdown` 返回 `AzSettleBreakdown`。
 /// 【异常与调用方处理】不抛异常；规则合法性由 `settleInstallmentIn` 校验。
 class AzSettleFacts {
   const AzSettleFacts({
+    required this.installmentAmount,
     required this.remainingPrincipal,
     required this.paidTerms,
     required this.totalTerms,
@@ -111,6 +112,8 @@ class AzSettleFacts {
     required this.perTermFeeRate,
   });
 
+  /// 分期总额（订单 / 账单金额），等本等费下每期息费的唯一计费基数。
+  final double installmentAmount;
   final double remainingPrincipal;
   final int paidTerms;
   final int totalTerms;
@@ -124,6 +127,7 @@ class AzSettleFacts {
     double? serviceFee,
   }) =>
       AzLiabilityService.settleBreakdownOf(
+        installmentAmount: installmentAmount,
         remainingPrincipal: remainingPrincipal,
         paidTerms: paidTerms,
         totalTerms: totalTerms,
@@ -867,13 +871,14 @@ class AzLiabilityService {
     return 'normal';
   }
 
-  /// 按提前结清规则算「本次实还」的五段构成与合计（唯一真源，统-18）。
+  /// 按提前结清规则算「本次实还」的五段构成与合计（唯一真源，统-18 / 统-24）。
   /// 【所属模块】service/ledger · 分期结清
-  /// 【实现功能】由剩余本金 / 期数 / 两个费率与 `settle_rule` 算出五段金额；弹层构成行与 `settleInstallmentIn` 写库都只调它。
-  /// 【使用限制】纯计算、不读库、不校验规则合法性；`charge_all_remaining` 的剩余期数夹到 0；`ratio_of_remaining` 走 `_floor2` 同款截断；缺输入按 0，由服务层兜必填校验。
+  /// 【实现功能】由分期总额 / 剩余本金 / 期数 / 两个费率与 `settle_rule` 算出五段金额；弹层构成行与 `settleInstallmentIn` 写库都只调它。
+  /// 【使用限制】纯计算、不读库、不校验规则合法性；等本等费下每期息费的计费基数恒为 `installmentAmount`，不随剩余本金递减；`charge_all_remaining` 的剩余期数夹到 0；`ratio_of_remaining` 按剩余本金比例（现实违约金口径）并走 `_floor2` 同款截断；缺输入按 0，由服务层兜必填校验。
   /// 【入参与结果】收次表事实与规则 / 比例 / 服务费；返回 `AzSettleBreakdown`。
   /// 【异常与调用方处理】不抛异常；未知规则返回只有本金与本期息费的基础构成。
   static AzSettleBreakdown settleBreakdownOf({
+    required double installmentAmount,
     required double remainingPrincipal,
     required int paidTerms,
     required int totalTerms,
@@ -883,8 +888,12 @@ class AzLiabilityService {
     double? ratio,
     double? serviceFee,
   }) {
-    final double perTermFee = remainingPrincipal * perTermFeeRate;
-    final double perTermInterest = remainingPrincipal * annualRate / 12;
+    // 国内信用卡 / 消费分期真实账单是「等本等费」：每期手续费 =
+    // 分期本金总额 × 每期手续费率，每期固定、不随剩余本金递减；
+    // 每期利息（或称分期利息）同样按分期总额为基数。与逐期生成计划的
+    // `_periodAt` 分期分支共用同一套 `_floor2` 截断，构成行与落库逐分一致。
+    final double perTermFee = _floor2(installmentAmount * perTermFeeRate);
+    final double perTermInterest = _floor2(installmentAmount * annualRate / 12);
     final int restTerms = totalTerms - paidTerms - 1;
     double remainingFee = 0;
     double extraFee = 0;
@@ -967,6 +976,7 @@ class AzLiabilityService {
     // 唯一真源：弹层参考构成与各段息费写库共用同一份金额构成，不另拼相加式。
     // breakdown.total 只是参考提示值，实际扣款与落库金额取用户填的 repaidAmount。
     final AzSettleBreakdown breakdown = settleBreakdownOf(
+      installmentAmount: _num(sub['installment_amount']),
       remainingPrincipal: before,
       paidTerms: paidTerms,
       totalTerms: _int(sub['total_terms']),
@@ -996,7 +1006,11 @@ class AzLiabilityService {
       'due_at': now,
       'principal_part': _s(before),
       'interest_part': _s(breakdown.perTermInterest),
-      'fee': _s(breakdown.remainingFee),
+      // 原 auto 计划被标 cancelled 后，它上面那笔本期手续费不能凭空消失：
+      // fee 是「本条记录手续费合计」，整数分承接本期 + 剩余各期两段，
+      // 与参考构成行同源；否则 note 写着本期手续费、库里却查不到。
+      'fee': _formatCents(
+          _cents(breakdown.perTermFee) + _cents(breakdown.remainingFee)),
       'penalty_amount': _s(breakdown.extraFee),
       'settle_rule': settleRule,
       'settle_rule_ratio': settleRule == 'ratio_of_remaining' ? ruleRatio : null,
@@ -1482,12 +1496,14 @@ class AzLiabilityService {
   static _Period _firstPeriod(Map<String, Object?> sub,
       {required bool isInstallment}) {
     if (isInstallment) {
-      final double amount = _num(sub['installment_amount']);
-      final int terms = _int(sub['total_terms']);
-      final double principal = _floor2(amount / terms);
-      final double interest = _floor2(amount * _rate(sub['annual_rate']) / 12);
-      final double fee = _floor2(amount * _rate(sub['per_term_fee_rate']));
-      return _Period(principal, interest, fee);
+      // 首期与后续各期同走 _periodAt：分期只有一套等本等费公式。
+      return _periodAt(sub,
+          isInstallment: true,
+          remaining: _num(sub['remaining_principal']) > 0
+              ? _num(sub['remaining_principal'])
+              : _num(sub['installment_amount']),
+          termNo: 1,
+          totalTerms: _int(sub['total_terms']));
     }
     return _periodAt(sub,
         isInstallment: false,
@@ -1510,13 +1526,16 @@ class AzLiabilityService {
     required int totalTerms,
   }) {
     if (isInstallment) {
-      final int rest = totalTerms - termNo + 1;
+      // 国内信用卡 / 消费分期的真实账单是「等本等费」：
+      // 每期本金 = 分期总额 / 总期数（固定），
+      // 每期利息 / 手续费 = 分期总额 × 对应费率（固定），
+      // 都不随剩余本金递减（中信 / 兴业 / 招行 / 浦发 / 中行条款同此口径）。
+      // 末期用 remaining 补齐累计尾差，保证 remaining_after 强制归零。
+      final double amount = _num(sub['installment_amount']);
       final double principal =
-          termNo == totalTerms ? remaining : _floor2(remaining / rest);
-      final double interest =
-          _floor2(remaining * _rate(sub['annual_rate']) / 12);
-      final double fee =
-          _floor2(remaining * _rate(sub['per_term_fee_rate']));
+          termNo == totalTerms ? remaining : _floor2(amount / totalTerms);
+      final double interest = _floor2(amount * _rate(sub['annual_rate']) / 12);
+      final double fee = _floor2(amount * _rate(sub['per_term_fee_rate']));
       return _Period(principal, interest, fee);
     }
     final String method = (sub['repay_method'] ?? '').toString();
