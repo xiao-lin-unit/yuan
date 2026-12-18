@@ -175,7 +175,7 @@ void main() {
       await settle(id, 'extra_service_fee', repaidAmount: 6260, fee: 200);
       final Map<String, Object?> paid = await paidRow(id);
       final AzSettleBreakdown b =
-          facts.breakdown(rule: 'extra_service_fee', fee: 200);
+          facts.breakdown(rule: 'extra_service_fee', serviceFee: 200);
       expect(double.parse(paid['repaid_amount'].toString()),
           closeTo(6260, 0.005));
       expect(double.parse(paid['penalty_amount'].toString()),
