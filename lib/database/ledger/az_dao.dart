@@ -125,7 +125,7 @@ class AzDao {
 
   /// 【所属模块】database/ledger · 资债读写
   /// 【实现功能】设置归档标记 0/1，只改标记与留痕，不碰余额与流水。供 LifecycleService 调用。
-  /// 【使用限制】必须在事务内调用；只有 az_assets 支持归档（负债主表 archived 列存在但业务不开放）。
+  /// 【使用限制】必须在事务内调用；az_assets 与 az_liabilities 都支持归档，是否开放由 EntityKind.supportsArchive 决定。
   /// 【入参与结果】收 txn / table / id / archived；返回 `Future<void>`，必须 await。
   /// 【异常与调用方处理】非法表名抛 ArgumentError；SQL 异常上抛并回滚；调用方需自行 try/catch。
   Future<void> setArchived(

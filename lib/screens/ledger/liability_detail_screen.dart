@@ -38,8 +38,8 @@ const String _kNotFoundBody = '这条记录可能已被删除。';
 /// AzLiabilityDetailRegistry 按 spec.code 分派）；
 /// 编辑 / 删除在 header 右上角（与账户明细页一致），其余动作留首屏横排功能格。
 /// 【所属模块】screens/ledger · 详情
-/// 【实现功能】按 debtId 从共享账本取主表行，展示主表 / 次表 / 当期应还，并提供编辑与删除；贷款有可撤回还款时给「撤回还款」入口；打开时自动做一次逾期现算现标。
-/// 【使用限制】页面不读库、不写库；编辑与删除走 AzWriteController，撤回走 AzRepaymentService 唯一编排入口；debtId 无效时展示空态；逾期扫描只在打开 / 还款动作时发生，不做定时跨天累计。
+/// 【实现功能】按 debtId 从共享账本取主表行，展示主表 / 次表 / 当期应还，并提供编辑、删除与归档 / 恢复；贷款有可撤回还款时给「撤回还款」入口；打开时自动做一次逾期现算现标。
+/// 【使用限制】页面不读库、不写库；编辑与删除、归档与恢复走 AzWriteController，撤回走 AzRepaymentService 唯一编排入口；debtId 无效时展示空态；归档行只留恢复入口；已结清行不摆还款入口但保留撤回与归档；逾期扫描只在打开 / 还款动作时发生，不做定时跨天累计。
 /// 【入参与结果】构造收 debtId（由路由 /ledger/debt/:id 传入）；build 返回 AppDetailPage。
 /// 【异常与调用方处理】写库异常由 AzWriteController 上抛，本页 try/catch 后用 SnackBar 提示；不吞异常后返回上一页；自动扫描异常不打断页面。
 class LiabilityDetailScreen extends StatefulWidget {
@@ -84,6 +84,7 @@ class _LiabilityDetailScreenState extends State<LiabilityDetailScreen> {
         ? 0
         : AzMath.valueOf(data, row, spec);
     final String status = row.text('status');
+    final bool archived = row.boolOf('archived');
     final AppThemeTokens tokens = context.tokens;
     // 类型专属内容只有一个分派点：还款计划表名、当期应还、专属信息都由它给。
     final AzLiabilityDetailSections sections =
@@ -153,7 +154,21 @@ class _LiabilityDetailScreenState extends State<LiabilityDetailScreen> {
     for (final String code in policy?.actions ??
         const <String>['repay', 'prepay', 'edit', 'delete']) {
       if (code == 'edit' || code == 'delete') continue;
+      // 归档 = 收起但留痕：归档态只留「恢复」，不再摆任何债务动作。
+      if (archived && code != 'archive') continue;
+      // 已结清是派生状态：不摆死按钮，但撤回最后一次还款必须留着
+      // （统-16 能把 settled 回溯成 normal，冻结它会切断撤回链路）。
+      if (status == 'settled' && (code == 'repay' || code == 'prepay')) {
+        continue;
+      }
       switch (code) {
+        case 'archive':
+          actions.add(AppFloatingAction(
+            label: archived ? '恢复' : '归档',
+            icon: archived ? AppIcons.unarchive : AppIcons.archive,
+            onPressed: () => unawaited(_toggleArchive(context, row, archived)),
+          ));
+          break;
         case 'repay':
           actions.add(AppFloatingAction(
             label: plan == null ? '登记还款' : '还本期',
@@ -408,7 +423,29 @@ class _LiabilityDetailScreenState extends State<LiabilityDetailScreen> {
     return false;
   }
 
-  /// 撤回最后一次还款：二次确认后走全库唯一的跨模块编排入口。
+  /// 归档 / 恢复：与资产详情页同形态，走 AzWriteController 的负债生命周期入口。
+  /// 【所属模块】screens/ledger · 详情
+  /// 【实现功能】切换主表 archived 标记；只收起或恢复这笔负债，不改次表、还款记录与账户流水。
+  /// 【使用限制】页面不直接调 DAO / LifecycleService；结清（settled）与归档互不代替。
+  /// 【入参与结果】收 context / 主表行 / 当前归档态；返回 `Future<void>`。
+  /// 【异常与调用方处理】写库异常只提示、不跳页，保持旧快照。
+  Future<void> _toggleArchive(
+    BuildContext context,
+    AzRecord row,
+    bool archived,
+  ) async {
+    try {
+      await context
+          .read<AzWriteController>()
+          .setLiabilityArchived(row.id, !archived);
+    } catch (e) {
+      if (context.mounted) {
+        AppFeedback.of(context).error('操作失败：${AppErrorText.of(e)}');
+      }
+    }
+  }
+
+  /// 撤回最后一次还款：二次确认后把该笔记录标「已撤回」并回溯整笔债。  /// 撤回最后一次还款：二次确认后走全库唯一的跨模块编排入口。
   /// 【所属模块】screens/ledger · 详情
   /// 【实现功能】弹层带出最后一笔还款信息，确认后调 AzRepaymentService.withdrawLastRepay；成功给一条提示，失败只提示不跳页。
   /// 【使用限制】页面不回溯金额、不删记录、不直接调账户入账；写库异常不吞；调用方必须判 mounted。

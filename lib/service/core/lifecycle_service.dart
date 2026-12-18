@@ -96,7 +96,7 @@ class LifecycleService {
   /// 账户与资债共用「归档」这一个接口（分类没有归档语义，只有隐藏）。
   /// 【所属模块】service/core · 生命周期
   /// 【实现功能】账户 / 资债共用的归档接口：只改标记并留痕，不改余额、不写流水；资债侧委托 AzDao。
-  /// 【使用限制】仅 supportsArchive=true 的实体可调用（account / asset）；分类没有归档语义，只有隐藏（走 CategoryController.toggleHidden）。
+  /// 【使用限制】仅 supportsArchive=true 的实体可调用（account / asset / liability）；分类没有归档语义，只有隐藏（走 CategoryController.toggleHidden）；资债侧统一走 AzDao，不碰次表与还款记录。
   /// 【入参与结果】txn / kind / id / archived 必填。返回 `Future<void>`，必须 await；归档后刷新放 afterCommit。
   /// 【异常与调用方处理】不支持归档的实体抛 ArgumentError；账户不存在抛 StateError；更新行数 0 抛 StateError；DAO 异常上抛并回滚。调用方需自行 try/catch。
   Future<void> setArchived(

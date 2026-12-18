@@ -78,7 +78,7 @@ class AzController extends ChangeNotifier {
 /// 【所属模块】service/ledger · 资债写入口
 /// 【实现功能】新增 / 修改 / 删除一条资产或负债，主表与对应次表在唯一事务里一起写；支持 chargeAccount 类型的新增同事务写账户出账；还款动作提供 markRepayPaidIn 供跨模块编排服务调用。
 /// 【使用限制】页面不得直接调 AzDao 写方法；所有写必须经本类并放进 UnitOfWork.run；不得自建事务、不得在事务 body 内调 AzController.load。
-/// 【入参与结果】构造收 db / dao / catalog / uow / lifecycle / uniqueness / 可选 ledger 与 refreshAccounts（装配点各建一份实例）；createEntry 收类型、两份字段 Map 与可选 debitFromAccount，返回新主表 id；removeEntry / setArchived 返回 `Future<void>`。
+/// 【入参与结果】构造收 db / dao / catalog / uow / lifecycle / uniqueness / 可选 ledger 与 refreshAccounts（装配点各建一份实例）；createEntry 收类型、两份字段 Map 与可选 debitFromAccount，返回新主表 id；removeEntry / setAssetArchived / setLiabilityArchived 返回 `Future<void>`。
 /// 【异常与调用方处理】类型未登记抛 ArgumentError；负债重名由 UniquenessService 抛 ArgumentError、股票 / 基金同编码抛 StateError；任一 SQL 失败整体回滚并原样上抛；调用方必须自行 try/catch 提示用户并保持旧快照。
 class AzWriteController {
   AzWriteController(
@@ -723,14 +723,29 @@ class AzWriteController {
   }
 
   /// 【所属模块】service/ledger · 资债写入口
-  /// 【实现功能】切换资产归档标记，走 LifecycleService 唯一入口（负债侧不开放归档）。
-  /// 【使用限制】仅 spec.side == 'asset'；必须在事务内调用。
+  /// 【实现功能】切换资产归档标记，走 LifecycleService 唯一入口（负债侧走 setLiabilityArchived）。
+  /// 【使用限制】仅资产主表；必须在事务内调用。
   /// 【入参与结果】收 id / archived；返回 `Future<void>`，必须 await。
   /// 【异常与调用方处理】负债侧抛 ArgumentError；SQL 异常上抛并回滚；调用方需自行 try/catch。
   Future<void> setAssetArchived(int id, bool archived) async {
     await uow.run(
       (DatabaseExecutor txn) async {
         await lifecycle.setArchived(txn, EntityKind.asset, id, archived: archived);
+      },
+      afterCommit: () => catalog.load(),
+    );
+  }
+
+  /// 【所属模块】service/ledger · 资债写入口
+  /// 【实现功能】切换负债归档标记，走 LifecycleService 唯一入口；与资产侧并列，不在本类里写表名 switch。
+  /// 【使用限制】仅负债主表；归档只改主表标记与留痕，不碰次表、还款附表和账户流水，结清状态（settled）不受影响；必须在事务内调用。
+  /// 【入参与结果】收 id / archived；返回 `Future<void>`，必须 await。
+  /// 【异常与调用方处理】不支持归档由 LifecycleService 抛 ArgumentError；SQL 异常上抛并回滚；调用方需自行 try/catch。
+  Future<void> setLiabilityArchived(int id, bool archived) async {
+    await uow.run(
+      (DatabaseExecutor txn) async {
+        await lifecycle.setArchived(txn, EntityKind.liability, id,
+            archived: archived);
       },
       afterCommit: () => catalog.load(),
     );

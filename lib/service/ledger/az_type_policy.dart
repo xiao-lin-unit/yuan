@@ -1236,7 +1236,7 @@ class AzTypePolicies {
       'term_unit',
       'repay_day',
     ],
-    actions: <String>['repay', 'prepay', 'withdraw', 'edit', 'delete'],
+    actions: <String>['repay', 'prepay', 'withdraw', 'archive', 'edit', 'delete'],
     fields: <AzFieldSpec>[
       AzFieldSpec(
         column: 'name',
@@ -1390,7 +1390,7 @@ class AzTypePolicies {
       'annual_rate',
       'per_term_fee_rate',
     ],
-    actions: <String>['repay', 'prepay', 'edit', 'delete'],
+    actions: <String>['repay', 'prepay', 'archive', 'edit', 'delete'],
     fields: <AzFieldSpec>[
       AzFieldSpec(
         column: 'name',

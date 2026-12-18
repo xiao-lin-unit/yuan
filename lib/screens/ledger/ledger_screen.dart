@@ -392,32 +392,34 @@ class _LedgerScreenState extends State<LedgerScreen> {
         ),
       ));
     }
-    if (side == 'asset') {
-      final List<_AzRow> archivedRows = <_AzRow>[];
-      double archivedSum = 0;
-      for (final AzRecord r in raw.assets) {
-        if (!r.boolOf('archived') || !_matches(r, kw)) continue;
-        final AzTypeSpec? spec = raw.typOf(r);
-        if (spec == null) continue;
-        final double? v = AzMath.assetCurrentValueOf(raw, r, spec);
-        archivedRows.add(_AzRow(r, spec, v));
-        archivedSum += v ?? 0;
-      }
-      if (archivedRows.isNotEmpty) {
-        out.add(_AzSection(
-          key: 'archived',
-          label: _kArchivedSection,
-          rows: archivedRows,
-          total: archivedSum,
-        ));
-      }
+    // 归档行与账户页一样单独成段：资产与负债同一套路径，不进类型组、不进任何合计。
+    // 资产取当前值、负债取剩余待还口径，都是列表行的同一金额来源。
+    final List<_AzRow> archivedRows = <_AzRow>[];
+    double archivedSum = 0;
+    for (final AzRecord r in side == 'asset' ? raw.assets : raw.liabilities) {
+      if (!r.boolOf('archived') || !_matches(r, kw)) continue;
+      final AzTypeSpec? spec = raw.typOf(r);
+      if (spec == null) continue;
+      final double? v = side == 'asset'
+          ? AzMath.assetCurrentValueOf(raw, r, spec)
+          : AzMath.valueOf(raw, r, spec);
+      archivedRows.add(_AzRow(r, spec, v));
+      archivedSum += v ?? 0;
+    }
+    if (archivedRows.isNotEmpty) {
+      out.add(_AzSection(
+        key: 'archived',
+        label: _kArchivedSection,
+        rows: archivedRows,
+        total: archivedSum,
+      ));
     }
     return out;
   }
 
   /// 一段 = AppGroupHeader +（未折叠时）ReorderableListView。
   /// 与账户页 `_group` 同一套：拖柄显式绑定段内下标，搜索结果 / 归档段
-  /// 只是不渲染拖柄，列表仍走同一条渲染路径。
+  /// 只是不渲染拖柄，列表仍走同一条渲染路径（资产与负债归档段共用）。
   /// 【所属模块】screens/ledger · 资债 Home
   /// 【实现功能】渲染段头、段内合计与可拖拽列表；点击卡片进对应详情页。
   /// 【使用限制】搜索结果与归档段 draggable=false；页面不写库，排序交 AzWriteController。

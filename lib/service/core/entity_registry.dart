@@ -22,7 +22,9 @@ enum EntityKind {
   // 编码列在股票 / 基金次表里、主表没有 code 列，本枚举也不提供代码查重能力；
   // 编码唯一由 AzWriteController 事务内断言。
   asset(az_db.AzDb.assetsTable, supportsArchive: true, supportsReorder: true),
-  liability(az_db.AzDb.liabilitiesTable, supportsReorder: true, supportsUniqueName: true),
+  // 负债与资产同样是资债侧实体：归档只改主表标记、不改次表与还款记录，
+  // 结清（settled）是状态、归档是生命周期，两者互不代替。
+  liability(az_db.AzDb.liabilitiesTable, supportsArchive: true, supportsReorder: true, supportsUniqueName: true),
   user(user_db.UserDb.tableName);
 
   const EntityKind(
