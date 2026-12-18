@@ -23,6 +23,9 @@ void main() {
   setUp(() async => db = await openTestDb());
   tearDown(() async => db.close());
 
+  // 负债名称在账本内唯一，同一用例里可能连续建多笔；用序号区分。
+  int loanSeq = 0;
+
   Future<int> newLoan({
     String openingTotal = '0',
     String openingPrincipal = '0',
@@ -31,7 +34,7 @@ void main() {
     final int id = await db.insert(AzDb.az_liabilities, <String, Object?>{
       'book_id': 'default',
       'liability_type': '贷款',
-      'name': '精度测试',
+      'name': '精度测试 ${++loanSeq}',
       'total_loss': '0',
       'status': 'normal',
       'created_at': now,

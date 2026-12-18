@@ -29,7 +29,7 @@ void main() {
       await uow.run((DatabaseExecutor txn) async {
         await ledger.opening(txn, accountId: id, amount: 8000);
       });
-      expect(await rawBalanceOf(db, id), '8000');
+      expect(await rawBalanceOf(db, id), '8000.00');
     });
 
     test('信用卡消费：已用额度加、本期消费额加', () async {
@@ -42,7 +42,7 @@ void main() {
       await uow.run((DatabaseExecutor txn) async {
         await ledger.spend(txn, accountId: card, amount: 186.5, note: '超市');
       });
-      expect(await rawBalanceOf(db, card), '186.5');
+      expect(await rawBalanceOf(db, card), '186.50');
       expect(await rawPeriodSpentOf(db, card), '186.5');
     });
 
@@ -112,8 +112,8 @@ void main() {
         await ledger.transfer(txn, fromId: from, toId: to, amount: 300, note: '转零钱');
       });
 
-      expect(await rawBalanceOf(db, from), '700');
-      expect(await rawBalanceOf(db, to), '300');
+      expect(await rawBalanceOf(db, from), '700.00');
+      expect(await rawBalanceOf(db, to), '300.00');
 
       final List<AccountEntryRecord> entries = await AccountEntryDao()
           .listForAccount(db, from);
@@ -160,8 +160,8 @@ void main() {
         );
       });
 
-      expect(await rawBalanceOf(db, bank), '4200');
-      expect(await rawBalanceOf(db, card), '1200');
+      expect(await rawBalanceOf(db, bank), '4200.00');
+      expect(await rawBalanceOf(db, card), '1200.00');
 
       final List<AccountEntryRecord> bankEntries =
           await AccountEntryDao().listForAccount(db, bank);
@@ -182,12 +182,12 @@ void main() {
       await uow.run((DatabaseExecutor txn) async {
         await ledger.adjust(txn, accountId: id, delta: 70, reason: '补记');
       });
-      expect(await rawBalanceOf(db, id), '570');
+      expect(await rawBalanceOf(db, id), '570.00');
 
       await uow.run((DatabaseExecutor txn) async {
         await ledger.adjust(txn, accountId: id, delta: -90, reason: '对账');
       });
-      expect(await rawBalanceOf(db, id), '480');
+      expect(await rawBalanceOf(db, id), '480.00');
 
       final List<AccountEntryRecord> entries =
           await AccountEntryDao().listForAccount(db, id);
@@ -225,7 +225,7 @@ void main() {
       await uow.run((DatabaseExecutor txn) async {
         await ledger.transfer(txn, fromId: bank, toId: invest, amount: 2000, note: '银证转入');
       });
-      expect(await rawBalanceOf(db, invest), '2000');
+      expect(await rawBalanceOf(db, invest), '2000.00');
       expect(await rawNetTransferOf(db, invest), '3000');
 
       await uow.run((DatabaseExecutor txn) async {
@@ -237,7 +237,7 @@ void main() {
           refType: 'az_asset',
         );
       });
-      expect(await rawBalanceOf(db, invest), '1500');
+      expect(await rawBalanceOf(db, invest), '1500.00');
       expect(await rawNetTransferOf(db, invest), '3000', reason: '买入不改净转入额');
     });
   });

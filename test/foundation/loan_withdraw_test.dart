@@ -119,10 +119,15 @@ void main() {
     expect((await subRow())['remaining_principal'], '7000.00');
     expect((await subRow())['paid_terms'], 12);
     expect((await mainRow())['total_loss'], '1400.00');
-    expect((await mainRow())['status'], 'normal');
     final List<Map<String, Object?>> live = await active();
     expect(live.length, 1, reason: '运行模型：未来永远只有一条 pending');
     expect(live.first['term_no'], 13);
+    // 主表状态由「唯一待还的应还日是否已过」现算（服务 `_planState` 同款判据）。
+    // 用例的起始日固定为 2024-01-01，第 13 期应还日（2025-02-15）早于今天，
+    // 因此这里必须是 overdue；写死 normal 只会让这条用例随日历腐烂。
+    final bool duePassed =
+        (live.first['due_at'] as int) < DateTime.now().millisecondsSinceEpoch;
+    expect((await mainRow())['status'], duePassed ? 'overdue' : 'normal');
   }
 
   test('形态A：还本期撤回 → 记录留痕、克隆等价计划、债务回溯', () async {
@@ -292,7 +297,7 @@ void main() {
         await liability.withdrawLastRepayIn(db, liabilityId: liabilityId);
     expect(first.repayId, out.repayId);
     expect(first.restoredRemaining, closeTo(7000 - firstPrincipal, 0.005));
-    expect((await row(planId))['state'], 'withdrawn');
+    expect((await row(out.repayId))['state'], 'withdrawn');
     // 更早那笔仍是 paid，可继续撤回。
     final AzWithdrawOutcome secondUndo =
         await liability.withdrawLastRepayIn(db, liabilityId: liabilityId);
@@ -392,8 +397,13 @@ void main() {
 
     expect(svc.contains('Future<AzWithdrawOutcome> withdrawLastRepayIn('), isTrue);
     expect(svc.contains("'state': 'withdrawn'"), isTrue);
-    expect(svc.contains('_floor2(\n        _num(target[\'remaining_after\']) +'), isTrue,
-        reason: '构-7 一值三用的逆运算');
+    // 源码检出的换行符随平台变化（Windows 是 CRLF），这里忽略空白与换行匹配。
+    expect(
+      RegExp(r"_floor2\(\s*_num\(target\['remaining_after'\]\)\s*\+")
+          .hasMatch(svc),
+      isTrue,
+      reason: '构-7 一值三用的逆运算',
+    );
     expect(svc.contains("'state': 'cancelled'"), isTrue);
     expect(svc.contains('_periodAt('), isTrue);
     expect(orchestration.contains('AccountEntryType.adjustment'), isTrue);

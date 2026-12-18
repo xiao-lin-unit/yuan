@@ -1520,6 +1520,11 @@ class AzLiabilityService {
   }
 
   /// 下一条 due_at = 上一条 due_at + 一个完整周期。
+  /// 下一条 due_at = 网格上「每 step 个月的第 day 天」中严格晚于 [from] 的第一天。
+  ///
+  /// 不能无条件往后推一个周期：放款日 1/1、每月 15 日还款时，1/15 本身
+  /// 就是一个还款日，第一条应是 2/15；旧写法直接 +1 月得到 2/15，再被
+  /// `_firstDue` 二次后延成 3/15，整条计划顺延一个月。
   static DateTime _nextDue(DateTime from, String unit, int day) {
     switch (unit) {
       case 'day':
@@ -1529,14 +1534,27 @@ class AzLiabilityService {
         if (add == 0) add = 7;
         return DateTime(from.year, from.month, from.day + add);
       case 'month':
-        return _atDay(_addMonths(from, 1), day);
+        return _nextOnGrid(from, day, 1);
       case 'quarter':
-        return _atDay(_addMonths(from, 3), day);
+        return _nextOnGrid(from, day, 3);
       case 'year':
-        return _atDay(_addMonths(from, 12), day);
+        return _nextOnGrid(from, day, 12);
       default:
-        return _atDay(_addMonths(from, 1), day);
+        return _nextOnGrid(from, day, 1);
     }
+  }
+
+  /// 下一个落在「每 [step] 个月的第 [day] 天」网格上、且严格晚于 [from] 的日期。
+  ///
+  /// 同月但仍早于 [from] 的日期可以取（1/1 放款、15 日还款 → 1/15）；
+  /// 恰好等于 [from] 要顺延一个周期，否则会在原地踏步。
+  /// 月底放款按当月最大天数钳位，钳位后若仍不晚于 [from] 继续顺延。
+  static DateTime _nextOnGrid(DateTime from, int day, int step) {
+    DateTime candidate = _atDay(from, day);
+    while (!candidate.isAfter(from)) {
+      candidate = _atDay(_addMonths(candidate, step), day);
+    }
+    return candidate;
   }
 
   /// end_date = 起始日 + 总期 × 单位（与首期后延保持同一套推算）。

@@ -623,7 +623,7 @@ class AccountEntryRecord {
         'book_id': bookId,
         'account_id': accountId,
         'direction': direction.dbValue,
-        'amount': Money.fromYuan(amount),
+        'amount': Money.fromCents(Money.centsOf(amount), padZeros: true),
         'balance_after': Money.fromYuan(balanceAfter),
         'credit_limit_after': creditLimitAfter == null
             ? null

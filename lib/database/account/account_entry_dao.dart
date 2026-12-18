@@ -135,7 +135,7 @@ class AccountEntryDao {
 
     final int now = DateTime.now().millisecondsSinceEpoch;
     final Map<String, dynamic> values = entry.toMap()
-      ..['balance_after'] = Money.format(after)
+      ..['balance_after'] = Money.fromCents(after, padZeros: true)
       ..['credit_limit_after'] = limitAfter
       ..['book_id'] = (rows.first['book_id'] as String?) ?? 'default'
       ..['record_source'] = recordSource
@@ -146,7 +146,7 @@ class AccountEntryDao {
     final int affected = await txn.rawUpdate(
       'UPDATE $accountsTable SET balance = ?, updated_at = ?, '
       'revision = revision + 1 WHERE id = ? AND deleted_at IS NULL',
-      <Object?>[Money.format(after), now, entry.accountId],
+      <Object?>[Money.fromCents(after, padZeros: true), now, entry.accountId],
     );
     if (affected == 0) throw StateError('账户余额同步未生效');
     return Money.toYuan(after);

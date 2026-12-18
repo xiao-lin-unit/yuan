@@ -198,12 +198,15 @@ void main() {
         isTrue);
     expect(rd('doc/项目规范与契约.md').contains('统-20'), isTrue);
     expect(rd('doc/项目规范与契约.md').contains('E27'), isTrue);
+    // 三份文档用同一句口径描述本轮拆分；提交号已从正文移除（只由 git 管理）。
     for (final String p in <String>[
       'doc/项目规范与契约.md',
       'doc/资产表结构草案.md',
       'doc/软件设计想法.md',
     ]) {
-      expect(rd(p).contains('`f05daca`'), isTrue, reason: p);
+      expect(rd(p).contains('按形态拆成独立组件'), isTrue, reason: p);
+      expect(RegExp(r'基线\s*`[0-9a-f]{6,40}`').hasMatch(rd(p)), isFalse,
+          reason: p);
     }
   });
 }

@@ -357,12 +357,14 @@ void main() {
       expect(draft.contains('E25'), isTrue);
       expect(rules.contains('dueTotalOf'), isTrue);
       expect(draft.contains('dueTotalOf'), isTrue);
+      // 提交号只由 git 管理：写进文档会随 rebase / 分支切换失效，一律不留在正文。
       for (final String p in <String>[
         'doc/项目规范与契约.md',
         'doc/资产表结构草案.md',
         'doc/软件设计想法.md',
       ]) {
-        expect(rd(p).contains('`a253aa4`'), isTrue, reason: p);
+        expect(RegExp(r'基线\s*`[0-9a-f]{6,40}`').hasMatch(rd(p)), isFalse,
+            reason: p);
       }
     });
   });

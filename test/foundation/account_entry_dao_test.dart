@@ -137,7 +137,8 @@ void main() {
       expect(await balanceOf(id), 0.3);
       expect(
         (await db.query(AccountDb.accountsTable, columns: <String>['balance'], where: 'id = ?', whereArgs: <Object?>[id])).first['balance'],
-        '0.3',
+        '0.30',
+        reason: '余额列落库固定两位小数',
       );
     });
 

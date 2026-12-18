@@ -27,10 +27,13 @@ abstract final class MoneyGuard {
   /// 校验「元」值可安全换算成分，返回 [Money.centsOf] 的结果。
   ///
   /// 非法（null / NaN / 无穷）抛 [ArgumentError]；绝对值超
-  /// [maxAbsCents] 抛 [ArgumentError]。debug 下额外 assert，便于在
-  /// 开发期直接定位调用栈。
+  /// [maxAbsCents] 抛 [ArgumentError]。
+  ///
+  /// 【不先用 assert 拦】这里原先还有一条 `assert(isFiniteNum(v))`，
+  /// 结果是 debug 下抛 [AssertionError]、release 下 assert 失效漏过校验，
+  /// 与「金额不合法一律 ArgumentError」的口径不一致，调用方的
+  /// `on ArgumentError` 也接不住。非法入参只走下面这一个出口。
   static int centsOf(num? v, {String field = '金额'}) {
-    assert(isFiniteNum(v), '$field 必须是有限数，实际: $v');
     if (!isFiniteNum(v)) {
       throw ArgumentError('$field 不是合法金额（空或超出可表示范围）: $v');
     }
