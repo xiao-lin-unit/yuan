@@ -17,14 +17,15 @@ import 'package:yuan/database/user/user_db.dart' as user_db;
 enum EntityKind {
   account(account_db.AccountDb.accountsTable, hasBookId: true, supportsArchive: true, supportsPurge: true, supportsReorder: true, supportsUniqueName: true),
   category(category_db.CategoryDb.tableName, hasBookId: true, supportsPurge: true, supportsReorder: true, supportsUniqueName: true, supportsCategoryKind: true),
-  // 资产不按名称查重（只有股票 / 基金按编码查重，见 AzWriteController），
-  // 所以 supportsUniqueName 必须为 false，避免有人再调出「同名资产」拦截。
+  // 资债两侧都不按名称查重（只有股票 / 基金按编码查重，见 AzWriteController），
+  // 所以 asset / liability 的 supportsUniqueName 必须为 false，避免有人再调出
+  // 「同名资产 / 同名负债」拦截，也避免归档行继续占名字。
   // 编码列在股票 / 基金次表里、主表没有 code 列，本枚举也不提供代码查重能力；
   // 编码唯一由 AzWriteController 事务内断言。
   asset(az_db.AzDb.assetsTable, supportsArchive: true, supportsReorder: true),
   // 负债与资产同样是资债侧实体：归档只改主表标记、不改次表与还款记录，
   // 结清（settled）是状态、归档是生命周期，两者互不代替。
-  liability(az_db.AzDb.liabilitiesTable, supportsArchive: true, supportsReorder: true, supportsUniqueName: true),
+  liability(az_db.AzDb.liabilitiesTable, supportsArchive: true, supportsReorder: true),
   user(user_db.UserDb.tableName);
 
   const EntityKind(

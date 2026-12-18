@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -141,6 +143,25 @@ void main() {
       await expectThrows<ArgumentError>(
         () => unique.nameExists(db, EntityKind.asset, '自住房'),
       );
+    });
+
+    test('资债两侧都不参与名称查重，写入口也没有负债 assertUnique', () async {
+      expect(EntityKind.asset.supportsUniqueName, isFalse);
+      expect(EntityKind.liability.supportsUniqueName, isFalse);
+      await expectThrows<ArgumentError>(
+        () => unique.nameExists(db, EntityKind.liability, '房贷'),
+      );
+      await expectThrows<ArgumentError>(
+        () => unique.assertUnique(db, EntityKind.liability, name: '房贷'),
+      );
+      final String writer = File('lib/service/ledger/az_controller.dart')
+          .readAsStringSync();
+      expect(writer.contains('assertUnique'), isFalse,
+          reason: '资债写入口不再做名称查重');
+      final String registry =
+          File('lib/service/core/entity_registry.dart').readAsStringSync();
+      expect(registry.contains('supportsUniqueName: true, supportsReorder: true'),
+          isFalse);
     });
 
     test('assertUnique：重名抛人话异常，不支持的实体抛 ArgumentError', () async {

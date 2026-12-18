@@ -361,12 +361,9 @@ class AzWriteController {
     int debitAccountId = 0;
     await uow.run(
       (DatabaseExecutor txn) async {
-        // 【查重口径】资产侧不按名称查重（房产 / 车辆等同名是合理事实），
-        // 只有股票 / 基金按「同类型 + 同编码」查重，见下方 _assertCodeUniqueIn；
-        // 负债侧仍保持名称唯一，避免同一笔欠款重复登记。
-        if (kind == EntityKind.liability) {
-          await uniqueness.assertUnique(txn, kind, name: name);
-        }
+        // 【查重口径】资债两侧都不按名称查重：同名的两套房、两笔「房贷」、
+        // 以及「上一笔已归档、再建同名」都是合法事实；库层也不留名称唯一索引。
+        // 只有股票 / 基金按「同类型 + 同编码」查重，见下方 _assertCodeUniqueIn。
         // 负债侧先做业务层校验与计算列补齐：实收金额、end_date、枚举、
         // 抵押必选、期数单位都在这里收口，写库前完成（IF-Z13 / IF-Z14）。
         Map<String, Object?> effMain = mainValues;

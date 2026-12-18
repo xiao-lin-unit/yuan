@@ -497,9 +497,8 @@ class AzDb implements DbModule {
   updated_at       INTEGER NOT NULL,
   revision         INTEGER NOT NULL DEFAULT 1
 );''');
-    await db.execute('''-- 与资产主表对称：同账本下未软删的债务名字唯一
-CREATE UNIQUE INDEX IF NOT EXISTS uq_az_liabilities_active_name
-  ON az_liabilities (book_id, name) WHERE deleted_at IS NULL;''');
+    // 【不再建名称唯一索引】与资产主表同一口径：负债也不按名称查重，
+    // 同名贷款 / 分期、以及归档后重建同名都是合法事实（v10 迁移 DROP 旧索引）。
     await db.execute('''-- 列表/筛选：账本 + 软删 + 类型 + 排序
 CREATE INDEX IF NOT EXISTS idx_az_liabilities_list
   ON az_liabilities (book_id, deleted_at, liability_type, sort_order, id);''');

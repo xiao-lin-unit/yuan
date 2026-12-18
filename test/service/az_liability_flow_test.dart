@@ -67,10 +67,18 @@ void main() {
       expect(await f.repayPlans('az_liability_loan_repay', id), isEmpty);
     });
 
-    test('负债仍按名称查重，同名贷款被拒', () async {
+    test('负债不按名称查重：同名贷款可以共存', () async {
       await f.createLoan(name: '房贷');
-      await expectThrows<ArgumentError>(() => f.createLoan(name: '房贷'));
-      expect(await f.countRows('az_liabilities'), 1);
+      expect(await f.createLoan(name: '房贷'), greaterThan(0));
+      expect(await f.countRows('az_liabilities'), 2);
+    });
+
+    test('上一笔已归档，仍可建同名负债（归档行不占名字）', () async {
+      final int first = await f.createLoan(name: '房贷');
+      await f.write.setLiabilityArchived(first, true);
+      expect(await f.createLoan(name: '房贷'), greaterThan(0));
+      expect(await f.countRows('az_liabilities'), 2);
+      expect((await f.debtRow(first))['archived'], 1);
     });
 
     test('非法录入整体回滚：金额、方式、期数、一次性到期日', () async {

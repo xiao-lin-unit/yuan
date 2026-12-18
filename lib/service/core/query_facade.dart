@@ -127,7 +127,7 @@ class QueryFacade {
   /// 写侧查重真源：表单即时提示走内存快照，落库前一律再查一次。
   /// 【所属模块】service/core · 读库查询（写侧查重真源）
   /// 【实现功能】在给定 executor 上查库判断名称是否重复（未软删、排除自身、分类按 kind 隔离）。
-  /// 【使用限制】只读；表单即时提示走内存快照，写库前必须再经本接口或 UniquenessService.assertUnique 查一次。
+  /// 【使用限制】只读；表单即时提示走内存快照；仅账户 / 分类需写库前再经本接口或 UniquenessService.assertUnique 查一次，资债两侧不按名称查重。
   /// 【入参与结果】db / kind / name 必填；excludeId / categoryKind / bookId 可选。返回 `Future<bool>`，true 表示已占用。
   /// 【异常与调用方处理】不支持查重的实体抛 ArgumentError；DAO 异常原样上抛。调用方需自行 try/catch，或改用 assertUnique 让它抛人话异常。
   Future<bool> nameExists(

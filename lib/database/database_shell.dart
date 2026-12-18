@@ -28,15 +28,15 @@ import 'package:yuan/database/user/user_db.dart';
 ///     第二份 DDL，也不重建已有表；
 ///   · 新增表只登记进对应模块的 `onCreate`，`_onUpgrade` 里不复制建表语句。
 ///
-/// 【发布基线】`_dbVersion = 6`。全新安装走完整 `_onCreate`；v1 旧库
-/// 通过 v1→v2 迁移脚本把 `az_asset_fund.quantity` 的 CHECK 从 `>0` 放宽到
-/// `>=0`，让基金卖出清仓能写出 0 份额，数据逐列搬运、不删库；v2→v3 给
-/// `az_assets` 补 `start_date` 列并用 `created_at` 回填历史记录；v3→v4 补建
-/// A6 记录表（走 AzDb.onCreate 的 IF NOT EXISTS，已有表不动）。开发机上
-/// 版本号高于基线的库仍由 `onDowngrade` 删库重建。
+/// 【发布基线】全新安装走完整 `_onCreate`，之后每个版本只追加迁移脚本。
+/// v1→v2 把 `az_asset_fund.quantity` 的 CHECK 从 `>0` 放宽到 `>=0`（基金清仓
+/// 能写出 0 份额，逐列搬运不删库）；v2→v3 给 `az_assets` 补 `start_date`
+/// 并用 `created_at` 回填；v3→v4 起缺表统一走各模块 `onCreate` 的
+/// IF NOT EXISTS 幂等补建；v7→v8 与 v9→v10 分别撤掉资产 / 负债的名称唯一
+/// 索引。开发机上版本号高于 `_dbVersion` 的库仍由 `onDowngrade` 删库重建。
 ///
 /// 【硬约束】`az_assets.link_account_id` / `az_liabilities.link_account_id`
-/// 单向指向 `accounts.id`，资债侧现按《资产表结构草案.md》共 32 张表一次建齐，
+/// 单向指向 `accounts.id`，资债侧现按《资产表结构草案.md》共 34 张表一次建齐，
 /// 因此**全库一次性重建**，禁止分模块先后执行。
 /// 一旦有真实用户，立即切换纪律：已发布迁移脚本只读、只追加，禁止压平。
 class DatabaseService {
@@ -46,7 +46,7 @@ class DatabaseService {
   static const _dbName = 'yuan.db';
 
   /// 发布基线：所有表由 `_onCreate` 一次建齐，之后每个版本只追加迁移。
-  static const _dbVersion = 9;
+  static const _dbVersion = 10;
   Database? _db;
 
   /// 全新安装的**唯一 Schema 清单**。新增模块只需登记在这里，
@@ -116,6 +116,8 @@ class DatabaseService {
   /// v7→v8：资产查重口径改为「只有股票 / 基金按编码查重」，
   ///   因此撤掉 `az_assets` 的名称唯一索引，允许房产 / 车辆等同名；
   ///   股票 / 基金的编码唯一由 AzWriteController 事务内断言保证。
+  /// v9→v10：负债查重口径与资产对齐，撤掉 `az_liabilities` 的名称唯一索引，
+  ///   归档行不再占名字，同名贷款 / 分期可以共存。
   /// v5→v6：新增 A7~A11 通用历史记录表；复用 AzDb.onCreate 的 IF NOT EXISTS
   /// 幂等补建，只补缺失表，不重建已有表、不丢数据。
   Future<void> _onUpgrade(Database db, int oldV, int newV) async {
@@ -193,6 +195,13 @@ class DatabaseService {
           await txn.execute(
               'ALTER TABLE ${AzDb.az_liability_loan} ADD COLUMN $col');
         }
+      });
+    }
+    if (oldV < 10) {
+      await db.transaction((Transaction txn) async {
+        // 负债不再按名称查重，撤掉旧库里的名称唯一索引：归档行不再占名字，
+        // 同名贷款 / 分期可以共存；与 v7→v8 资产侧同一套处置。
+        await txn.execute('DROP INDEX IF EXISTS uq_az_liabilities_active_name');
       });
     }
   }

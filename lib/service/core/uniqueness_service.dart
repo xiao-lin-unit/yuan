@@ -11,10 +11,11 @@ import 'package:yuan/service/core/entity_registry.dart';
 /// 整改后：表单 validator 可以保留内存快照做「即时提示」，但**写库前
 /// 一律走本接口在同一事务内查库兜底**，口径唯一：未软删、排除自身、
 /// 分类按 kind 隔离。
-/// 【资产 / 负债】资产不按名称查重，股票 / 基金按「同类型 + 同编码」判重，
-/// 这类规则由 `AzWriteController._assertCodeUniqueIn` 承担（编码列在
-/// `az_asset_stock` / `az_asset_fund` 次表，主表没有 code 列，本类不提供
-/// 编码查重入口）；负债仍按名称唯一。
+/// 【资产 / 负债】资债两侧都不按名称查重：同名的两套房、两笔「房贷」都是合法
+/// 事实，归档行也不再占名字；股票 / 基金按「同类型 + 同编码」判重，这类规则由
+/// `AzWriteController._assertCodeUniqueIn` 承担（编码列在 `az_asset_stock` /
+/// `az_asset_fund` 次表，主表没有 code 列，本类不提供编码查重入口）。
+/// 因此 account / category 之外没有实体能调进 nameExists / assertUnique。
 /// 【所属模块】service/core · 查重
 /// 【实现功能】名称查重的唯一写侧真源：表单即时提示走内存快照，写库前一律在事务内查库兜底，口径全库一致。
 /// 【使用限制】本类不自建事务，方法第一参数收 DatabaseExecutor；必须由调用方放进 uow.run；不支持名称查重的实体由 supportsUniqueName 拒绝。
