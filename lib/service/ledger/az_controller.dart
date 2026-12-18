@@ -8,6 +8,7 @@ import 'package:yuan/database/ledger/az_math.dart';
 import 'package:yuan/database/ledger/az_record.dart';
 import 'package:yuan/database/ledger/az_schema.dart';
 import 'package:yuan/service/account/account_ledger.dart';
+import 'package:yuan/service/account/credit_card_account_controller.dart';
 import 'package:yuan/service/ledger/az_type_policy.dart';
 import 'package:yuan/service/core/entity_registry.dart';
 import 'package:yuan/service/core/lifecycle_service.dart';
@@ -78,8 +79,8 @@ class AzController extends ChangeNotifier {
 /// 【所属模块】service/ledger · 资债写入口
 /// 【实现功能】新增 / 修改 / 删除一条资产或负债，主表与对应次表在唯一事务里一起写；支持 chargeAccount 类型的新增同事务写账户出账；还款动作提供 markRepayPaidIn 供跨模块编排服务调用。
 /// 【使用限制】页面不得直接调 AzDao 写方法；所有写必须经本类并放进 UnitOfWork.run；不得自建事务、不得在事务 body 内调 AzController.load。
-/// 【入参与结果】构造收 db / dao / catalog / uow / lifecycle / uniqueness / 可选 ledger 与 refreshAccounts（装配点各建一份实例）；createEntry 收类型、两份字段 Map 与可选 debitFromAccount，返回新主表 id；removeEntry / setAssetArchived / setLiabilityArchived 返回 `Future<void>`。
-/// 【异常与调用方处理】类型未登记抛 ArgumentError；负债重名由 UniquenessService 抛 ArgumentError、股票 / 基金同编码抛 StateError；任一 SQL 失败整体回滚并原样上抛；调用方必须自行 try/catch 提示用户并保持旧快照。
+/// 【入参与结果】构造收 db / dao / catalog / uow / lifecycle / uniqueness / 可选 ledger / credit / refreshAccounts（装配点各建一份实例）；createEntry 收类型、两份字段 Map 与可选 debitFromAccount，返回新主表 id；removeEntry / setAssetArchived / setLiabilityArchived 返回 `Future<void>`。
+/// 【异常与调用方处理】类型未登记抛 ArgumentError；股票 / 基金同编码与挂卡分期超额抛 StateError / ArgumentError；任一 SQL 失败整体回滚并原样上抛；调用方必须自行 try/catch 提示用户并保持旧快照。
 class AzWriteController {
   AzWriteController(
     this.db,
@@ -92,7 +93,9 @@ class AzWriteController {
     this.refreshAccounts,
     AzAssetLoanService? loanServiceIn,
     AzOtherInvestService? otherInvestIn,
+    CreditCardAccountController? creditIn,
   })  : liability = AzLiabilityService(dao),
+        credit = creditIn,
         loanService = loanServiceIn ??
             AzAssetLoanService(
               uow: uow,
@@ -111,6 +114,10 @@ class AzWriteController {
   /// 账户资金门面：新增资产选择「本次扣款」时，在同一个事务里写 asset_buy 出账。
   /// 装配点注入；页面不得直接调 AccountLedger，也不得分别调账户与资债两个接口。
   final AccountLedger? ledger;
+
+  /// 信用卡方案 A 校验门面：登记挂卡分期前由同一个事务调 IF-A12，
+  /// 不在本类复制三列读写与归零逻辑。
+  final CreditCardAccountController? credit;
 
   /// 账户侧快照刷新：只在提交成功后执行，收被扣款账户 id（明细页会一并刷新）。
   final Future<void> Function(int accountId)? refreshAccounts;
@@ -310,6 +317,14 @@ class AzWriteController {
     return double.tryParse(v.toString().trim()) ?? 0;
   }
 
+  /// 外键 id 列：表单可能给 int / num / 字符串，统一成 int，非法按 0。
+  static int _asInt(Object? v) {
+    if (v == null) return 0;
+    if (v is int) return v;
+    if (v is num) return v.toInt();
+    return int.tryParse(v.toString().trim()) ?? 0;
+  }
+
   /// 【所属模块】service/ledger · 资债写入口
   /// 【实现功能】补系统列：主表补 book_id / 排序 / 归档，主表与次表都补留痕三件套；判别列与外键由调用方填入。
   /// 【使用限制】只在写库前调用；次表没有 book_id / sort_order / archived，必须传 isMain=false；金额列传 String，不在这里做类型转换。
@@ -342,7 +357,7 @@ class AzWriteController {
   }
 
   /// 【所属模块】service/ledger · 资债写入口
-  /// 【实现功能】新增一条资产 / 负债：同事务写主表 + 对应次表；资产不按名称查重，股票 / 基金按「同类型 + 同编码」查重，负债按名称唯一；股票按「新买入 / 补录」模式算成本价与总成本并落一条买入批次；debitFromAccount=true 时再同事务写一条账户 asset_buy 出账流水（账户列可在主表或次表、种类按策略校验），提交后刷新两侧快照。
+  /// 【实现功能】新增一条资产 / 负债：同事务写主表 + 对应次表；资债两侧都不按名称查重，股票 / 基金按「同类型 + 同编码」查重；挂卡分期写负债侧之前先经 IF-A12 方案 A 校验并累加已办分期额；股票按「新买入 / 补录」模式算成本价与总成本并落一条买入批次；debitFromAccount=true 时再同事务写一条账户 asset_buy 出账流水（账户列可在主表或次表、种类按策略校验），提交后刷新两侧快照。
   /// 【使用限制】必须在 uow.run 内完成全部写；spec 必须来自 AzSchema；mainValues 的 name 必填；次表外键由本方法补，表单不得传；debitFromAccount 只允许 chargeAccount=true 的类型在新建时传 true，编辑不得重扣。
   /// 【入参与结果】收 spec / mainValues / subValues / 可选 debitFromAccount；返回 `Future<int>` 新主表 id，调用方必须 await；返回时事务已提交且两侧快照已刷新。
   /// 【异常与调用方处理】spec 未登记抛 ArgumentError；负债重名抛 ArgumentError、股票 / 基金同编码抛 StateError；扣款但没绑定账户 / 账户不是可用投资账户 / 金额<=0 抛 ArgumentError；任一步 SQL 失败整体回滚（主表、次表、账户流水一起撤销）；调用方需自行 try/catch 提示用户，不得用返回值跳转详情前不判异常。
@@ -359,6 +374,8 @@ class AzWriteController {
     int newId = -1;
     // 声明在事务外，afterCommit 才能拿到被扣款的账户 id 去刷新账户侧。
     int debitAccountId = 0;
+    // 方案 A 累加了信用卡次表的本周期已办分期额，提交后要一起刷新账户侧。
+    int installmentCardId = 0;
     await uow.run(
       (DatabaseExecutor txn) async {
         // 【查重口径】资债两侧都不按名称查重：同名的两套房、两笔「房贷」、
@@ -377,6 +394,24 @@ class AzWriteController {
               : liability.normalizeLoan(mainValues, subValues);
           effMain = normalized['main']! as Map<String, Object?>;
           effSub = normalized['sub']! as Map<String, Object?>;
+        }
+        // 方案 A：挂卡分期在**写入负债侧之前**先判跨账单日归零，再校验
+        // 本期可分期额并累加 period_installed_amount（IF-A12 / 契-9 / 枚-10）。
+        // 与普通分期共用同一个 createEntry 入口，不另建写入口；不挂卡跳过。
+        if (isInstallment) {
+          final int cardId = _asInt(effSub['mount_creditcard_id']);
+          if (cardId > 0) {
+            installmentCardId = cardId;
+            final CreditCardAccountController? cardService = credit;
+            if (cardService == null) {
+              throw StateError('信用卡方案 A 校验门面未装配，不能登记挂卡分期');
+            }
+            await cardService.validateInstallmentIn(
+              txn,
+              creditCardId: cardId,
+              installmentAmount: _asNum(effSub['installment_amount']),
+            );
+          }
         }
         // 汇总列（基金持仓成本）与买入模式列（股票成本单价 / 总成本）都在
         // 落库前由策略声明算出；扣款金额读的就是这里算好的 total_cost。
@@ -600,6 +635,9 @@ class AzWriteController {
         await catalog.load();
         if (debitFromAccount && refreshAccounts != null) {
           await refreshAccounts!(debitAccountId);
+        }
+        if (installmentCardId > 0 && refreshAccounts != null) {
+          await refreshAccounts!(installmentCardId);
         }
       },
     );

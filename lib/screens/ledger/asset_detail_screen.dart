@@ -133,6 +133,14 @@ class AssetDetailScreen extends StatelessWidget {
             }),
           ));
           break;
+        case 'dividend':
+          actions.add(AppFloatingAction(
+            label: '登记分红',
+            icon: AppIcons.giftMoney,
+            onPressed: () =>
+                unawaited(_stockDividend(context, row, sub, data)),
+          ));
+          break;
         case 'rent':
           actions.add(AppFloatingAction(
             label: '登记出租',
@@ -378,6 +386,41 @@ class AssetDetailScreen extends StatelessWidget {
     }
   }
 
+  /// A4「登记分红」：把持仓事实交给弹层，收每 10 股方案后交给唯一服务。
+  /// 【所属模块】screens/ledger · 资产详情骨架
+  /// 【实现功能】从共享账本现算 AzStockDividendFacts 给弹层做实时计算提示；结果由 AzStockTradeService.dividend 按同一真源写库。
+  /// 【使用限制】页面不碰事务、账户流水与分红公式；缺次表直接返回；写库异常只提示不关闭页面。
+  /// 【入参与结果】收 context / 主表行 / 次表行 / 共享账本；返回 `Future<void>`。
+  /// 【异常与调用方处理】服务异常经 AppErrorText 清洗后提示，不重新抛出。
+  Future<void> _stockDividend(
+    BuildContext context,
+    AzRecord row,
+    AzRecord? sub,
+    AzData data,
+  ) async {
+    if (sub == null) return;
+    final AzStockDividendDraft? draft = await showAzStockDividendSheet(
+      context,
+      facts: AzStockDividendFacts.of(data, row.id, sub),
+      defaultAccountId: row.intOf('link_account_id'),
+    );
+    if (draft == null || !context.mounted) return;
+    try {
+      await context.read<AzStockTradeService>().dividend(
+            assetId: row.id,
+            cashPer10: draft.cashPer10,
+            transferPer10: draft.transferPer10,
+            bonusPer10: draft.bonusPer10,
+            accountId: draft.accountId,
+            occurredAt: draft.occurredAt,
+          );
+    } catch (e) {
+      if (context.mounted) {
+        AppFeedback.of(context).error('登记失败：${AppErrorText.of(e)}');
+      }
+    }
+  }
+
   /// 实时价由用户自己填，不联网查询；清空表示暂不估值。
   Future<void> _updatePrice(BuildContext context, AzRecord row) async {
     final double? price = await showAzStockPriceSheet(context);
@@ -482,7 +525,7 @@ class AssetDetailScreen extends StatelessWidget {
 
   /// A7~A11「登记出租」：调对应出租弹层后交给唯一服务。
   /// 【所属模块】screens/ledger · 资产详情骨架
-  /// 【实现功能】调登记出租弹层收完金额、日期、到账账户与备注，交给 AzPhysicalTradeService。
+  /// 【实现功能】调登记出租弹层收完金额、出租起止日、到账日、到账账户与备注，交给 AzPhysicalTradeService。
   /// 【使用限制】页面不碰事务与账户流水；写库异常只提示不关闭页面。
   /// 【入参与结果】收 context / 主表行 / 次表行；返回 `Future<void>`。
   /// 【异常与调用方处理】服务异常经 AppErrorText 清洗后提示，不重新抛出。
@@ -503,6 +546,7 @@ class AssetDetailScreen extends StatelessWidget {
             amount: draft.amount,
             accountId: draft.accountId,
             occurredAt: draft.occurredAt,
+            period: draft.period,
             note: draft.note,
           );
     } catch (e) {

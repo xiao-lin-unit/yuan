@@ -158,6 +158,7 @@ class Services {
           accountController.refresh(touched: <int>{id}),
       loanServiceIn: azLoan,
       otherInvestIn: azOtherInvest,
+      creditIn: credit,
     );
     final azStockTrade = AzStockTradeService(
       uow: uow,
@@ -181,6 +182,12 @@ class Services {
       ledger: accountLedger,
       refreshAccounts: () => accountController.load(),
     );
+
+    // 软件只在打开时处理数据：启动这里对每张信用卡判一次跨账单日并归零
+    // 方案 A 两列，不写任何流水、不做定时任务。登记挂卡分期时会在同一
+    // 事务里再判一次（IF-A12），两处共用 CreditCardAccountController 的
+    // 同一个 rollStatement 入口，不复制归零逻辑。
+    await credit.rollAllStatements();
 
     // ── 5. 装配清单 + 启动期契约校验（第 2 / 6 项）────────────────
     // 服务定位器：把构造段产物收成一处，供清单按名取用（新增模块在此加字段）。

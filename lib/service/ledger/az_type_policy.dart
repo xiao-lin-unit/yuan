@@ -488,8 +488,8 @@ class AzTypePolicies {
     infoColumns: <String>[
       'code', 'cost_price', 'total_quantity', 'current_price', 'total_cost',
     ],
-    // 详情页新增两个动作入口；实时价用持仓概览区的小按钮改，不占功能格。
-    actions: <String>['edit', 'buyAgain', 'sell', 'archive', 'delete'],
+    // 详情页三个动作入口（再次买入 / 卖出 / 登记分红）；实时价用持仓概览区的小按钮改，不占功能格。
+    actions: <String>['edit', 'buyAgain', 'sell', 'dividend', 'archive', 'delete'],
     fields: <AzFieldSpec>[
       AzFieldSpec(
         column: 'name',

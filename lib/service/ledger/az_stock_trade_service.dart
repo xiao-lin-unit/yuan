@@ -3,12 +3,105 @@ import 'package:sqflite/sqflite.dart';
 import 'package:yuan/database/account/account_db.dart';
 import 'package:yuan/database/account/account_record.dart';
 import 'package:yuan/database/ledger/az_dao.dart';
+import 'package:yuan/database/ledger/az_record.dart';
 import 'package:yuan/service/account/account_ledger.dart';
 import 'package:yuan/service/core/unit_of_work.dart';
 import 'package:yuan/service/ledger/az_controller.dart';
 import 'package:yuan/utils/money.dart';
 
-/// A4 股票的交易动作入口：再次买入 / 卖出 / 更新实时价。
+
+/// 一笔买入批次的持股时长快照（只服务红利税分档，不参与展示成本价）。
+/// 【入参与结果】构造收该批剩余股数与买入日；消费方只读。
+class AzStockDividendBatch {
+  const AzStockDividendBatch({
+    required this.remainingQuantity,
+    required this.boughtAt,
+  });
+
+  final double remainingQuantity;
+  final DateTime boughtAt;
+}
+
+/// 分红计算所需的持仓事实（只读快照，不含任何方案判断）。
+/// 【实现功能】把次表持仓与买入批次带到弹层，由 `breakdown` 委托唯一真源算结果。
+/// 【使用限制】不可变；弹层不另算公式；批次只用于红利税按持股时长分档。
+class AzStockDividendFacts {
+  const AzStockDividendFacts({
+    required this.quantity,
+    required this.totalCost,
+    required this.costPrice,
+    required this.batches,
+  });
+
+  final double quantity;
+  final double totalCost;
+  final double costPrice;
+  final List<AzStockDividendBatch> batches;
+
+  /// 从共享账本现算持仓事实：弹层不读库、不复制公式。
+  static AzStockDividendFacts of(AzData data, int assetId, AzRecord sub) =>
+      AzStockDividendFacts(
+        quantity: sub.money('total_quantity'),
+        totalCost: sub.money('total_cost'),
+        costPrice: sub.money('cost_price'),
+        batches: <AzStockDividendBatch>[
+          for (final AzRecord r in data.rowsOf('az_asset_stock_buy'))
+            if (r.intOf('asset_id') == assetId &&
+                r.money('remaining_quantity') > 0)
+              AzStockDividendBatch(
+                remainingQuantity: r.money('remaining_quantity'),
+                boughtAt: DateTime.fromMillisecondsSinceEpoch(
+                    r.intOf('created_at')),
+              ),
+        ],
+      );
+
+  /// 弹层构成行与写库都走这里，避免「展示一个数、落库另一个数」。
+  AzStockDividendResult breakdown({
+    required double cashPer10,
+    required double transferPer10,
+    required double bonusPer10,
+    DateTime? at,
+  }) =>
+      AzStockTradeService.dividendOf(
+        quantity: quantity,
+        totalCost: totalCost,
+        cashPer10: cashPer10,
+        transferPer10: transferPer10,
+        bonusPer10: bonusPer10,
+        batches: batches,
+        at: at,
+      );
+}
+
+/// 分红计算结果（税前派息、红利税、到账、送转股数与摊薄成本价）。
+class AzStockDividendResult {
+  const AzStockDividendResult({
+    required this.grossCash,
+    required this.taxBase,
+    required this.taxRate,
+    required this.tax,
+    required this.netCash,
+    required this.transferShares,
+    required this.bonusShares,
+    required this.sharesAdded,
+    required this.sharesAfter,
+    required this.costPriceAfter,
+  });
+
+  final double grossCash;
+  final double taxBase;
+  final double taxRate;
+  final double tax;
+  final double netCash;
+  final double transferShares;
+  final double bonusShares;
+  final double sharesAdded;
+  final double sharesAfter;
+  final double costPriceAfter;
+}
+
+/// A4 股票的交易动作入口：再次买入 / 卖出 / 分红 / 更新实时价。
 ///
 /// 【两套成本并存，别混】
 ///  · 展示成本价 `cost_price`＝加权平均成本＝（累计买入金额＋累计手续费）/累计买入股数；
@@ -17,7 +110,7 @@ import 'package:yuan/utils/money.dart';
 ///    每批保留自己的买入价与剩余数量，**只用于红利税归属可计算**，不改展示成本价。
 ///
 /// 【所属模块】service/ledger · 股票交易
-/// 【实现功能】再次买入按加权平均重算成本价并写买入批次；卖出按 FIFO 消耗批次、写卖出与分摊记录、资金自动划入绑定账户；实时价由用户填写。全部动作与账户流水同处一个 UnitOfWork.run。
+/// 【实现功能】再次买入按加权平均重算成本价并写买入批次；卖出按 FIFO 消耗批次、写卖出与分摊记录、资金自动划入绑定账户；分红按每 10 股方案算税后到账、送转股数与摊薄成本价；实时价由用户填写。全部动作与账户流水同处一个 UnitOfWork.run。
 /// 【使用限制】只处理 asset_class='A4'；页面不得分别调用资债与账户两个接口；不得自建事务；不得在 body 内刷新快照；软件不联网取行情。
 /// 【入参与结果】构造收 uow / dao / catalog / ledger / refreshAccounts；buyAgain / sell / updateCurrentPrice 返回 `Future<void>`，必须 await。
 /// 【异常与调用方处理】单价、数量 <=0、手续费为负、卖出数量超过持股、净额 <=0、账户非法、批次不足均抛 ArgumentError / StateError 并整体回滚；调用方自行 try/catch 提示用户并保持旧快照。
@@ -217,6 +310,214 @@ class AzStockTradeService {
           refType: 'asset_sell',
           refId: sellId,
         );
+      },
+      afterCommit: () async {
+        await catalog.load();
+        if (refreshAccounts != null) await refreshAccounts!(accountId);
+      },
+    );
+  }
+
+  /// IF-Z05：按每 10 股方案算本次分红结果（唯一真源，弹层构成行与写库共用）。
+  /// 【所属模块】service/ledger · 股票分红
+  /// 【实现功能】由持仓股数 / 总成本 / 三项每 10 股输入与买入批次持股时长算出：
+  ///             税前派息、红利税与税后到账、送转新增股数、分红后股数与摊薄成本价。
+  /// 【使用限制】纯计算、不读库、不校验方案合法性；金额按分向下截断；
+  ///             送转股数按整股向下取整（零碎股不送）；现金分红不冲减总成本，
+  ///             送转只摊薄成本价；红利税按分红日各批次持股时长分档加权预扣，
+  ///             不模拟券商「卖出时补缴」。
+  /// 【入参与结果】收持仓事实 / 每 10 股派息(含税) / 转增 / 送股 / 批次 / 分红日；返回 AzStockDividendResult。
+  /// 【异常与调用方处理】不抛异常；持仓为 0 时各项按 0，由服务层兜必填校验。
+  static AzStockDividendResult dividendOf({
+    required double quantity,
+    required double totalCost,
+    required double cashPer10,
+    required double transferPer10,
+    required double bonusPer10,
+    required List<AzStockDividendBatch> batches,
+    DateTime? at,
+  }) {
+    final DateTime now = at ?? DateTime.now();
+    final double qty = quantity <= 0 ? 0 : quantity;
+    // 每 10 股派 X 元（含税）：现金按持仓等比折算，截到分。
+    final double grossCash = _floor2(qty / 10 * cashPer10);
+    // 送转按整股向下取整，零碎股不送（A 股实际到账口径）。
+    final double transferShares = (qty / 10 * transferPer10).floorToDouble();
+    final double bonusShares = (qty / 10 * bonusPer10).floorToDouble();
+    final double sharesAdded = transferShares + bonusShares;
+    final double sharesAfter = qty + sharesAdded;
+    // 税基 = 现金派息 + 送红股按面值 1 元/股视同股息；资本公积转增不计税。
+    final double taxBase = grossCash + bonusShares;
+    double weight = 0;
+    double rateSum = 0;
+    for (final AzStockDividendBatch b in batches) {
+      if (b.remainingQuantity <= 0) continue;
+      final int months = _heldMonths(b.boughtAt, now);
+      final double rate = months < 1 ? 0.2 : (months < 12 ? 0.1 : 0);
+      weight += b.remainingQuantity;
+      rateSum += b.remainingQuantity * rate;
+    }
+    // 持股 ≤1 个月 20%、≤1 年 10%、>1 年免征；多批次按剩余股数加权。
+    final double taxRate = weight <= 0 ? 0 : rateSum / weight;
+    final double tax = _floor2(taxBase * taxRate);
+    final double netCash =
+        grossCash - tax <= 0 ? 0 : _floor2(grossCash - tax);
+    // 送转不增加总成本，只按新股数摊薄成本价。
+    final double costPriceAfter =
+        sharesAfter <= 0 ? 0 : totalCost / sharesAfter;
+    return AzStockDividendResult(
+      grossCash: grossCash,
+      taxBase: taxBase,
+      taxRate: taxRate,
+      tax: tax,
+      netCash: netCash,
+      transferShares: transferShares,
+      bonusShares: bonusShares,
+      sharesAdded: sharesAdded,
+      sharesAfter: sharesAfter,
+      costPriceAfter: costPriceAfter,
+    );
+  }
+
+  /// 买入日到分红日的整月数：不足一整月按 0，供差别化红利税分档。
+  static int _heldMonths(DateTime boughtAt, DateTime now) {
+    int months = (now.year - boughtAt.year) * 12 + now.month - boughtAt.month;
+    if (now.day < boughtAt.day) months--;
+    return months < 0 ? 0 : months;
+  }
+
+  static double _floor2(double v) => (v * 100 + 1e-6).floorToDouble() / 100;
+
+  /// 方案文案：只列非零项，历史记录与账户流水备注共用。
+  static String dividendMethodText(
+    double cashPer10,
+    double transferPer10,
+    double bonusPer10,
+  ) =>
+      <String>[
+        if (cashPer10 > 0) '10派${cashPer10.toStringAsFixed(2)}元(含税)',
+        if (transferPer10 > 0) '10转${_fmt(transferPer10, 0)}股',
+        if (bonusPer10 > 0) '10送${_fmt(bonusPer10, 0)}股',
+      ].join('/');
+
+  /// 登记一次股票分红：用户填每 10 股方案，软件按真实规则算出到账与持仓。
+  /// 【所属模块】service/ledger · 股票分红
+  /// 【实现功能】同事务写分红记录、把送转股按批次剩余数量比例分摊回买入批次、
+  ///             写回次表股数 / 摊薄成本价 / 确认收入 / 累计红利税与主表收益，
+  ///             税后现金写一条 income 入账到 K4 投资账户。
+  /// 【使用限制】只处理 asset_class='A4'；三项至少一项 > 0；到账账户必须是可用 K4 投资账户；
+  ///             批次总量须与持仓一致；不联网取分红方案、不生成未来待办。
+  /// 【入参与结果】收 assetId / 每 10 股派息(含税) / 转增 / 送股 / 账户 id / 可选分红日；返回 Future<void>。
+  /// 【异常与调用方处理】任一步校验或 SQL 失败整体回滚；异常原样上抛。
+  Future<void> dividend({
+    required int assetId,
+    required double cashPer10,
+    required double transferPer10,
+    required double bonusPer10,
+    required int accountId,
+    DateTime? occurredAt,
+  }) async {
+    if (cashPer10 < 0 || transferPer10 < 0 || bonusPer10 < 0) {
+      throw ArgumentError('每 10 股方案不能填负数');
+    }
+    if (cashPer10 == 0 && transferPer10 == 0 && bonusPer10 == 0) {
+      throw ArgumentError('请填写每 10 股派息 / 转增 / 送股至少一项');
+    }
+    final DateTime at = occurredAt ?? DateTime.now();
+    await uow.run(
+      (DatabaseExecutor txn) async {
+        final _StockRows rows = await _read(txn, assetId);
+        await _assertInvestmentAccount(txn, accountId, '分红到账');
+        final double qty = _num(rows.sub['total_quantity']);
+        if (qty <= 0) throw StateError('这笔股票已无持仓，不能登记分红');
+        final List<Map<String, Object?>> batchRows = await txn.query(
+          'az_asset_stock_buy',
+          where: 'asset_id = ? AND remaining_quantity > 0',
+          whereArgs: <Object?>[assetId],
+          orderBy: 'id ASC',
+        );
+        final List<AzStockDividendBatch> batches = <AzStockDividendBatch>[
+          for (final Map<String, Object?> b in batchRows)
+            AzStockDividendBatch(
+              remainingQuantity: _num(b['remaining_quantity']),
+              boughtAt: DateTime.fromMillisecondsSinceEpoch(
+                  (b['created_at'] as num?)?.toInt() ?? 0),
+            ),
+        ];
+        double batchQty = 0;
+        for (final AzStockDividendBatch b in batches) {
+          batchQty += b.remainingQuantity;
+        }
+        if ((batchQty - qty).abs() > 1e-6) {
+          throw StateError('买入批次数量与持仓不符，不能登记送转');
+        }
+        // 唯一真源：弹层看到的结果与这里写库的各段金额同源。
+        final AzStockDividendResult r = AzStockDividendFacts(
+          quantity: qty,
+          totalCost: _num(rows.sub['total_cost']),
+          costPrice: _num(rows.sub['cost_price']),
+          batches: batches,
+        ).breakdown(
+          cashPer10: cashPer10,
+          transferPer10: transferPer10,
+          bonusPer10: bonusPer10,
+          at: at,
+        );
+        final String method = dividendMethodText(
+            cashPer10, transferPer10, bonusPer10);
+        final int dividendId = await dao.insert(
+            txn, 'az_asset_stock_dividend',
+            _stamped(<String, Object?>{
+              'asset_id': assetId,
+              'sub_asset_id': rows.subId,
+              'dividend_method': method,
+              'dividend_cash': _fmt(r.netCash, 2),
+            }, at));
+
+        // 送转股按各批次剩余数量比例分摊回去，FIFO 卖出时批次才够消耗；
+        // 尾差放最后一批，历史买入记录的 buy_quantity 保持原值不动。
+        double left = r.sharesAdded;
+        for (int i = 0; i < batchRows.length; i++) {
+          final Map<String, Object?> b = batchRows[i];
+          final double remaining = _num(b['remaining_quantity']);
+          final double add = i == batchRows.length - 1
+              ? left
+              : (r.sharesAdded * remaining / qty).floorToDouble();
+          left -= add;
+          if (add <= 0 && i != batchRows.length - 1) continue;
+          await dao.update(
+              txn, 'az_asset_stock_buy', (b['id'] as num).toInt(),
+              <String, Object?>{
+                'remaining_quantity': remaining + add,
+                'updated_at': at.millisecondsSinceEpoch,
+              });
+        }
+
+        await dao.update(txn, 'az_asset_stock', rows.subId, <String, Object?>{
+          'total_quantity': r.sharesAfter,
+          'cost_price': _fmt(r.costPriceAfter, 6),
+          'confirmed_income':
+              Money.addText(rows.sub['confirmed_income'], r.grossCash),
+          'total_dividend_tax':
+              Money.addText(rows.sub['total_dividend_tax'], r.tax),
+          'updated_at': at.millisecondsSinceEpoch,
+        });
+        if (r.netCash > 0) {
+          await dao.update(txn, 'az_assets', assetId, <String, Object?>{
+            'total_gain': Money.addText(rows.main['total_gain'], r.netCash),
+            'updated_at': at.millisecondsSinceEpoch,
+          });
+          await ledger.credit(
+            txn,
+            accountId: accountId,
+            amount: r.netCash,
+            entryType: AccountEntryType.income,
+            occurredAt: at,
+            note: '分红到账「${rows.name}」· $method',
+            refType: 'income',
+            refId: dividendId,
+          );
+        }
       },
       afterCommit: () async {
         await catalog.load();

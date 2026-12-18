@@ -105,7 +105,7 @@ List<AzTradeRow> _collectStockTrades(
       at: r.intOf('created_at'),
       kind: AzTradeKind.dividend,
       title: '分红 · $method',
-      subtitle: cash > 0 ? '现金分红' : '送转 / 无现金',
+      subtitle: cash > 0 ? '税后到账投资账户' : '送转 / 无现金到账',
       amountText: cash > 0
           ? '+${MoneyFormat.yuan(cash)}'
           : MoneyFormat.yuan(0),

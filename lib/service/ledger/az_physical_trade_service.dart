@@ -47,7 +47,7 @@ class AzPhysicalTradeService {
   /// 【所属模块】service/ledger · 实物经营其他资产交易
   /// 【实现功能】读主表取 asset_class → 由策略校验 kind → 按策略声明定出本次金额 → 写交易记录与账户流水 → 买入累加投入/占比、出租累加总收益、整笔卖出软删主表。
   /// 【使用限制】必须在 uow.run 之外调用；accountId 必须是存在、未归档的储蓄账户；只改策略声明的累加列，不改写估值列。
-  /// 【入参与结果】收 assetId / 动作 code / 金额 / 账户 id / 可选本次买入占比 / 发生日 / 备注；返回 `Future<void>`。
+  /// 【入参与结果】收 assetId / 动作 code / 金额 / 账户 id / 可选本次买入占比 / 发生日 / 出租期间 / 备注；返回 `Future<void>`。
   /// 【异常与调用方处理】任一步校验或 SQL 失败整体回滚；异常原样上抛。
   Future<void> record({
     required int assetId,
@@ -56,6 +56,7 @@ class AzPhysicalTradeService {
     required int accountId,
     double? shareRatio,
     DateTime? occurredAt,
+    String? period,
     String note = '',
   }) async {
     if (amount <= 0) throw ArgumentError('金额必须大于 0');
@@ -99,6 +100,9 @@ class AzPhysicalTradeService {
             'entry_type': AzEntryType.trade,
             'amount': _fmt(effectiveAmount, 2),
             'occurred_at': at.millisecondsSinceEpoch,
+            // 只有 rent 写期间：用户实际收到多久租金就登记多久，
+            // 期间文本由弹层 rentPeriodText 从起止日算出，不在这里另拼。
+            'period': kind == 'rent' ? period?.trim() : null,
             'account_id': accountId,
             'note': note.trim(),
           }, at),

@@ -1,11 +1,14 @@
 import 'package:sqflite/sqflite.dart';
+import 'package:yuan/database/account/account_dao.dart';
 
 import 'package:yuan/database/account/account_db.dart';
 import 'package:yuan/database/account/account_entry_dao.dart';
 import 'package:yuan/database/account/account_record.dart';
 import 'package:yuan/database/ledger/az_dao.dart';
 import 'package:yuan/database/ledger/az_schema.dart';
+import 'package:yuan/service/account/account_controller.dart';
 import 'package:yuan/service/account/account_ledger.dart';
+import 'package:yuan/service/account/credit_card_account_controller.dart';
 import 'package:yuan/service/core/lifecycle_service.dart';
 import 'package:yuan/service/core/unit_of_work.dart';
 import 'package:yuan/service/core/uniqueness_service.dart';
@@ -28,6 +31,8 @@ class AzFlows {
     this.catalog,
     this.ledger,
     this.lifecycle,
+    this.credit,
+    this.accountCatalog,
     this.write,
     this.stock,
     this.fund,
@@ -41,6 +46,12 @@ class AzFlows {
   final AzController catalog;
   final AccountLedger ledger;
   final LifecycleService lifecycle;
+
+  /// 信用卡方案 A / 账单周期的业务处理器（与 components.dart 同一装配）。
+  final CreditCardAccountController credit;
+
+  /// 账户侧共享账本，供信用卡业务处理器提交后刷新。
+  final AccountController accountCatalog;
   final AzWriteController write;
   final AzStockTradeService stock;
   final AzFundTradeService fund;
@@ -53,10 +64,30 @@ class AzFlows {
     final Database db = await openTestDb();
     final AzDao dao = AzDao();
     final UnitOfWork uow = UnitOfWork(db);
-    final AccountLedger ledger = AccountLedger(AccountEntryDao());
+    final AccountDao accountDao = AccountDao();
+    final AccountEntryDao entryDao = AccountEntryDao();
+    final AccountLedger ledger = AccountLedger(entryDao);
     final LifecycleService lifecycle = LifecycleService(azDao: dao);
     final AzController catalog = AzController(db, dao);
     await catalog.load();
+    final AccountController accountCatalog = AccountController(
+      db,
+      accountDao,
+      entryDao,
+      uow: uow,
+      lifecycle: lifecycle,
+      uniqueness: const UniquenessService(),
+    );
+    await accountCatalog.load();
+    final CreditCardAccountController credit = CreditCardAccountController(
+      db,
+      accountDao,
+      entryDao,
+      accountCatalog,
+      uow: uow,
+      ledger: ledger,
+      uniqueness: const UniquenessService(),
+    );
 
     final List<int> refreshed = <int>[];
 
@@ -69,6 +100,8 @@ class AzFlows {
       catalog,
       ledger,
       lifecycle,
+      credit,
+      accountCatalog,
       AzWriteController(
         db,
         dao,
@@ -78,6 +111,7 @@ class AzFlows {
         uniqueness: const UniquenessService(),
         ledger: ledger,
         refreshAccounts: refresh,
+        creditIn: credit,
       ),
       AzStockTradeService(
         uow: uow,
@@ -113,6 +147,21 @@ class AzFlows {
     String balance = '10000',
   }) =>
       insertAccountRow(db, name: name, balance: balance);
+
+  /// 信用卡账户（自动补 account_credit 次表，账单日默认 5 号）。
+  Future<int> creditAccount({
+    String name = '信用卡',
+    String balance = '0',
+    String creditLimit = '20000',
+  }) =>
+      insertAccountRow(
+        db,
+        kind: AccountKind.credit,
+        type: AccountType.creditCard,
+        name: name,
+        balance: balance,
+        creditLimit: creditLimit,
+      );
 
   Future<int> investAccount({
     String name = '证券账户',
@@ -215,6 +264,7 @@ class AzFlows {
     num repayDay = 5,
     num annualRate = 0,
     num perTermFeeRate = 0,
+    int? mountCreditcardId,
     int? accountId,
     int? startMs,
   }) =>
@@ -231,6 +281,7 @@ class AzFlows {
           'repay_day': repayDay,
           'annual_rate': annualRate,
           'per_term_fee_rate': perTermFeeRate,
+          'mount_creditcard_id': ?mountCreditcardId,
         },
       );
 

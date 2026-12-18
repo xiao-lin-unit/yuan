@@ -60,11 +60,19 @@ List<AzTradeRow> azPhysicalTradeRows(
     final String label = ctx.policy?.tradeLabelOf(_kindCode(kind)) ??
         _kindCode(kind);
     final String note = r.text('note');
+    final String period = r.text('period');
+    // 出租行先给期间，再给备注；都没有才回落到「资金到账」。
+    final String subtitle = <String>[
+      if (period.isNotEmpty) period,
+      if (note.isNotEmpty) note,
+    ].join(' · ');
     rows.add(AzTradeRow(
       at: r.intOf('occurred_at'),
       kind: kind,
       title: '$label · ${MoneyFormat.yuan(amount)}',
-      subtitle: note.isEmpty ? '资金${kind == AzTradeKind.buy ? '支出' : '到账'}' : note,
+      subtitle: subtitle.isEmpty
+          ? '资金${kind == AzTradeKind.buy ? '支出' : '到账'}'
+          : subtitle,
       amountText: kind == AzTradeKind.buy
           ? '−${MoneyFormat.yuan(amount)}'
           : '+${MoneyFormat.yuan(amount)}',

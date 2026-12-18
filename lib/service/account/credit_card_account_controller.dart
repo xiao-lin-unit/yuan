@@ -9,6 +9,7 @@ import 'package:yuan/service/account/account_ledger.dart';
 import 'package:yuan/service/account/credit_statement_period.dart';
 import 'package:yuan/service/core/entity_registry.dart';
 import 'package:yuan/service/core/uniqueness_service.dart';
+import 'package:yuan/utils/money.dart';
 import 'package:yuan/service/core/unit_of_work.dart';
 
 /// 信用卡账户的业务处理器（含信用卡 / 花呗 / 借呗等信用形态）。
@@ -188,6 +189,11 @@ class CreditCardAccountController {
     final DateTime at = occurredAt ?? DateTime.now();
     await uow.run(
       (txn) async {
+        // 先归零再记本期消费（枚-10）：按**打开 / 操作时的当前日**判跨账单日，
+        // 与启动装配的 rollAllStatements 同一时点口径；不用 occurredAt，
+        // 否则补记历史消费会把周期键倒回旧月份、下次打开又归零一次，
+        // 把这笔补记消费静默清掉。三列只是当期缓存，不按发生日分周期。
+        await rollStatement(accountId);
         // 消费与还款共用同一个出账接口 [AccountLedger.debit]。
         await ledger.spend(
           txn,
@@ -337,40 +343,48 @@ class CreditCardAccountController {
     );
   }
 
-  /// 【账单周期滚动】打开 / 操作时按 `last_period_key` 判跨账单日：
-  /// 只归零方案 A 两列、再进新周期，**不写任何流水**。
+  /// IF-A09 / 契-13：账单周期滚动的唯一入口。打开应用（启动时）或
+  /// 登记挂卡分期（IF-A12）时按 `last_period_key` 判跨账单日：
+  /// 只归零方案 A 两列、再进新周期，**不写任何流水、不算息费**。
   ///
   /// 【边界】软件不计算利息 / 费用，也不生成自动息费流水；本期应还是
   /// 打开时按流水现算的展示值（G9 / 契-13）。息费若发生，由用户在还款
   /// 表单「其中利息」自行填写，不在本动作里补记。
+  /// 【所属模块】service/account · 信用卡账单周期
+  /// 【实现功能】按 statement_day 推导周期键，跨期时同事务归零
+  ///             current_period_spent / period_installed_amount 并更新键。
+  /// 【使用限制】全库唯一入口，嵌套调用自动并入外层事务；不做定时归零；
+  ///             归零只清两列快照，不写流水、不改 balance。
+  /// 【入参与结果】收信用卡账户 id 与可选 at（测试注入）；返回 Future<void>。
+  /// 【异常与调用方处理】非信用卡抛 StateError；DB 异常上抛并整体回滚。
   Future<void> rollStatement(
     int creditCardId, {
     DateTime? at,
   }) async {
-    final AccountRecord? card = await dao.byId(db, creditCardId);
-    if (card == null || card.kind != AccountKind.credit) {
-      throw StateError('仅信用卡账户支持账单出账');
-    }
     final DateTime now = at ?? DateTime.now();
-    final List<Map<String, Object?>> sub = await db.query(
-      AccountDb.creditTable,
-      columns: <String>['last_period_key', 'statement_day'],
-      where: 'account_id = ?',
-      whereArgs: <Object?>[creditCardId],
-      limit: 1,
-    );
-    if (sub.isEmpty) return;
-    // 【修复】旧实现只比 now 的 YYYY-MM，账单日形同虚设（设 20 号却在
-    // 每月 1 号就归零）。周期键改由 statement_day 推导：只有真的跨过
-    // 账单日才换 key，与草案 4 节第 3 条「账单日所在自然月」一致。
-    final int statementDay =
-        (sub.first['statement_day'] as num?)?.toInt() ?? 1;
-    final String period = creditStatementPeriodOf(now, statementDay).key;
-    if (sub.first['last_period_key'] == period) return;  // 本周期已滚动
-
-    final int stamp = now.millisecondsSinceEpoch;
     await uow.run(
       (txn) async {
+        final AccountRecord? card = await dao.byId(txn, creditCardId);
+        if (card == null || card.kind != AccountKind.credit) {
+          throw StateError('仅信用卡账户支持账单出账');
+        }
+        final List<Map<String, Object?>> sub = await txn.query(
+          AccountDb.creditTable,
+          columns: <String>['last_period_key', 'statement_day'],
+          where: 'account_id = ?',
+          whereArgs: <Object?>[creditCardId],
+          limit: 1,
+        );
+        if (sub.isEmpty) return;
+        // 【修复】旧实现只比 now 的 YYYY-MM，账单日形同虚设（设 20 号却在
+        // 每月 1 号就归零）。周期键改由 statement_day 推导：只有真的跨过
+        // 账单日才换 key，与草案 4 节第 3 条「账单日所在自然月」一致。
+        final int statementDay =
+            (sub.first['statement_day'] as num?)?.toInt() ?? 1;
+        final String period = creditStatementPeriodOf(now, statementDay).key;
+        if (sub.first['last_period_key'] == period) return;  // 本周期已滚动
+
+        final int stamp = now.millisecondsSinceEpoch;
         await txn.rawUpdate(
           'UPDATE ${AccountDb.creditTable} SET current_period_spent = ?, '
           'period_installed_amount = ?, last_period_key = ?, '
@@ -379,6 +393,69 @@ class CreditCardAccountController {
         );
       },
       afterCommit: () => catalog.refresh(touched: <int>{creditCardId}),
+    );
+  }
+
+  /// 启动打开应用时对所有未软删信用卡跑一次 [rollStatement]。
+  /// 与「登记挂卡分期前先归零」共用同一接口，不是第二套归零逻辑。
+  Future<void> rollAllStatements({DateTime? at}) async {
+    for (final AccountRecord a in catalog.all) {
+      final int? id = a.id;
+      if (id == null ||
+          a.kind != AccountKind.credit ||
+          a.isDeleted ||
+          a.archived) {
+        continue;
+      }
+      await rollStatement(id, at: at);
+    }
+  }
+
+  /// IF-A12：登记挂卡分期**写入负债侧之前**的方案 A 校验与累加（契-9 / 枚-10）。
+  /// 【所属模块】service/account · 信用卡方案 A
+  /// 【实现功能】先调 rollStatement 判跨账单日归零，再校验
+  ///             `installment_amount ≤ current_period_spent − period_installed_amount`，
+  ///             通过后同事务累加 period_installed_amount。
+  /// 【使用限制】必须在负债侧写入口的事务内调用；三列只是当期缓存、不是第二真源；
+  ///             金额全程走 Money 整数分；不挂卡分期由调用方跳过，不进本接口。
+  /// 【入参与结果】收 txn / 信用卡 id / 分期总额（元）；返回 Future<void>。
+  /// 【异常与调用方处理】非信用卡、次表缺行、超可分期额抛 ArgumentError / StateError，
+  ///             由外层事务整体回滚；DB 异常上抛。
+  Future<void> validateInstallmentIn(
+    DatabaseExecutor txn, {
+    required int creditCardId,
+    required double installmentAmount,
+  }) async {
+    if (installmentAmount <= 0) throw ArgumentError('分期总额必须大于 0');
+    // 先归零再记本期消费：打开 / 操作时判跨账单日，不另做定时归零。
+    await rollStatement(creditCardId);
+    final List<Map<String, Object?>> rows = await txn.query(
+      AccountDb.creditTable,
+      columns: <String>['current_period_spent', 'period_installed_amount'],
+      where: 'account_id = ?',
+      whereArgs: <Object?>[creditCardId],
+      limit: 1,
+    );
+    if (rows.isEmpty) throw StateError('找不到这张信用卡的次表记录');
+    final int spent = Money.parse(
+        rows.first['current_period_spent'] as String?);
+    final int installed = Money.parse(
+        rows.first['period_installed_amount'] as String?);
+    final int available = spent - installed;
+    final int amountCents = Money.centsOf(installmentAmount);
+    if (amountCents > available) {
+      throw ArgumentError('本期可分期额只有 '
+          '${Money.format(available < 0 ? 0 : available)} 元，'
+          '这笔分期 ${Money.format(amountCents)} 元超出本期消费额');
+    }
+    await txn.rawUpdate(
+      'UPDATE ${AccountDb.creditTable} SET period_installed_amount = ?, '
+      'updated_at = ?, revision = revision + 1 WHERE account_id = ?',
+      <Object?>[
+        Money.fromCents(installed + amountCents),
+        DateTime.now().millisecondsSinceEpoch,
+        creditCardId,
+      ],
     );
   }
 
