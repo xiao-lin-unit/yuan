@@ -72,6 +72,69 @@ class AzWithdrawOutcome {
 /// 【使用限制】必须在 UnitOfWork.run 事务内调用；金额列一律 TEXT 十进制字符串写回，计算中间量用 double 向下取整到分，**写库与累加一律走 Money 的整数分 / 十进制字面量**；禁止定时生成、禁止一次排满全部期数、禁止预填 remaining_after；软件不判断「该不该收违约金」与「是不是一次性还清」。
 /// 【入参与结果】构造收 AzDao；各方法收 txn 与业务参数，返回记录 id / 状态字符串 / AzRepayOutcome，必须 await；结果只用于对账与展示，不得写回 accounts.balance。
 /// 【异常与调用方处理】ArgumentError（金额非法、枚举非法、抵押缺资产、规则输入缺失、金额不是整期额）、StateError（无 pending、已结清、非 revolving、账户无效、无可撤回还款）、DAO/CHECK 异常原样上抛由外层事务整体回滚；调用方自行 try/catch 提示用户并保持旧快照。
+/// 分期提前还清的金额构成：弹层构成行与写库共用的唯一真源（统-18）。
+/// 【所属模块】service/ledger · 分期结清
+/// 【实现功能】把「本次实还 = 剩余本金 + 本期利息 + 本期手续费 + 剩余手续费 + 额外费用」拆成五段，供展示与落库同用。
+/// 【使用限制】不可变；金额单位元；各段非负；`total` 为五段之和，调用方不得另拼一套相加。
+/// 【入参与结果】构造收五段与合计；消费方只读。
+/// 【异常与调用方处理】不抛异常；只由 `AzSettleFacts.breakdown` 产出。
+class AzSettleBreakdown {
+  const AzSettleBreakdown({
+    required this.remainingPrincipal,
+    required this.perTermInterest,
+    required this.perTermFee,
+    required this.remainingFee,
+    required this.extraFee,
+    required this.total,
+  });
+
+  final double remainingPrincipal;
+  final double perTermInterest;
+  final double perTermFee;
+  final double remainingFee;
+  final double extraFee;
+  final double total;
+}
+
+/// 分期提前还清时所需的次表事实（只读快照，不含任何规则判断）。
+/// 【所属模块】service/ledger · 分期结清
+/// 【实现功能】把次表五列带到弹层，由 `breakdown` 委托唯一真源算金额构成。
+/// 【使用限制】不可变；费率一律小数（与落库 REAL 一致）；弹层不另算公式。
+/// 【入参与结果】构造收剩余本金 / 已还期数 / 总期数 / 年利率 / 每期手续费率；`breakdown` 返回 `AzSettleBreakdown`。
+/// 【异常与调用方处理】不抛异常；规则合法性由 `settleInstallmentIn` 校验。
+class AzSettleFacts {
+  const AzSettleFacts({
+    required this.remainingPrincipal,
+    required this.paidTerms,
+    required this.totalTerms,
+    required this.annualRate,
+    required this.perTermFeeRate,
+  });
+
+  final double remainingPrincipal;
+  final int paidTerms;
+  final int totalTerms;
+  final double annualRate;
+  final double perTermFeeRate;
+
+  /// 弹层构成行与写库都走这里，避免「展示一个数、落库另一个数」。
+  AzSettleBreakdown breakdown({
+    required String rule,
+    double? ratio,
+    double? serviceFee,
+  }) =>
+      AzLiabilityService.settleBreakdownOf(
+        remainingPrincipal: remainingPrincipal,
+        paidTerms: paidTerms,
+        totalTerms: totalTerms,
+        annualRate: annualRate,
+        perTermFeeRate: perTermFeeRate,
+        rule: rule,
+        ratio: ratio,
+        serviceFee: serviceFee,
+      );
+}
+
 class AzLiabilityService {
   const AzLiabilityService(this.dao);
 
@@ -804,25 +867,83 @@ class AzLiabilityService {
     return 'normal';
   }
 
-  /// IF-Z18：分期提前结清 / 部分提前还。
+  /// 按提前结清规则算「本次实还」的五段构成与合计（唯一真源，统-18）。
   /// 【所属模块】service/ledger · 分期结清
-  /// 【实现功能】先选「是否提前结清」；结清按 settle_rule 五值算应还总额并与实还金额比对，部分还按 I6 两模式重算；当期 auto 计划改「已取消」。
-  /// 【使用限制】settle_rule 五值必须校验；模式 A 要求实还金额 = 每期应还额 × 正整数 k，不满足拒绝保存；已收手续费不退；同一次收费只进 fee 或 penalty_amount 一列。
-  /// 【入参与结果】收 txn / liabilityId / 实还金额 / 时间 / 账户 / 是否提前结清 / 规则 / 比例 / 服务费 / 部分还模式；返回 AzRepayOutcome。
-  /// 【异常与调用方处理】规则非法、输入缺失、模式 A 金额不是整期额、实还与结清总额不一致抛 ArgumentError；DAO 异常上抛并回滚。
+  /// 【实现功能】由剩余本金 / 期数 / 两个费率与 `settle_rule` 算出五段金额；弹层构成行与 `settleInstallmentIn` 写库都只调它。
+  /// 【使用限制】纯计算、不读库、不校验规则合法性；`charge_all_remaining` 的剩余期数夹到 0；`ratio_of_remaining` 走 `_floor2` 同款截断；缺输入按 0，由服务层兜必填校验。
+  /// 【入参与结果】收次表事实与规则 / 比例 / 服务费；返回 `AzSettleBreakdown`。
+  /// 【异常与调用方处理】不抛异常；未知规则返回只有本金与本期息费的基础构成。
+  static AzSettleBreakdown settleBreakdownOf({
+    required double remainingPrincipal,
+    required int paidTerms,
+    required int totalTerms,
+    required double annualRate,
+    required double perTermFeeRate,
+    required String rule,
+    double? ratio,
+    double? serviceFee,
+  }) {
+    final double perTermFee = remainingPrincipal * perTermFeeRate;
+    final double perTermInterest = remainingPrincipal * annualRate / 12;
+    final int restTerms = totalTerms - paidTerms - 1;
+    double remainingFee = 0;
+    double extraFee = 0;
+    switch (rule) {
+      case 'waive_unbilled':
+        break;
+      case 'charge_all_remaining':
+        remainingFee = perTermFee * (restTerms > 0 ? restTerms : 0);
+        break;
+      case 'charge_one_more':
+        remainingFee = perTermFee;
+        break;
+      case 'ratio_of_remaining':
+        extraFee = _floor2(remainingPrincipal * (ratio ?? 0));
+        break;
+      case 'extra_service_fee':
+        extraFee = serviceFee ?? 0;
+        break;
+    }
+    return AzSettleBreakdown(
+      remainingPrincipal: remainingPrincipal,
+      perTermInterest: perTermInterest,
+      perTermFee: perTermFee,
+      remainingFee: remainingFee,
+      extraFee: extraFee,
+      total: remainingPrincipal +
+          perTermInterest +
+          perTermFee +
+          remainingFee +
+          extraFee,
+    );
+  }
+
+  /// IF-Z18：分期提前还清（信用卡 / 消费分期的常规操作）。
+  /// 【所属模块】service/ledger · 分期结清
+  /// 【实现功能】按 `settle_rule` 五值算「本次实还」总额并写一条已还记录；当期 `auto` 计划改「已取消」，剩余本金归零、主表标 `settled`。
+  /// 【使用限制】`settle_rule` 五值必须校验；`ratio_of_remaining` / `extra_service_fee` 要求对应输入；已收手续费不退；同一次收费只进 `fee` 或 `penalty_amount` 一列；实还金额只由 `settleBreakdownOf` 算定，调用方不传。
+  /// 【入参与结果】收 txn / liabilityId / 时间 / 账户 / 结清规则 / 比例 / 服务费；返回 `AzRepayOutcome`（`amount` 为规则算出的实还总额）。
+  /// 【异常与调用方处理】规则非法、必填输入缺失抛 `ArgumentError`；DAO 异常上抛并回滚。
   Future<AzRepayOutcome> settleInstallmentIn(
     DatabaseExecutor txn, {
     required int liabilityId,
-    required double repaidAmount,
     required DateTime repaidAt,
     int? repayAccountId,
-    required bool settleAll,
-    String? settleRule,
+    required String settleRule,
     double? ruleRatio,
     double? serviceFee,
-    String partialMode = 'B',
   }) async {
-    if (repaidAmount <= 0) throw ArgumentError('还款金额必须大于 0');
+    if (!_settleRules.contains(settleRule)) {
+      throw ArgumentError('提前结清规则只能是五种之一：$settleRule');
+    }
+    if (settleRule == 'ratio_of_remaining' &&
+        (ruleRatio == null || ruleRatio < 0)) {
+      throw ArgumentError('按剩余本金比例必须填比例');
+    }
+    if (settleRule == 'extra_service_fee' &&
+        (serviceFee == null || serviceFee < 0)) {
+      throw ArgumentError('另收服务费必须填金额');
+    }
     final Map<String, Object?>? sub = (await txn.query(
       _instSub, where: 'liability_id = ?', whereArgs: <Object?>[liabilityId],
       limit: 1)).firstOrNull;
@@ -833,7 +954,6 @@ class AzLiabilityService {
         liabilityId: liabilityId, preferred: repayAccountId);
     final int now = repaidAt.millisecondsSinceEpoch;
     final int paidTerms = _int(sub['paid_terms']);
-    final int totalTerms = _int(sub['total_terms']);
     final List<Map<String, Object?>> plans = await txn.query(
       _instRepay,
       where: 'liability_id = ? AND state IN (?, ?)',
@@ -842,82 +962,24 @@ class AzLiabilityService {
       limit: 1,
     );
     final Map<String, Object?>? plan = plans.firstOrNull;
-    final double perTermPrincipal = before / (totalTerms - paidTerms);
-    final double perTermFee = before * _rate(sub['per_term_fee_rate']);
-    final double perTermInterest = before * _rate(sub['annual_rate']) / 12;
-    final double perTermTotal =
-        perTermPrincipal + perTermFee + perTermInterest;
-
-    double fee = 0;
-    double penalty = 0;
-    double after = before;
-    double effectiveAmount = repaidAmount;
-    int newTerms = totalTerms;
-    String note = '';
-
-    if (settleAll) {
-      final String rule = (settleRule ?? '').toString();
-      if (!_settleRules.contains(rule)) {
-        throw ArgumentError('提前结清规则只能是五种之一：$rule');
-      }
-      final int restTerms = totalTerms - paidTerms - 1;
-      switch (rule) {
-        case 'waive_unbilled':
-          break;
-        case 'charge_all_remaining':
-          fee = perTermFee * restTerms;
-          break;
-        case 'charge_one_more':
-          fee = perTermFee;
-          break;
-        case 'ratio_of_remaining':
-          if (ruleRatio == null || ruleRatio < 0) {
-            throw ArgumentError('按剩余本金比例必须填比例');
-          }
-          penalty = _floor2(before * ruleRatio);
-          break;
-        case 'extra_service_fee':
-          if (serviceFee == null || serviceFee < 0) {
-            throw ArgumentError('另收服务费必须填金额');
-          }
-          penalty = serviceFee;
-          break;
-      }
-      final double expected =
-          before + perTermInterest + perTermFee + fee + penalty;
-      if ((_floor2(repaidAmount) - _floor2(expected)).abs() > 0.01) {
-        // 文档 IF-Z18：不一致时提示核对、确认后「以规则算出的金额为准」写回。
-        // 这里不再抛错回滚——用户不可能凭空填中软件算出的总额，硬校验会让
-        // 全额结清永远办不成。债务侧与账户出账统一用 effectiveAmount。
-        effectiveAmount = expected;
-        note = '提前结清规则：$rule；剩余手续费 ${_s(fee)} 元、额外费用 ${_s(penalty)} 元；'
-            '用户填 ${_s(repaidAmount)} 元，按规则以 ${_s(expected)} 元为准';
-      } else {
-        note = '提前结清规则：$rule；剩余手续费 ${_s(fee)} 元、额外费用 ${_s(penalty)} 元';
-      }
-      after = 0;
-    } else {
-      if (partialMode == 'A') {
-        if (perTermTotal <= 0 ||
-            (repaidAmount / perTermTotal -
-                    (repaidAmount / perTermTotal).roundToDouble())
-                .abs() >
-                0.001) {
-          throw ArgumentError(
-              '缩期模式要求还款金额必须是每期应还额 ${_s(perTermTotal)} 元的整数倍');
-        }
-        final int k = (repaidAmount / perTermTotal).round();
-        newTerms = totalTerms - k;
-        if (newTerms < paidTerms + 1) newTerms = paidTerms + 1;
-        after = before - perTermPrincipal * k;
-        if (after < 0) after = 0;
-      } else {
-        after = before - repaidAmount;
-        if (after < 0) after = 0;
-      }
-      note = '部分提前还：模式 $partialMode，剩余本金 ${_s(after)} 元';
-    }
-    final bool settled = after <= 0;
+    // 唯一真源：弹层构成行与写库共用同一份金额构成，不另拼相加式。
+    final AzSettleBreakdown breakdown = settleBreakdownOf(
+      remainingPrincipal: before,
+      paidTerms: paidTerms,
+      totalTerms: _int(sub['total_terms']),
+      annualRate: _rate(sub['annual_rate']),
+      perTermFeeRate: _rate(sub['per_term_fee_rate']),
+      rule: settleRule,
+      ratio: ruleRatio,
+      serviceFee: serviceFee,
+    );
+    final double effectiveAmount = breakdown.total;
+    final String note = '提前还清规则：$settleRule；'
+        '本期手续费 ${_s(breakdown.perTermFee)} 元、'
+        '本期利息 ${_s(breakdown.perTermInterest)} 元、'
+        '剩余手续费 ${_s(breakdown.remainingFee)} 元、'
+        '额外费用 ${_s(breakdown.extraFee)} 元；'
+        '实还 ${_s(effectiveAmount)} 元按规则算定';
     if (plan != null) {
       await dao.update(txn, _instRepay, _int(plan['id']),
           <String, Object?>{'state': 'cancelled', 'updated_at': now});
@@ -928,39 +990,32 @@ class AzLiabilityService {
       'record_source': 'user',
       'term_no': paidTerms + 1,
       'due_at': now,
-      'principal_part': _s(before - after),
-      'interest_part': _s(settleAll ? perTermInterest : 0),
-      'fee': _s(fee),
-      'penalty_amount': _s(penalty),
-      'settle_rule': settleAll ? settleRule : null,
-      'settle_rule_ratio': settleAll && settleRule == 'ratio_of_remaining'
-          ? ruleRatio
-          : null,
-      'settle_service_fee': settleAll && settleRule == 'extra_service_fee'
+      'principal_part': _s(before),
+      'interest_part': _s(breakdown.perTermInterest),
+      'fee': _s(breakdown.remainingFee),
+      'penalty_amount': _s(breakdown.extraFee),
+      'settle_rule': settleRule,
+      'settle_rule_ratio': settleRule == 'ratio_of_remaining' ? ruleRatio : null,
+      'settle_service_fee': settleRule == 'extra_service_fee'
           ? _s(serviceFee ?? 0)
           : null,
       'state': 'paid',
       'repaid_at': now,
       'repaid_amount': _s(effectiveAmount),
       'repay_account_id': accountId,
-      'remaining_after': _s(after),
+      'remaining_after': _s(0.0),
       'manual_adjusted': 0,
       'note': note,
       ..._stamp(),
     });
     await dao.update(txn, _instSub, _int(sub['id']), <String, Object?>{
-      'total_terms': newTerms,
-      'remaining_principal': _s(after),
+      'remaining_principal': _s(0.0),
       'updated_at': now,
     });
-    if (!settled) {
-      await _recurrentPending(
-          txn, liabilityId, _instRepay, sub, after, isInstallment: true);
-    }
     await dao.update(txn, _main, liabilityId, <String, Object?>{
       'total_loss': await recomputeTotalLossIn(
           txn, liabilityId: liabilityId, isInstallment: true),
-      'status': settled ? 'settled' : 'normal',
+      'status': 'settled',
       'updated_at': now,
     });
     return AzRepayOutcome(
@@ -968,7 +1023,7 @@ class AzLiabilityService {
       amount: effectiveAmount,
       repayAccountId: accountId,
       mountCreditcardId: _nullableInt(sub['mount_creditcard_id']),
-      settled: settled,
+      settled: true,
       nextPendingId: null,
     );
   }
@@ -1231,8 +1286,8 @@ class AzLiabilityService {
   }
 
   /// 【所属模块】service/ledger · 还款计划
-  /// 【实现功能】部分提前还后重算当前 pending 的本金 / 利息 / 手续费，不生成下期、不改 paid_terms；贷款侧与生成计划 / 撤回恢复共用 `_periodAt`。
-  /// 【使用限制】只修改 state 为 pending / overdue 的那一条；金额向下取整到分；必须在事务内；分期侧保留原口径（缩期模式会改 total_terms）。
+  /// 【实现功能】贷款提前还款后重算当前 pending 的本金 / 利息 / 手续费，不生成下期、不改 paid_terms；与生成计划 / 撤回恢复共用 `_periodAt`。
+  /// 【使用限制】只服务贷款侧；只修改 state 为 pending / overdue 的那一条；金额向下取整到分；必须在事务内。分期只走提前还清，无此重算时机。
   /// 【入参与结果】收 txn / liabilityId / 附表名 / 次表 / 新剩余本金；返回 `Future<void>`。
   /// 【异常与调用方处理】DAO 异常上抛并回滚；无 pending 时静默返回。
   Future<void> _recurrentPending(
@@ -1240,9 +1295,8 @@ class AzLiabilityService {
     int liabilityId,
     String table,
     Map<String, Object?> sub,
-    double remaining, {
-    bool isInstallment = false,
-  }) async {
+    double remaining,
+  ) async {
     final List<Map<String, Object?>> rows = await txn.query(
       table,
       where: 'liability_id = ? AND state IN (?, ?)',
@@ -1253,29 +1307,16 @@ class AzLiabilityService {
     final Map<String, Object?>? row = rows.firstOrNull;
     if (row == null) return;
     final int terms = _int(sub['total_terms']);
-    final _Period p;
-    if (isInstallment) {
-      // 分期的 total_terms 会被缩期模式改写，term_no 与 paid_terms 未必对齐，
-      // 保留原来的「remaining / rest」口径，本轮不动分期。
-      final int paid = _int(sub['paid_terms']);
-      final int rest = terms > paid ? terms - paid : 1;
-      p = _Period(
-        _floor2(remaining / rest),
-        _floor2(remaining * _rate(sub['annual_rate']) / 12),
-        _floor2(remaining * _rate(sub['per_term_fee_rate'])),
-      );
-    } else {
-      // 贷款侧必须与「生成计划 generateNextPendingIn / 撤回恢复」同源：
-      // 按 repay_method 分等额本息年金 / 等额本金 / 先息后本，
-      // 不能用「remaining / rest」一套等额本金公式覆盖全部形态。
-      p = _periodAt(
-        sub,
-        isInstallment: false,
-        remaining: remaining,
-        termNo: _int(row['term_no']),
-        totalTerms: terms,
-      );
-    }
+    // 必须与「生成计划 generateNextPendingIn / 撤回恢复」同源：
+    // 按 repay_method 分等额本息年金 / 等额本金 / 先息后本，
+    // 不能用「remaining / rest」一套等额本金公式覆盖全部形态。
+    final _Period p = _periodAt(
+      sub,
+      isInstallment: false,
+      remaining: remaining,
+      termNo: _int(row['term_no']),
+      totalTerms: terms,
+    );
     await dao.update(txn, table, _int(row['id']), <String, Object?>{
       'principal_part': _s(p.principal),
       'interest_part': _s(p.interest),

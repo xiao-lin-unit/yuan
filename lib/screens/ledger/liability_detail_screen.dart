@@ -91,6 +91,14 @@ class _LiabilityDetailScreenState extends State<LiabilityDetailScreen> {
     final AzTypePolicy? policy =
         spec == null ? null : AzTypePolicies.maybeOf(spec.code);
     final bool isInstallment = sections.isInstallment;
+    // 分期提前还清的金额构成所需次表事实：只读快照，弹层不读库、不另算公式。
+    final AzSettleFacts settleFacts = AzSettleFacts(
+      remainingPrincipal: sub?.money('remaining_principal') ?? 0,
+      paidTerms: sub?.intOf('paid_terms') ?? 0,
+      totalTerms: sub?.intOf('total_terms') ?? 0,
+      annualRate: sub?.money('annual_rate') ?? 0,
+      perTermFeeRate: sub?.money('per_term_fee_rate') ?? 0,
+    );
     // 提前还款违约金率只用于弹层「参考值」提示，不是唯一真源：
     // 收费与否、按哪个基数、按几年分档都由用户按合同填金额（枚-7）。
     final double penaltyRate = isInstallment
@@ -154,17 +162,19 @@ class _LiabilityDetailScreenState extends State<LiabilityDetailScreen> {
             onPressed: () => unawaited(_repay(context, row, plan, dueTotal,
                 isInstallment: isInstallment,
                 prepay: false,
-                penaltyRate: penaltyRate)),
+                penaltyRate: penaltyRate,
+                settleFacts: settleFacts)),
           ));
           break;
         case 'prepay':
           actions.add(AppFloatingAction(
-            label: '提前还款',
+            label: isInstallment ? '提前还清' : '提前还款',
             icon: AppIcons.add,
             onPressed: () => unawaited(_repay(context, row, plan, dueTotal,
                 isInstallment: isInstallment,
                 prepay: true,
-                penaltyRate: penaltyRate)),
+                penaltyRate: penaltyRate,
+                settleFacts: settleFacts)),
           ));
           break;
         case 'withdraw':
@@ -276,6 +286,7 @@ class _LiabilityDetailScreenState extends State<LiabilityDetailScreen> {
     double dueTotal, {
     required bool isInstallment,
     required bool prepay,
+    required AzSettleFacts settleFacts,
     double penaltyRate = 0,
   }) async {
     await _scanOverdue(context, row.id, isInstallment, quiet: true);
@@ -284,12 +295,11 @@ class _LiabilityDetailScreenState extends State<LiabilityDetailScreen> {
     // 没有自动计划（一次性 / 随借随还 / 计划被取消）时本质上是主动登记还款，
     // 走提前还款弹层，但 hasCurrentPlan 为 false、不给「先还本期」开关。
     final bool prepayMode = prepay || plan == null;
-    final String title =
-        plan == null ? '登记还款' : (prepay ? '提前还款' : '还本期');
+    final String title = plan == null
+        ? '登记还款'
+        : (prepay ? (isInstallment ? '提前还清' : '提前还款') : '还本期');
     final String sheetName = row.text('name');
     final int defaultAccountId = row.intOf('link_account_id');
-    late AzRepayOutcome outcome;
-    double enteredAmount = 0;
     try {
       final AzRepaymentService service = context.read<AzRepaymentService>();
       if (!isInstallment && !prepayMode) {
@@ -303,8 +313,7 @@ class _LiabilityDetailScreenState extends State<LiabilityDetailScreen> {
         );
         if (r == null || !context.mounted) return;
         if (!_hasRepayAccount(context, r.repayAccountId)) return;
-        enteredAmount = r.amount;
-        outcome = await service.repayLoanInstallment(
+        await service.repayLoanInstallment(
           liabilityId: row.id,
           planId: plan!.id,
           amount: r.amount,
@@ -324,8 +333,7 @@ class _LiabilityDetailScreenState extends State<LiabilityDetailScreen> {
         );
         if (r == null || !context.mounted) return;
         if (!_hasRepayAccount(context, r.repayAccountId)) return;
-        enteredAmount = r.amount;
-        outcome = await service.repayLoanInstallment(
+        await service.repayLoanInstallment(
           liabilityId: row.id,
           planId: plan!.id,
           amount: r.amount,
@@ -346,55 +354,44 @@ class _LiabilityDetailScreenState extends State<LiabilityDetailScreen> {
         );
         if (result == null || !context.mounted) return;
         if (!_hasRepayAccount(context, result.repayAccountId)) return;
-        enteredAmount = result.amount;
-        outcome = await service.prepay(AzPrepayRequest(
+        await service.prepay(AzPrepayRequest(
           liabilityId: row.id,
           amount: result.amount,
           repaidAt: DateTime.now(),
           repayAccountId: result.repayAccountId,
           isInstallment: false,
-          settleAll: false,
           settleRule: null,
           ruleRatio: null,
           serviceFee: null,
-          partialMode: 'B',
           payCurrentTerm: result.payCurrentTerm,
           hasPenalty: result.hasPenalty,
           penaltyOverride: result.penaltyOverride,
         ));
       } else {
-        // ④ 分期 · 提前还款 / 全额提前结清 → IF-Z18
+        // ④ 分期 · 提前还清 → IF-Z18（信用卡 / 消费分期的常规操作）
         final InstallmentPrepayResult? result =
             await showInstallmentPrepaySheet(
           context,
           name: sheetName,
-          suggestedAmount: dueTotal,
+          facts: settleFacts,
           title: title,
           defaultAccountId: defaultAccountId,
         );
         if (result == null || !context.mounted) return;
         if (!_hasRepayAccount(context, result.repayAccountId)) return;
-        enteredAmount = result.amount;
-        outcome = await service.prepay(AzPrepayRequest(
+        await service.prepay(AzPrepayRequest(
           liabilityId: row.id,
           amount: result.amount,
           repaidAt: DateTime.now(),
           repayAccountId: result.repayAccountId,
           isInstallment: true,
-          settleAll: result.settleAll,
           settleRule: result.settleRule,
           ruleRatio: result.ruleRatio,
           serviceFee: result.serviceFee,
-          partialMode: 'B',
           payCurrentTerm: false,
           hasPenalty: false,
           penaltyOverride: null,
         ));
-      }
-      // 全额结清按规则重算过金额时，明确告诉用户实际扣了多少。
-      if (context.mounted && (outcome.amount - enteredAmount).abs() > 0.01) {
-        AppFeedback.of(context).success(
-            '已按结清规则以 ${outcome.amount.toStringAsFixed(2)} 元入账（与你填的 ${enteredAmount.toStringAsFixed(2)} 元不同）');
       }
     } catch (e) {
       if (context.mounted) {

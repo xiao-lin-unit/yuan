@@ -158,17 +158,16 @@ class AzRepaymentService {
     await uow.run(
       (DatabaseExecutor txn) async {
         if (request.isInstallment) {
+          // 分期只走「提前还清」：实还额由服务按 settle_rule 算定，
+          // 请求里的 amount 不参与债务侧计算（账户出账仍以 outcome.amount 为准）。
           outcome = await azWrite.liability.settleInstallmentIn(
             txn,
             liabilityId: request.liabilityId,
-            repaidAmount: request.amount,
             repaidAt: request.repaidAt,
             repayAccountId: request.repayAccountId,
-            settleAll: request.settleAll,
-            settleRule: request.settleRule,
+            settleRule: request.settleRule ?? '',
             ruleRatio: request.ruleRatio,
             serviceFee: request.serviceFee,
-            partialMode: request.partialMode,
           );
         } else {
           outcome = await azWrite.liability.prepayLoanIn(
@@ -222,8 +221,8 @@ class AzRepaymentService {
 
 /// 提前还款动作输入（只装用户填的动作，不装软件算出的金额）。
 /// 【所属模块】service/ledger · 动作契约
-/// 【实现功能】承载主动提前还款 / 分期结清的全部用户输入，供 AzRepaymentService.prepay 分派。
-/// 【使用限制】不可变；金额单位元；settleRule 为 null 时表示部分提前还；软件不判断规则是否适用。
+/// 【实现功能】承载贷款主动提前还款 / 分期提前还清的全部用户输入，供 AzRepaymentService.prepay 分派。
+/// 【使用限制】不可变；金额单位元；分期侧 `amount` 是弹层按规则算出的总额，仅用于入口合法性校验，债务侧实还额由 `settleInstallmentIn` 算定；软件不判断规则是否适用。
 /// 【入参与结果】构造收 liabilityId / amount / repaidAt / 各动作开关；消费方只读字段。
 /// 【异常与调用方处理】不抛异常；非法值由负债服务在事务内校验并上抛。
 class AzPrepayRequest {
@@ -233,11 +232,9 @@ class AzPrepayRequest {
     required this.repaidAt,
     this.repayAccountId,
     this.isInstallment = false,
-    this.settleAll = false,
     this.settleRule,
     this.ruleRatio,
     this.serviceFee,
-    this.partialMode = 'B',
     this.payCurrentTerm = true,
     this.hasPenalty = false,
     this.penaltyOverride,
@@ -248,11 +245,9 @@ class AzPrepayRequest {
   final DateTime repaidAt;
   final int? repayAccountId;
   final bool isInstallment;
-  final bool settleAll;
   final String? settleRule;
   final double? ruleRatio;
   final double? serviceFee;
-  final String partialMode;
   final bool payCurrentTerm;
   final bool hasPenalty;
   final double? penaltyOverride;
