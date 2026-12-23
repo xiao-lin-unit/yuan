@@ -29,39 +29,70 @@ class FlowMonthSummary {
   int get incomeGap => incomeCents - incomeFlowCents;
 }
 
-/// 一天的「日记录」（原型按连续日期倒序列卡，没有记录也显示 0）。
+/// 一周记录：本周一~周日 7 个桶，按「支出 / 收入」一侧单独成卡。
+class FlowWeekSummary {
+  const FlowWeekSummary({required this.kind, required this.cents});
+
+  final FlowKind kind;
+
+  /// 7 格整数分；展示层只做单位换算，不在这里累加口径。
+  final List<int> cents;
+
+  int get totalCents =>
+      cents.fold<int>(0, (int a, int b) => a + b);
+  double get total => Money.toYuan(totalCents);
+  List<double> get values =>
+      cents.map((int c) => Money.toYuan(c)).toList(growable: false);
+
+  String get title => kind == FlowKind.expense ? '本周支出' : '本周收入';
+}
+
+/// 一天的「日记录」= 列表里的一项，只装一侧（支出或收入）的当日单据。
+/// 总额只累加可计单据；信用卡消费 / 报销冲减单照样展示在 [records] 里，
+/// 但不进 [totalCents]（F9-b / F10-a）。
 class FlowDayGroup {
   const FlowDayGroup({
     required this.date,
-    required this.expenseCents,
-    required this.incomeCents,
+    required this.kind,
+    required this.totalCents,
     required this.records,
   });
 
   final DateTime date;
-  final int expenseCents;
-  final int incomeCents;
+  final FlowKind kind;
+  final int totalCents;
   final List<FlowRecord> records;
 
-  double get expense => Money.toYuan(expenseCents);
-  double get income => Money.toYuan(incomeCents);
+  double get total => Money.toYuan(totalCents);
+
+  /// 卡头右侧的「支:」/「收:」文案，由侧决定，页面不自己拼。
+  String get totalLabel => kind == FlowKind.expense ? '支' : '收';
 }
 
-/// 收支首页一次性快照：页面只画，不读库、不算口径。
+/// 收支首页一次性快照：支出 / 收入两本账的周记录与日记录各自成套，
+/// 页面按分段切换只取一侧，不混算、不相加（统-4 / 统-8）。
 class FlowHomeSnapshot {
   const FlowHomeSnapshot({
     required this.month,
-    required this.weekExpenses,
-    required this.weekTotalCents,
-    required this.days,
+    required this.expenseWeek,
+    required this.incomeWeek,
+    required this.expenseDays,
+    required this.incomeDays,
     required this.pending,
   });
 
   final FlowMonthSummary month;
-  final List<double> weekExpenses;
-  final int weekTotalCents;
-  final List<FlowDayGroup> days;
+  final FlowWeekSummary expenseWeek;
+  final FlowWeekSummary incomeWeek;
+  final List<FlowDayGroup> expenseDays;
+  final List<FlowDayGroup> incomeDays;
   final List<FlowRecord> pending;
+
+  FlowWeekSummary weekOf(FlowKind kind) =>
+      kind == FlowKind.expense ? expenseWeek : incomeWeek;
+
+  List<FlowDayGroup> daysOf(FlowKind kind) =>
+      kind == FlowKind.expense ? expenseDays : incomeDays;
 }
 
 /// 品类拆解的一行（花在哪最多 / 挣得最多是哪类）。
@@ -145,8 +176,9 @@ class FlowQueryFacade {
   ///
   /// 工作逻辑：① 读当月至下月 1 日的全部单据；② 按 settle_entry_type
   /// 分出可计支出 / 可计收入，整数分累加；③ 同时按流水筛同口径合计做
-  /// 对齐校验（只提示不自动改数）；④ 本周 7 格按 occurred_at 归属；
-  /// ⑤ 日记录按 [days] 连续生成，含无记录的空日；⑥ 待报销清单单独查。
+  /// 对齐校验（只提示不自动改数）；④ 本周 7 格按 occurred_at 分**两侧**
+  /// 各自归属；⑤ 日记录按 [days] 连续生成两侧，含无记录的空日；
+  /// ⑥ 待报销清单单独查。两侧周 / 日数据互不相加、互不补位。
   Future<FlowHomeSnapshot> homeSnapshot(
     DatabaseExecutor db, {
     DateTime? today,
@@ -182,38 +214,47 @@ class FlowQueryFacade {
 
     final (int, int) flowTotals = await _flowTotals(db, mFrom, mTo, bookId);
 
-    final List<int> weekCents = List<int>.filled(7, 0);
+    final List<int> weekExpense = List<int>.filled(7, 0);
+    final List<int> weekIncome = List<int>.filled(7, 0);
     for (final FlowRecord r in rows) {
-      if (!r.countableExpense) continue;
-      final int idx = r.occurredAt
-          .difference(wStart)
-          .inDays;
-      if (idx >= 0 && idx < 7) weekCents[idx] += r.amountCents;
+      final bool expense = r.countableExpense;
+      final bool income = r.countableIncome;
+      if (!expense && !income) continue;
+      final int idx = r.occurredAt.difference(wStart).inDays;
+      if (idx < 0 || idx >= 7) continue;
+      if (expense) weekExpense[idx] += r.amountCents;
+      if (income) weekIncome[idx] += r.amountCents;
     }
 
-    final List<FlowDayGroup> groups = <FlowDayGroup>[];
+    // 每一日 = 列表里的一项；支出 / 收入各一套，互不混装。
+    final List<FlowDayGroup> expenseDays = <FlowDayGroup>[];
+    final List<FlowDayGroup> incomeDays = <FlowDayGroup>[];
     for (int i = 0; i < days; i++) {
       final DateTime d = day0.subtract(Duration(days: i));
       final int start = d.millisecondsSinceEpoch;
       final int end = d.add(const Duration(days: 1)).millisecondsSinceEpoch;
-      final List<FlowRecord> inDay = rows
-          .where((FlowRecord r) {
-            final int at = r.occurredAt.millisecondsSinceEpoch;
-            return at >= start && at < end;
-          })
-          .toList(growable: false);
-      int exp = 0;
-      int inc = 0;
-      for (final FlowRecord r in inDay) {
-        if (r.countableExpense) exp += r.amountCents;
-        if (r.countableIncome) inc += r.amountCents;
+      final List<FlowRecord> inDay = rows.where((FlowRecord r) {
+        final int at = r.occurredAt.millisecondsSinceEpoch;
+        return at >= start && at < end;
+      }).toList(growable: false);
+      for (final FlowKind kind in FlowKind.values) {
+        final bool expense = kind == FlowKind.expense;
+        final List<FlowRecord> side = inDay
+            .where((FlowRecord r) => r.kind == kind)
+            .toList(growable: false);
+        int total = 0;
+        for (final FlowRecord r in side) {
+          if (expense ? r.countableExpense : r.countableIncome) {
+            total += r.amountCents;
+          }
+        }
+        (expense ? expenseDays : incomeDays).add(FlowDayGroup(
+          date: d,
+          kind: kind,
+          totalCents: total,
+          records: side,
+        ));
       }
-      groups.add(FlowDayGroup(
-        date: d,
-        expenseCents: exp,
-        incomeCents: inc,
-        records: inDay,
-      ));
     }
 
     return FlowHomeSnapshot(
@@ -223,11 +264,16 @@ class FlowQueryFacade {
         expenseFlowCents: flowTotals.$1,
         incomeFlowCents: flowTotals.$2,
       ),
-      weekExpenses: weekCents
-          .map((int c) => Money.toYuan(c))
-          .toList(growable: false),
-      weekTotalCents: weekCents.fold<int>(0, (int a, int b) => a + b),
-      days: groups,
+      expenseWeek: FlowWeekSummary(
+        kind: FlowKind.expense,
+        cents: List<int>.unmodifiable(weekExpense),
+      ),
+      incomeWeek: FlowWeekSummary(
+        kind: FlowKind.income,
+        cents: List<int>.unmodifiable(weekIncome),
+      ),
+      expenseDays: List<FlowDayGroup>.unmodifiable(expenseDays),
+      incomeDays: List<FlowDayGroup>.unmodifiable(incomeDays),
       pending: pending,
     );
   }

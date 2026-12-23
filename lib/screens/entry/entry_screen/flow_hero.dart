@@ -1,18 +1,25 @@
 part of '../entry_screen.dart';
 
-/// 顶部风景摘要卡：月支出 / 月收入 / 本月结余。
+/// 顶部风景摘要卡：按当前分段展示「月支出 / 月收入」主数字与本月结余。
 ///
-/// 样式全部走全局令牌与 AppSceneryFrame 的局部 Theme（卡面透明、
-/// 白字），页面不写死颜色与圆角。金额由调用方算好传入（元）。
+/// 与资债页 `_heroFor` 同一手法：tab 只换标签 / 主次 / 数字，不新增口径；
+/// 两侧金额始终来自同一份 [FlowMonthSummary]，不混算、不相加。
+/// 样式全部走全局令牌与 AppSceneryFrame 的局部 Theme，页面不写死颜色。
 class FlowHero extends StatelessWidget {
-  const FlowHero({super.key, required this.month});
+  const FlowHero({super.key, required this.month, required this.kind});
 
   final FlowMonthSummary month;
+  final FlowKind kind;
 
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final cs = AppColorSpec.global(context);
+    final bool expense = kind == FlowKind.expense;
+    final String mainLabel = expense ? '月支出' : '月收入';
+    final double mainValue = expense ? month.expense : month.income;
+    final String sideLabel = expense ? '月收入' : '月支出';
+    final double sideValue = expense ? month.income : month.expense;
     return Container(
       decoration: AppSurface.card(context),
       padding: const EdgeInsets.all(AppSpacingSpec.gapSection),
@@ -21,13 +28,13 @@ class FlowHero extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           Text(
-            '月支出',
+            mainLabel,
             style: theme.textTheme.labelMedium
                 ?.copyWith(color: cs.onSurfaceVariant),
           ),
           const SizedBox(height: AppSpacingSpec.gapXxs),
           Text(
-            MoneyFormat.yuan0(month.expense),
+            MoneyFormat.yuan0(mainValue),
             style: theme.textTheme.displaySmall?.copyWith(
               color: context.tokens.income,
               fontWeight: FontWeight.w700,
@@ -35,13 +42,13 @@ class FlowHero extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacingSpec.gapMd),
           Text(
-            '月收入',
+            sideLabel,
             style: theme.textTheme.labelMedium
                 ?.copyWith(color: cs.onSurfaceVariant),
           ),
           const SizedBox(height: AppSpacingSpec.gapXxs),
           Text(
-            MoneyFormat.yuan0(month.income),
+            MoneyFormat.yuan0(sideValue),
             style: theme.textTheme.titleLarge?.copyWith(
               color: context.tokens.expense,
               fontWeight: FontWeight.w600,

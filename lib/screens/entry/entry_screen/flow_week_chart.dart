@@ -4,17 +4,19 @@ const List<String> _kWeekLabels = <String>[
   '周一', '周二', '周三', '周四', '周五', '周六', '周日',
 ];
 
-/// 本周支出周记录：7 格数值 + 柱形 + 周几标签，与原型同构。
+/// 周记录：本周一~周日 7 格数值 + 柱形 + 周几标签，支出 / 收入各一张。
 ///
-/// 只画不算：7 个值与总计都由 [FlowQueryFacade.homeSnapshot] 按单据
-/// occurred_at 归到本周一~周日；信用卡消费不计当天（F9-b）。
+/// 只画不算：7 个值与总计都由 [FlowQueryFacade.homeSnapshot] 单侧生成；
+/// 信用卡消费不计支出当天（F9-b），报销冲减不计收入（F10-a）。
 class FlowWeekChart extends StatelessWidget {
   const FlowWeekChart({
     super.key,
+    required this.kind,
     required this.values,
     required this.total,
   });
 
+  final FlowKind kind;
   final List<double> values;
   final double total;
 
@@ -26,6 +28,9 @@ class FlowWeekChart extends StatelessWidget {
       0,
       (double a, double b) => b > a ? b : a,
     );
+    final Color barColor = kind == FlowKind.expense
+        ? context.tokens.expense
+        : context.tokens.income;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
       child: Container(
@@ -35,7 +40,10 @@ class FlowWeekChart extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Text('本周支出', style: theme.textTheme.titleLarge),
+            Text(
+              kind == FlowKind.expense ? '本周支出' : '本周收入',
+              style: theme.textTheme.titleLarge,
+            ),
             const SizedBox(height: AppSpacingSpec.gapSm),
             Text(
               '总计: ${MoneyFormat.yuan(total)}',
@@ -54,6 +62,7 @@ class FlowWeekChart extends StatelessWidget {
                         label: _kWeekLabels[i],
                         value: i < values.length ? values[i] : 0,
                         max: max,
+                        color: barColor,
                       ),
                     ),
                 ],
@@ -72,11 +81,13 @@ class _FlowWeekColumn extends StatelessWidget {
     required this.label,
     required this.value,
     required this.max,
+    required this.color,
   });
 
   final String label;
   final double value;
   final double max;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
@@ -103,7 +114,7 @@ class _FlowWeekColumn extends StatelessWidget {
               widthFactor: 0.42,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: context.tokens.expense.withValues(alpha: 0.75),
+                  color: color.withValues(alpha: 0.75),
                   borderRadius: BorderRadius.circular(AppRadiusSpec.small),
                 ),
               ),

@@ -191,6 +191,13 @@ void main() {
         await queries.homeSnapshot(db, today: today, days: 3);
     expect(snap.month.expenseCents, 0, reason: 'F9-b 消费当天不计支出');
     expect(snap.month.expenseGap, 0);
+    expect(snap.expenseWeek.totalCents, 0);
+    final FlowDayGroup todayGroup = snap.expenseDays.first;
+    expect(todayGroup.records.length, 1,
+        reason: '单据仍展示在当日明细里，只是不进总额');
+    expect(todayGroup.totalCents, 0);
+    expect(snap.incomeDays.first.totalCents, 0,
+        reason: '收入侧不出现支出单据');
   });
 
   test('删除是真撤销：单据/流水物理消失、余额回滚、无冲正记录', () async {
@@ -232,7 +239,8 @@ void main() {
         Money.centsOf(100));
   });
 
-  test('周记录 / 日记录按 occurred_at 归属，空日照样有 0 卡', () async {
+  test('两侧周 / 日记录各自成套：按 occurred_at 归属、空日照样有 0 卡',
+      () async {
     await insertAccountRow(db, name: '工资卡');
     final DateTime monday = FlowQueryFacade.weekStartOf(today);
     await write.recordExpense(
@@ -253,15 +261,54 @@ void main() {
         at: today,
       ),
     );
+    await write.recordIncome(
+      draft(
+        kind: FlowKind.income,
+        amount: 500,
+        category: await categoryId('income'),
+        account: 1,
+        at: today,
+      ),
+    );
     final FlowHomeSnapshot snap =
         await queries.homeSnapshot(db, today: today, days: 5);
-    expect(snap.weekExpenses[0], 12);
-    expect(snap.weekExpenses[2], 30, reason: '2026-12-23 是周三');
-    expect(snap.weekTotalCents, Money.centsOf(42));
-    expect(snap.days.length, 5);
-    expect(snap.days.first.expenseCents, Money.centsOf(30));
-    expect(snap.days.last.records.isEmpty, isTrue);
-    expect(snap.days.last.expense, 0);
+
+    // 支出侧：周一 12、周三 30（2026-12-23 是周三）。
+    final FlowWeekSummary expenseWeek = snap.expenseWeek;
+    expect(expenseWeek.kind, FlowKind.expense);
+    expect(expenseWeek.cents[0], Money.centsOf(12));
+    expect(expenseWeek.cents[2], Money.centsOf(30));
+    expect(expenseWeek.totalCents, Money.centsOf(42));
+    expect(expenseWeek.title, '本周支出');
+    expect(expenseWeek.values[2], 30);
+
+    // 收入侧：只装收入单，不与支出侧相加、不互相补位。
+    final FlowWeekSummary incomeWeek = snap.incomeWeek;
+    expect(incomeWeek.kind, FlowKind.income);
+    expect(incomeWeek.cents[0], 0);
+    expect(incomeWeek.cents[2], Money.centsOf(500));
+    expect(incomeWeek.totalCents, Money.centsOf(500));
+    expect(incomeWeek.title, '本周收入');
+
+    final List<FlowDayGroup> expenseDays = snap.daysOf(FlowKind.expense);
+    final List<FlowDayGroup> incomeDays = snap.daysOf(FlowKind.income);
+    expect(expenseDays.length, 5);
+    expect(incomeDays.length, 5);
+    expect(expenseDays.first.kind, FlowKind.expense);
+    expect(expenseDays.first.totalLabel, '支');
+    expect(expenseDays.first.totalCents, Money.centsOf(30));
+    expect(expenseDays.first.records.length, 1);
+    expect(expenseDays.first.records.first.kind, FlowKind.expense);
+    expect(incomeDays.first.kind, FlowKind.income);
+    expect(incomeDays.first.totalLabel, '收');
+    expect(incomeDays.first.totalCents, Money.centsOf(500));
+    expect(incomeDays.first.records.length, 1);
+    expect(incomeDays.first.records.first.kind, FlowKind.income);
+    // 空日两侧都各有一张 0 卡，总额由 Money 口径给出，不写负数。
+    expect(expenseDays.last.records.isEmpty, isTrue);
+    expect(expenseDays.last.total, 0);
+    expect(incomeDays.last.records.isEmpty, isTrue);
+    expect(incomeDays.last.total, 0);
   });
 
   test('报销销账：pending→settled、冲减单不计收入、引用随删清空', () async {

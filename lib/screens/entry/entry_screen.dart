@@ -14,14 +14,21 @@ import 'package:yuan/components/components.dart'
         AppIcons,
         AppPageHeader,
         AppSceneryFrame,
+        AppSegmentOption,
+        AppSegmentTabs,
         AppSheetShell,
         AppSurface,
         ConfirmSheetContent,
         SheetCancelAction,
         SheetHeader;
+import 'package:yuan/database/account/account_record.dart';
+import 'package:yuan/database/category/category_record.dart';
 import 'package:yuan/database/flow/flow_record.dart';
+import 'package:yuan/screens/entry/widgets/flow_day_cards.dart';
 import 'package:yuan/screens/entry/widgets/flow_sheets/expense_record_sheet.dart';
 import 'package:yuan/screens/entry/widgets/flow_sheets/income_record_sheet.dart';
+import 'package:yuan/service/account/account_controller.dart';
+import 'package:yuan/service/category/category_controller.dart';
 import 'package:yuan/service/flow/flow_catalog.dart';
 import 'package:yuan/service/flow/flow_query_facade.dart';
 import 'package:yuan/service/flow/flow_reimburse_service.dart';
@@ -35,7 +42,6 @@ import 'package:yuan/components/scaffold/app_page_scaffold.dart';
 
 part 'entry_screen/flow_hero.dart';
 part 'entry_screen/flow_week_chart.dart';
-part 'entry_screen/flow_day_groups.dart';
 
 // ── 页面私有文案（样式一律走全局层）─────────────────────────────
 const String _kPageTitle = '记账';
@@ -43,9 +49,14 @@ const String _kPageSubtitle = '记下每一笔收支，账目从这里开始清�
 const String _kEmptyTitle = '还没有记过一笔';
 const String _kEmptyDescription = '点右下角 ＋，选「记支出」或「记收入」。';
 
-/// 收支首页：风景摘要卡（月支出 / 月收入 / 本月结余）→ 本周支出周记录
-/// → 按连续日期倒序的日记录。数据全部来自 [FlowCatalog] 的一次读库快照，
-/// 页面只画不算口径；写动作交给 [FlowWriteController] 单一入口。
+/// 支出 / 收入两本账（资债页 `_AzTab` 的同款业务差异行）。
+enum _FlowTab { expense, income }
+
+/// 收支首页：与资债页同构，用 [AppSegmentTabs] 分成「支出 / 收入」两本账。
+/// 风景摘要卡随分段换主数字；每段只挂「本周支出 / 本周收入」周记录与
+/// 对应的日记录列表，两侧数据互不相加、互不补位。数据全部来自
+/// [FlowCatalog] 的一次读库快照，页面只画不算口径；写动作交给
+/// [FlowWriteController] 单一入口。
 class EntryScreen extends StatefulWidget {
   const EntryScreen({super.key});
 
@@ -54,6 +65,9 @@ class EntryScreen extends StatefulWidget {
 }
 
 class _EntryScreenState extends State<EntryScreen> {
+  /// 分段：支出 / 收入，默认支出；切换只换视图，不写库、不重算口径。
+  _FlowTab _tab = _FlowTab.expense;
+
   /// FAB 展开态（AppDisclosure 受控，组件自己不持有状态）。
   Set<String> _expanded = const <String>{};
 
@@ -106,6 +120,24 @@ class _EntryScreenState extends State<EntryScreen> {
           expenseFlowCents: 0,
           incomeFlowCents: 0,
         );
+    final FlowKind kind = _tab == _FlowTab.expense
+        ? FlowKind.expense
+        : FlowKind.income;
+    final FlowWeekSummary week = snapshot?.weekOf(kind) ??
+        FlowWeekSummary(kind: kind, cents: List<int>.filled(7, 0));
+    final List<FlowDayGroup> days =
+        snapshot?.daysOf(kind) ?? const <FlowDayGroup>[];
+    // 分类 / 账户名只读快照，供日卡片显示；历史单据的 id 不因分类隐藏或
+    // 账户软删而改写，查不到名字由组件回退成占位文案。
+    final Map<int, String> categoryNames = <int, String>{
+      for (final CategoryRecord c
+          in context.watch<CategoryController>().all)
+        if (c.id != null) c.id!: c.name,
+    };
+    final Map<int, String> accountNames = <int, String>{
+      for (final AccountRecord a in context.watch<AccountController>().all)
+        if (a.id != null) a.id!: a.name,
+    };
 
     return AppPageScaffold(
       showAppBar: false,
@@ -145,7 +177,7 @@ class _EntryScreenState extends State<EntryScreen> {
           // 风景图 Hero：与账户页同一套 AppSceneryFrame，换图只改 byHero。
           AppSceneryFrame(
             asset: HeroBackgrounds.of('entry'),
-            child: FlowHero(month: month),
+            child: FlowHero(month: month, kind: kind),
           ),
           const SizedBox(height: AppSpacingSpec.gapSm),
           // 差额非 0 只提示核对、不自动改数（F12）。
@@ -166,15 +198,19 @@ class _EntryScreenState extends State<EntryScreen> {
           //           ),
           //     ),
           //   ),
-          FlowWeekChart(
-            values: snapshot?.weekExpenses ??
-                const <double>[0, 0, 0, 0, 0, 0, 0],
-            total: snapshot == null
-                ? 0
-                : Money.toYuan(snapshot.weekTotalCents),
+          // 与资债页同一条分段行：支出 / 收入，切换只换下面两块视图。
+          AppSegmentTabs<_FlowTab>(
+            options: const <AppSegmentOption<_FlowTab>>[
+              AppSegmentOption<_FlowTab>(value: _FlowTab.expense, label: '支出'),
+              AppSegmentOption<_FlowTab>(value: _FlowTab.income, label: '收入'),
+            ],
+            selected: _tab,
+            onChanged: (_FlowTab v) => setState(() => _tab = v),
           ),
           const SizedBox(height: AppSpacingSpec.gapSm),
-          if (snapshot == null || snapshot.days.isEmpty)
+          FlowWeekChart(kind: kind, values: week.values, total: week.total),
+          const SizedBox(height: AppSpacingSpec.gapSm),
+          if (snapshot == null || days.isEmpty)
             const Padding(
               padding: EdgeInsets.only(top: AppSpacingSpec.gapXl),
               child: AppEmpty(
@@ -184,10 +220,12 @@ class _EntryScreenState extends State<EntryScreen> {
               ),
             )
           else
-            FlowDayGroups(
-              days: snapshot.days,
-              onDelete: _deleteRecord,
-              onSettle: _settleReimbursement,
+            FlowDayList(
+              days: days,
+              categoryNames: categoryNames,
+              accountNames: accountNames,
+              onDelete: (FlowRecord r) => unawaited(_deleteRecord(r)),
+              onSettle: (FlowRecord r) => unawaited(_settleReimbursement(r)),
             ),
         ],
       ),
