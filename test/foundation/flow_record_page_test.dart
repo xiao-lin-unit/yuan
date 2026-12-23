@@ -1,0 +1,102 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:yuan/components/function/app_amount_keypad.dart';
+
+/// 地基：原型形态的记账录入页与抽象金额键盘。
+///
+/// 键盘只做表达式变换与求值，页面各自持有状态、只产出 FlowRecordDraft；
+/// 两个业务页面不共享业务组件，也不用形态标记切类型。
+void main() {
+  String rd(String p) => File(p).readAsStringSync();
+
+  const String expense = 'lib/screens/entry/expense_record_page.dart';
+  const String income = 'lib/screens/entry/income_record_page.dart';
+  const String keypad = 'lib/components/function/app_amount_keypad.dart';
+
+  test('金额键盘求值：左结合加减、尾部运算符、空表达式', () {
+    expect(AppAmountKeypad.evaluate(''), 0);
+    expect(AppAmountKeypad.evaluate('17'), 17);
+    expect(AppAmountKeypad.evaluate('12.5+3'), 15.5);
+    expect(AppAmountKeypad.evaluate('12+3-4'), 11);
+    expect(AppAmountKeypad.evaluate('12+'), 12);
+    expect(AppAmountKeypad.evaluate('3-10'), -7,
+        reason: '负结果原样交给页面提示，不由键盘夹成 0');
+  });
+
+  test('键盘按键表与求值同源，只有加减没有乘除', () {
+    final String src = rd(keypad);
+    expect(src.contains("const List<List<String>> rows"), isTrue);
+    for (final String key in <String>['AC', '×', '+', '-', '.', '保存']) {
+      expect(src.contains("'$key'"), isTrue, reason: '$key 应在按键表里');
+    }
+    expect(src.contains("'*'"), isFalse);
+    expect(src.contains("'/'"), isFalse);
+    expect(src.contains('static double evaluate(String expression)'), isTrue);
+    expect(src.contains('onSubmit(double.parse(evaluate(expression)'), isTrue,
+        reason: '提交金额必须来自同一个求值函数，不另造公式');
+  });
+
+  test('两个录入页各自独立，且都装配原型三块 + 公共键盘', () {
+    for (final String p in <String>[expense, income]) {
+      final String src = rd(p);
+      expect(src.contains('AppPageScaffold('), isTrue);
+      expect(src.contains('bottom: AppAmountKeypad('), isTrue,
+          reason: '$p 的键盘应固定在 bottom 槽位');
+      expect(src.contains('_CategoryGrid('), isTrue);
+      expect(src.contains('const int columns = 5;'), isTrue,
+          reason: '分类网格按原型的 5 列');
+      expect(src.contains("hintText: '请输入备注'"), isTrue);
+      expect(src.contains('_dateLabel(_occurredAt)'), isTrue);
+      expect(src.contains('Navigator.of(context).pop(FlowRecordDraft('), isTrue,
+          reason: '页面只产出草稿，不写库');
+      expect(src.contains('FlowRecordDraft? show'), isTrue);
+      expect(src.contains('MaterialPageRoute<FlowRecordDraft>'), isTrue,
+          reason: '原型是全屏录入页，不是底部 Sheet');
+      expect(src.contains('更多信息'), isTrue,
+          reason: '原型没有的字段收进更多信息，不堆在首屏');
+      // 一个对应关系：不含另一个形态的专属字段与开关。
+      expect(src.contains('prepayMode'), isFalse);
+      expect(src.contains('isInstallment'), isFalse);
+      expect(src.contains('required String kind'), isFalse);
+    }
+  });
+
+  test('支出 / 收入各自的专属字段不串味', () {
+    final String e = rd(expense);
+    final String i = rd(income);
+    expect(e.contains('FlowKind.expense'), isTrue);
+    expect(e.contains('FlowReimburseState.pending'), isTrue);
+    expect(e.contains('ImageCategory.receipt'), isTrue);
+    expect(e.contains('这条能报销吗'), isTrue);
+    expect(e.contains('payableAccountsFor'), isTrue);
+    expect(e.contains('要不要报税'), isFalse);
+    expect(i.contains('FlowKind.income'), isTrue);
+    expect(i.contains('taxable: _taxable'), isTrue);
+    expect(i.contains('要不要报税'), isTrue);
+    expect(i.contains('AccountKind.investment'), isTrue,
+        reason: 'K4 投资账户不是到账候选');
+    expect(i.contains('小票照片'), isFalse);
+  });
+
+  test('入口切换：主页面调全屏页，旧表单组件已删', () {
+    final String home = rd('lib/screens/entry/entry_screen.dart');
+    expect(home.contains('showExpenseRecordPage(context)'), isTrue);
+    expect(home.contains('showIncomeRecordPage(context)'), isTrue);
+    expect(home.contains('showExpenseRecordSheet'), isFalse);
+    expect(home.contains('showIncomeRecordSheet'), isFalse);
+    for (final String p in <String>[
+      'lib/screens/entry/widgets/flow_sheets/expense_record_sheet.dart',
+      'lib/screens/entry/widgets/flow_sheets/income_record_sheet.dart',
+      'lib/screens/entry/widgets/flow_form_fields.dart',
+    ]) {
+      expect(File(p).existsSync(), isFalse, reason: '$p 应已删除');
+    }
+    expect(
+      rd('lib/components/components.dart').contains(
+        "export 'package:yuan/components/function/app_amount_keypad.dart';",
+      ),
+      isTrue,
+    );
+  });
+}

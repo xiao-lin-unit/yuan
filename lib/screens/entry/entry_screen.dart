@@ -25,8 +25,8 @@ import 'package:yuan/database/account/account_record.dart';
 import 'package:yuan/database/category/category_record.dart';
 import 'package:yuan/database/flow/flow_record.dart';
 import 'package:yuan/screens/entry/widgets/flow_day_cards.dart';
-import 'package:yuan/screens/entry/widgets/flow_sheets/expense_record_sheet.dart';
-import 'package:yuan/screens/entry/widgets/flow_sheets/income_record_sheet.dart';
+import 'package:yuan/screens/entry/expense_record_page.dart';
+import 'package:yuan/screens/entry/income_record_page.dart';
 import 'package:yuan/service/account/account_controller.dart';
 import 'package:yuan/service/category/category_controller.dart';
 import 'package:yuan/service/flow/flow_catalog.dart';
@@ -75,7 +75,7 @@ class _EntryScreenState extends State<EntryScreen> {
 
   Future<void> _addExpense() async {
     _closeFab();
-    final FlowRecordDraft? draft = await showExpenseRecordSheet(context);
+    final FlowRecordDraft? draft = await showExpenseRecordPage(context);
     if (draft == null || !mounted) return;
     try {
       await context.read<FlowWriteController>().recordExpense(draft);
@@ -86,7 +86,7 @@ class _EntryScreenState extends State<EntryScreen> {
 
   Future<void> _addIncome() async {
     _closeFab();
-    final FlowRecordDraft? draft = await showIncomeRecordSheet(context);
+    final FlowRecordDraft? draft = await showIncomeRecordPage(context);
     if (draft == null || !mounted) return;
     try {
       await context.read<FlowWriteController>().recordIncome(draft);
