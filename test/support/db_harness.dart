@@ -3,6 +3,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:yuan/database/account/account_db.dart';
 import 'package:yuan/database/category/category_db.dart';
 import 'package:yuan/database/ledger/az_db.dart';
+import 'package:yuan/database/flow/flow_db.dart';
 import 'package:yuan/database/user/user_db.dart';
 
 /// 测试用内存库：与 DatabaseService._onCreate 同一份模块清单、同一次事务。
@@ -19,6 +20,7 @@ Future<Database> openTestDb() async {
     await CategoryDb().onCreate(txn);
     await AccountDb().onCreate(txn);
     await AzDb().onCreate(txn);
+    await FlowDb().onCreate(txn);
   });
   return db;
 }

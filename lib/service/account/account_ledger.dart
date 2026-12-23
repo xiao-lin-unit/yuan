@@ -222,7 +222,7 @@ class AccountLedger {
   /// 【所属模块】service/core · 账户资金（组合动作）
   /// 【实现功能】消费：组合 debit 写一条 creditSpend 出账流水（契-17：消费与还款不各写一套出账）。
   /// 【使用限制】仅信用卡消费入口；储蓄类支出走同一 debit 根接口但由各自 Controller 组装；必须在事务内调用。
-  /// 【入参与结果】txn / accountId / amount 必填；note / categoryId / payee / occurredAt 可选。返回 `Future<double>`，调用方必须 await。
+  /// 【入参与结果】txn / accountId / amount 必填；note / categoryId / payee / occurredAt / imageRef / refType / refId 可选。返回 `Future<double>`，调用方必须 await。
   /// 【异常与调用方处理】amount<=0 抛 ArgumentError；账户不存在 / DAO 异常上抛并回滚。调用方需自行 try/catch 提示用户。
   Future<double> spend(
     DatabaseExecutor txn, {
@@ -232,6 +232,9 @@ class AccountLedger {
     int? categoryId,
     String payee = '',
     DateTime? occurredAt,
+    String? imageRef,
+    String? refType,
+    int? refId,
   }) =>
       debit(
         txn,
@@ -242,6 +245,9 @@ class AccountLedger {
         categoryId: categoryId,
         payee: payee,
         note: note,
+        imageRef: imageRef,
+        refType: refType,
+        refId: refId,
       );
 
   /// 【所属模块】service/core · 账户资金（组合动作）

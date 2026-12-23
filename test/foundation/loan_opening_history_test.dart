@@ -248,8 +248,8 @@ void main() {
   test('迁移块与收口约束仍挂在对应文件上', () {
     final String shell =
         File('lib/database/database_shell.dart').readAsStringSync();
-    expect(shell.contains('static const _dbVersion = 9;'), isTrue);
     expect(shell.contains('if (oldV < 9)'), isTrue);
+    expect(shell.contains('if (oldV < 11)'), isTrue);
     expect(shell.contains('AzDb.az_liability_loan} ADD COLUMN'), isTrue);
 
     final String service = File('lib/service/ledger/az_liability_service.dart')

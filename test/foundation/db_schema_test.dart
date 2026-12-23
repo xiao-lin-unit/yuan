@@ -31,6 +31,7 @@ void main() {
       'account_investment',
       'account_category_bindings',
       'account_entries',
+      'flow_records',
     ];
     for (final String t in <String>[...required, ...AzSchema.allTables]) {
       expect(tables.contains(t), isTrue, reason: '缺少表 $t');
@@ -49,6 +50,8 @@ void main() {
       'idx_entries_account_time',
       'idx_entries_transfer',
       'idx_bindings_category',
+      'idx_flow_records_list',
+      'idx_flow_records_reimburse',
     ]) {
       expect(indexes.contains(name), isTrue, reason: '缺少索引 $name');
     }

@@ -4,6 +4,7 @@ import 'package:yuan/database/account/account_dao.dart';
 import 'package:yuan/database/account/account_entry_dao.dart';
 import 'package:yuan/database/ledger/az_dao.dart';
 import 'package:yuan/database/category/category_dao.dart';
+import 'package:yuan/database/flow/flow_dao.dart';
 import 'package:yuan/service/account/account_controller.dart';
 import 'package:yuan/service/ledger/az_controller.dart';
 import 'package:yuan/service/category/category_controller.dart';
@@ -18,6 +19,10 @@ import 'package:yuan/service/core/uniqueness_service.dart';
 import 'package:yuan/service/core/startup_contract_check.dart';
 import 'package:yuan/service/core/service_registry.dart';
 import 'package:yuan/service/core/unit_of_work.dart';
+import 'package:yuan/service/flow/flow_catalog.dart';
+import 'package:yuan/service/flow/flow_query_facade.dart';
+import 'package:yuan/service/flow/flow_reimburse_service.dart';
+import 'package:yuan/service/flow/flow_write_controller.dart';
 import 'package:yuan/service/image/image_service.dart';
 import 'package:yuan/service/ledger/az_asset_loan_service.dart';
 import 'package:yuan/service/ledger/az_physical_trade_service.dart';
@@ -51,6 +56,7 @@ class Services {
     final accountDao = AccountDao();
     final accountEntryDao = AccountEntryDao();
     final azDao = AzDao();
+    final flowDao = FlowDao();
 
     // ── 2. 功能接口层（全库唯一实例，页面无关）────────────────────
     final uow = UnitOfWork(db);
@@ -66,6 +72,7 @@ class Services {
       accountDao: accountDao,
       uniqueness: uniqueness,
     );
+    final flowQueries = FlowQueryFacade(dao: flowDao);
     final images = ImageService.instance;
     final imageTx = ImageTransaction(uow, images);
 
@@ -103,6 +110,9 @@ class Services {
 
     final azController = AzController(db, azDao);
     await azController.load();
+
+    final flowCatalog = FlowCatalog(db, flowDao, flowQueries);
+    await flowCatalog.load();
 
     // ── 4. 业务处理器（薄层：校验 + 调功能接口 + 提交后刷新）────────
     final savings = SavingsAccountController(
@@ -183,6 +193,21 @@ class Services {
       refreshAccounts: () => accountController.load(),
     );
 
+    // 收支侧：写入口与报销销账都注入同一个 uow；刷新只挂 afterCommit。
+    final flowWrite = FlowWriteController(
+      uow: uow,
+      dao: flowDao,
+      catalog: flowCatalog,
+      ledger: accountLedger,
+      accountController: accountController,
+      imageTx: imageTx,
+    );
+    final flowReimburse = FlowReimburseService(
+      uow: uow,
+      dao: flowDao,
+      catalog: flowCatalog,
+    );
+
     // 软件只在打开时处理数据：启动这里对每张信用卡判一次跨账单日并归零
     // 方案 A 两列，不写任何流水、不做定时任务。登记挂卡分期时会在同一
     // 事务里再判一次（IF-A12），两处共用 CreditCardAccountController 的
@@ -213,6 +238,10 @@ class Services {
       uniqueness: uniqueness,
       queries: queries,
       imageTx: imageTx,
+      flowCatalog: flowCatalog,
+      flowWrite: flowWrite,
+      flowQueries: flowQueries,
+      flowReimburse: flowReimburse,
     );
 
     // 装配清单（唯一真源）：新增模块只加一行，Provider 注册与启动期校验
@@ -234,6 +263,9 @@ class Services {
       ServiceEntry.notifier<AzController>(
           (l) => l.azController as AzController,
           label: 'AzController(无uow注入)'),
+      ServiceEntry.notifier<FlowCatalog>(
+          (l) => l.flowCatalog as FlowCatalog,
+          label: 'FlowCatalog(无uow注入)'),
       // ↓ 非 ChangeNotifier：走 Provider<T>.value。写成 .notifier<T>()
       //   会在编译期因 T extends ChangeNotifier 约束报错。
       ServiceEntry<SavingsAccountController>(SavingsAccountController,
@@ -275,6 +307,15 @@ class Services {
       ServiceEntry<AzPhysicalTradeService>(AzPhysicalTradeService,
           (l) => l.azPhysicalTrade as AzPhysicalTradeService,
           uowOf: (l) => (l.azPhysicalTrade as AzPhysicalTradeService).uow),
+      ServiceEntry<FlowWriteController>(FlowWriteController,
+          (l) => l.flowWrite as FlowWriteController,
+          uowOf: (l) => (l.flowWrite as FlowWriteController).uow),
+      ServiceEntry<FlowReimburseService>(FlowReimburseService,
+          (l) => l.flowReimburse as FlowReimburseService,
+          uowOf: (l) => (l.flowReimburse as FlowReimburseService).uow),
+      ServiceEntry<FlowQueryFacade>(FlowQueryFacade,
+          (l) => l.flowQueries as FlowQueryFacade,
+          label: 'flowQueries(只读)'),
     ];
 
     // Provider 列表由清单派生（原先是 20+ 行手写，漏注册是高频失误）。

@@ -117,7 +117,7 @@ void main() {
   test('迁移脚本仍挂在 _onUpgrade 的 v7→v8 / v9→v10 分支', () {
     final String src =
         File('lib/database/database_shell.dart').readAsStringSync();
-    expect(src.contains('static const _dbVersion = 10;'), isTrue);
+    expect(src.contains('static const _dbVersion = 11;'), isTrue);
     expect(src.contains('if (oldV < 10)'), isTrue);
     expect(src.contains('DROP INDEX IF EXISTS uq_az_liabilities_active_name'), isTrue);
     expect(src.contains('if (oldV < 8)'), isTrue);

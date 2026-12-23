@@ -153,6 +153,10 @@ class ServiceLocator {
     required this.uniqueness,
     required this.queries,
     required this.imageTx,
+    this.flowCatalog,
+    this.flowWrite,
+    this.flowQueries,
+    this.flowReimburse,
   });
 
   final Object uow;
@@ -185,4 +189,10 @@ class ServiceLocator {
   final Object uniqueness;
   final Object queries;
   final Object imageTx;
+
+  /// 收支模块装配产物（新增模块在此加字段，registry 仍是一张表）。
+  final Object? flowCatalog;
+  final Object? flowWrite;
+  final Object? flowQueries;
+  final Object? flowReimburse;
 }

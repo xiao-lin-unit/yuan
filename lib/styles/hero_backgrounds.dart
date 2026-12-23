@@ -32,12 +32,14 @@ abstract final class HeroBackgrounds {
 
   /// Hero 卡 → 背景图。key 与页面一一对应，互不干扰。
   ///
+  /// - `entry`           记账页顶部主卡（月支出 / 月收入 / 本月结余）
   /// - `accounts`        账户页顶部主卡
   /// - `ledger`          资债页顶部主卡
   /// - `accountDetail`   账户详情页摘要卡（默认 null = 不用图）
   /// - `assetDetail`     资产详情页摘要卡（默认 null = 不用图）
   /// - `liabilityDetail` 负债详情页摘要卡（默认 null = 不用图）
   static const Map<String, String?> byHero = <String, String?>{
+    'entry': 'assets/images/热气球.jfif',
     'accounts': 'assets/images/热气球.jfif',
     'ledger': 'assets/images/峡谷.jfif',
     'accountDetail': 'assets/images/雪山.jfif',

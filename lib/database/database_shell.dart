@@ -8,6 +8,7 @@ import 'package:yuan/database/ledger/az_db.dart';
 import 'package:yuan/database/ledger/az_entry_type.dart';
 import 'package:yuan/database/db_module.dart';
 import 'package:yuan/database/category/category_db.dart';
+import 'package:yuan/database/flow/flow_db.dart';
 import 'package:yuan/database/user/user_db.dart';
 
 /// 数据库服务：只负责建库建表，不存任何业务表。
@@ -46,7 +47,7 @@ class DatabaseService {
   static const _dbName = 'yuan.db';
 
   /// 发布基线：所有表由 `_onCreate` 一次建齐，之后每个版本只追加迁移。
-  static const _dbVersion = 10;
+  static const _dbVersion = 11;
   Database? _db;
 
   /// 全新安装的**唯一 Schema 清单**。新增模块只需登记在这里，
@@ -56,6 +57,7 @@ class DatabaseService {
     CategoryDb(),
     AccountDb(),
     AzDb(),
+    FlowDb(),
   ];
 
   Future<Database> get database async {
@@ -120,6 +122,8 @@ class DatabaseService {
   ///   归档行不再占名字，同名贷款 / 分期可以共存。
   /// v5→v6：新增 A7~A11 通用历史记录表；复用 AzDb.onCreate 的 IF NOT EXISTS
   /// 幂等补建，只补缺失表，不重建已有表、不丢数据。
+  /// v10→v11：收支模块 1 张 flow_records 表 + 4 个索引；复用同一份
+  /// FlowDb.onCreate 的 IF NOT EXISTS，不手写第二份 DDL、不灌种子。
   Future<void> _onUpgrade(Database db, int oldV, int newV) async {
     if (oldV < 2) {
       await db.transaction((Transaction txn) async {
@@ -202,6 +206,12 @@ class DatabaseService {
         // 负债不再按名称查重，撤掉旧库里的名称唯一索引：归档行不再占名字，
         // 同名贷款 / 分期可以共存；与 v7→v8 资产侧同一套处置。
         await txn.execute('DROP INDEX IF EXISTS uq_az_liabilities_active_name');
+      });
+    }
+    if (oldV < 11) {
+      await db.transaction((Transaction txn) async {
+        // 收支模块开工：复用唯一 Schema 清单里的 FlowDb.onCreate 幂等补建。
+        await FlowDb().onCreate(txn);
       });
     }
   }
