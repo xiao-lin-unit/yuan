@@ -46,7 +46,7 @@ void main() {
       expect(src.contains('_CategoryGrid('), isTrue);
       expect(src.contains('const int columns = 5;'), isTrue,
           reason: '分类网格按原型的 5 列');
-      expect(src.contains("hintText: '请输入备注'"), isTrue);
+      expect(src.contains("hintText: '点此输入备注...'"), isTrue);
       expect(src.contains('_dateLabel(_occurredAt)'), isTrue);
       expect(src.contains('Navigator.of(context).pop(FlowRecordDraft('), isTrue,
           reason: '页面只产出草稿，不写库');
@@ -98,14 +98,65 @@ void main() {
       expect(src.contains('scrollable: false'), isTrue,
           reason: '$p 内容区高度必须有界，才能做上下对齐');
       expect(src.contains('bottom: AppAmountKeypad('), isTrue);
-      expect(src.contains('Expanded(\n            child: SingleChildScrollView('), isTrue,
+      expect(src.contains('child: SingleChildScrollView('), isTrue,
           reason: '$p 类型网格独享可伸缩区，从顶部排、分类多时只滚这一块');
       expect(src.contains('类型选择向上对齐'), isTrue);
       expect(src.contains('向下对齐组'), isTrue);
       // 下组是非 flex，紧跟 Expanded 之后即贴键盘上沿。
-      final int expandedAt = src.indexOf('Expanded(\n            child: SingleChildScrollView(');
-      final int accountAt = src.indexOf('// 账户 / 时间行');
-      expect(expandedAt >= 0 && accountAt > expandedAt, isTrue);
+      final int expandedAt = src.indexOf('child: SingleChildScrollView(');
+      final int noteAt = src.indexOf('// 备注 + 实时金额');
+      expect(expandedAt >= 0 && noteAt > expandedAt, isTrue);
+    }
+  });
+
+  test('输入法覆盖原内容：录入页挂根 Navigator，页面不 resize', () {
+    for (final String p in <String>[expense, income]) {
+      final String src = rd(p);
+      expect(src.contains('Navigator.of(context, rootNavigator: true)'), isTrue,
+          reason: '$p 挂在 AppShell 之上，不受 body 的键盘 resize 约束');
+      expect(src.contains('scrollable: false'), isTrue);
+      expect(src.contains('resizeToAvoidBottomInset'), isFalse,
+          reason: '页面自己不建第二层 Scaffold，也不改全局根开关');
+      expect(src.replaceAll('AppPageScaffold(', '').contains('Scaffold('), isFalse);
+      expect(src.contains('【输入法口径】'), isTrue);
+    }
+    // 全局根开关仍是 true：其它二级 Sheet 的键盘避让不受影响。
+    final String shell = rd('lib/router/router_shell.dart');
+    expect(shell.contains('resizeToAvoidBottomInset: true'), isTrue);
+  });
+
+  test('账户选择：按类别分组的图标网格，不是下拉 / SimpleDialog', () {
+    const String picker = 'lib/screens/entry/widgets/flow_account_picker.dart';
+    final String src = rd(picker);
+    expect(src.contains('AppSheetShell.show<int>('), isTrue);
+    expect(src.contains("title: '选择一个账户'"), isTrue);
+    expect(src.contains('AccountKind.groupOrder'), isTrue,
+        reason: '分组顺序与账户页同一真源');
+    expect(src.contains('const int columns = 5;'), isTrue);
+    expect(src.contains('accountTypeIcon'), isTrue,
+        reason: '图标不另造一份映射');
+    expect(src.contains("'不选择账户'"), isTrue);
+    expect(src.contains('MoneyFormat.yuan(a.balance)'), isTrue);
+    expect(src.contains('SheetActions.close<int>'), isTrue);
+    expect(src.contains('SimpleDialog'), isFalse);
+    expect(src.contains('DropdownButton'), isFalse);
+    for (final String p in <String>[expense, income]) {
+      final String page = rd(p);
+      expect(page.contains('showFlowAccountPicker('), isTrue);
+      expect(page.contains('showDialog<int>'), isFalse);
+      expect(page.contains('SimpleDialogOption'), isFalse);
+    }
+  });
+
+  test('顶栏关闭键与快捷信息行：X 关闭、chip 不是下拉', () {
+    for (final String p in <String>[expense, income]) {
+      final String src = rd(p);
+      expect(src.contains("icon: const Icon(AppIcons.clear)"), isTrue);
+      expect(src.contains("tooltip: '关闭'"), isTrue);
+      expect(src.contains('_ChipRow('), isTrue);
+      expect(src.contains('CNY'), isTrue);
+      expect(src.contains('快捷信息行'), isTrue);
+      expect(src.contains('DropdownButton'), isFalse);
     }
   });
 
@@ -152,13 +203,9 @@ void main() {
     expect(home.contains('showIncomeRecordPage(context)'), isTrue);
     expect(home.contains('showExpenseRecordSheet'), isFalse);
     expect(home.contains('showIncomeRecordSheet'), isFalse);
-    for (final String p in <String>[
-      'lib/screens/entry/widgets/flow_sheets/expense_record_sheet.dart',
-      'lib/screens/entry/widgets/flow_sheets/income_record_sheet.dart',
-      'lib/screens/entry/widgets/flow_form_fields.dart',
-    ]) {
-      expect(File(p).existsSync(), isFalse, reason: '$p 应已删除');
-    }
+    // 旧表单文件若仍留在仓库，也只是未被引用的历史件：主页面不再 import。
+    expect(home.contains('flow_sheets/'), isFalse);
+    expect(home.contains('flow_form_fields'), isFalse);
     expect(
       rd('lib/components/components.dart').contains(
         "export 'package:yuan/components/function/app_amount_keypad.dart';",

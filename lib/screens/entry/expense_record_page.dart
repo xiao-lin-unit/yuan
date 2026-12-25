@@ -17,6 +17,7 @@ import 'package:yuan/components/tokens/app_metrics.dart';
 import 'package:yuan/database/account/account_record.dart';
 import 'package:yuan/database/category/category_record.dart';
 import 'package:yuan/database/flow/flow_record.dart';
+import 'package:yuan/screens/entry/widgets/flow_account_picker.dart';
 import 'package:yuan/service/account/account_controller.dart';
 import 'package:yuan/service/category/category_controller.dart';
 import 'package:yuan/service/image/image_category.dart';
@@ -25,15 +26,20 @@ import 'package:yuan/styles/spec/app_spec.dart';
 import 'package:yuan/styles/theme_tokens.dart' hide AppIconSize;
 
 /// 【所属模块】screens/entry · 支出录入页
-/// 【实现功能】按原型的全屏记账页收集一笔支出：顶栏 → 5 列分类图标网格 →
-///   账户 / 时间行 → 备注与实时金额 → 底部数字键盘；原型没有的字段收在「更多信息」里。
+/// 【实现功能】全屏记账页：关闭 + 居中标题的顶栏 → 类型网格独占上半区 →
+///   备注与实时金额 → 快捷信息行 → 底部金额键盘；原型没有的字段收在「更多信息」。
 /// 【使用限制】复用的全是抽象公共组件（AppPageScaffold / AppAmountKeypad /
 ///   AppIconBadge / AppImageRef / SingleImagePickerWidget）；业务部件为本页私有，
 ///   不与收入页共享、不用形态标记字段切类型；页面不写库，只产出 FlowRecordDraft。
 /// 【入参与结果】[showExpenseRecordPage] 收 context，返回 `Future<FlowRecordDraft?>`；取消返回 null。
 /// 【异常与调用方处理】校验失败用 AppFeedback 提示并留在页面；写库异常由调用方 try/catch。
+///
+/// 【输入法口径】本页挂**根 Navigator** 的全屏 route（在 AppShell 之上），
+/// 且 [AppPageScaffold] 不建 Scaffold；因此系统输入法直接盖住下半部分内容，
+/// 不像挂在 ShellRoute body 里的页面那样被 resize 整体上顶。这是有意的例外，
+/// 只影响两张录入页，账户编辑器等二级 Sheet 仍走原来的键盘避让。
 Future<FlowRecordDraft?> showExpenseRecordPage(BuildContext context) async =>
-    Navigator.of(context).push<FlowRecordDraft>(
+    Navigator.of(context, rootNavigator: true).push<FlowRecordDraft>(
       MaterialPageRoute<FlowRecordDraft>(
         builder: (BuildContext _) => const ExpenseRecordPage(),
       ),
@@ -77,7 +83,7 @@ class _ExpenseRecordPageState extends State<ExpenseRecordPage> {
       context
           .read<AccountController>()
           .payableAccountsFor(null)
-          .toList(growable: false);
+          .toList(growable: false);;
 
   List<CategoryRecord> _categoriesOf(BuildContext context) => context
       .read<CategoryController>()
@@ -92,21 +98,13 @@ class _ExpenseRecordPageState extends State<ExpenseRecordPage> {
       AppFeedback.of(context).error('暂无可选账户，请先到「账户」页新建。');
       return;
     }
-    final int? picked = await showDialog<int>(
-      context: context,
-      builder: (BuildContext ctx) => SimpleDialog(
-        title: const Text('选择付款账户'),
-        children: <Widget>[
-          for (final AccountRecord a in accounts)
-            if (a.id != null)
-              SimpleDialogOption(
-                onPressed: () => Navigator.of(ctx).pop(a.id),
-                child: Text(a.name),
-              ),
-        ],
-      ),
+    // 按类别分组的图标网格，不是下拉选择；null = 弹层里的「不选择账户」。
+    final int? picked = await showFlowAccountPicker(
+      context,
+      accounts: accounts,
+      selected: _accountId,
     );
-    if (picked != null) setState(() => _accountId = picked);
+    setState(() => _accountId = picked);
   }
 
   Future<void> _pickDate() async {
@@ -126,6 +124,8 @@ class _ExpenseRecordPageState extends State<ExpenseRecordPage> {
           _occurredAt.minute,
         ));
   }
+
+  void _toggleMore() => setState(() => _more = !_more);
 
   void _save(double amount) {
     if (amount <= 0) {
@@ -180,7 +180,7 @@ class _ExpenseRecordPageState extends State<ExpenseRecordPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          // 顶栏：返回 + 居中标题，下面一条分隔线（原型同构）。
+          // 顶栏：X 关闭 + 居中标题，下面一条分隔线。
           SizedBox(
             height: AppSpacingSpec.gapControl,
             child: Stack(
@@ -189,8 +189,8 @@ class _ExpenseRecordPageState extends State<ExpenseRecordPage> {
                 Align(
                   alignment: Alignment.centerLeft,
                   child: IconButton(
-                    icon: const Icon(AppIcons.chevronLeft),
-                    tooltip: '返回',
+                    icon: const Icon(AppIcons.clear),
+                    tooltip: '关闭',
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ),
@@ -199,10 +199,8 @@ class _ExpenseRecordPageState extends State<ExpenseRecordPage> {
             ),
           ),
           Divider(height: 1, color: cs.outlineVariant),
-          const SizedBox(height: AppSpacingSpec.gapMd),
-          // 类型选择向上对齐：这一块吃掉所有剩余高度，网格从顶部开始排，
-          // 分类少时下方自然就是留白；分类多（31 个预设）时只有这一块可滚，
-          // 账户 / 备注 / 键盘始终贴在底部，互不挤压。
+          // 类型选择向上对齐：独占一块可伸缩区域，网格从顶部开始排；
+          // 类型少时下方自然留白，类型多时只有这一块下滑，下面几行不动。
           Expanded(
             child: SingleChildScrollView(
               child: Padding(
@@ -218,33 +216,8 @@ class _ExpenseRecordPageState extends State<ExpenseRecordPage> {
               ),
             ),
           ),
-          Divider(height: 1, color: cs.outlineVariant),
-          // 以下为向下对齐组：非 flex、紧跟在可伸缩的类型区之后，
-          // 于是恒定贴在键盘上沿；更多信息展开时由上面的 Expanded 让位。
-          // 账户 / 时间行：与原型「账户 … 今天 17:57」同一行两块。
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacingSpec.gapMd,
-              vertical: AppSpacingSpec.gapXs,
-            ),
-            child: Row(
-              children: <Widget>[
-                Expanded(
-                  child: InkWell(
-                    onTap: () => unawaited(_pickAccount()),
-                    child: Text(accountName, style: theme.textTheme.bodyLarge),
-                  ),
-                ),
-                InkWell(
-                  onTap: () => unawaited(_pickDate()),
-                  child: Text(
-                    _dateLabel(_occurredAt),
-                    style: theme.textTheme.bodyLarge,
-                  ),
-                ),
-              ],
-            ),
-          ),
+          // 以下为向下对齐组：非 flex、紧跟可伸缩的类型区之后，恒定贴在
+          // 键盘上沿；「更多信息」展开时由上面的 Expanded 让位，不溢出。
           Divider(height: 1, color: cs.outlineVariant),
           // 备注 + 实时金额：键盘求值只作展示，保存时才定案。
           Padding(
@@ -258,7 +231,7 @@ class _ExpenseRecordPageState extends State<ExpenseRecordPage> {
                   child: TextField(
                     controller: _note,
                     decoration: const InputDecoration(
-                      hintText: '请输入备注',
+                      hintText: '点此输入备注...',
                       border: InputBorder.none,
                       isDense: true,
                     ),
@@ -267,40 +240,45 @@ class _ExpenseRecordPageState extends State<ExpenseRecordPage> {
                 ),
                 const SizedBox(width: AppSpacingSpec.gapSm),
                 Text(
-                  amount.toStringAsFixed(2),
+                  amount.toStringAsFixed(1),
                   style: theme.textTheme.titleLarge?.copyWith(
                     color: context.tokens.expense,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-              ],
-            ),
-          ),
-          // 原型里没有的字段收进「更多信息」，默认收起不挡主界面。
-          InkWell(
-            onTap: () => setState(() => _more = !_more),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacingSpec.gapMd,
-                vertical: AppSpacingSpec.gapXs,
-              ),
-              child: Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Text(
-                      '更多信息',
-                      style: theme.textTheme.bodySmall
-                          ?.copyWith(color: cs.onSurfaceVariant),
-                    ),
-                  ),
-                  Icon(
-                    _more ? AppIcons.clear : AppIcons.expandMore,
+                const SizedBox(width: AppSpacingSpec.gapXs),
+                Text('CNY', style: theme.textTheme.bodyMedium),
+                InkWell(
+                  onTap: _toggleMore,
+                  child: Icon(
+                    _more ? AppIcons.expandMore : AppIcons.chevronRight,
                     size: AppIconSize.sm,
                     color: cs.onSurfaceVariant,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
+          ),
+          // 快捷信息行：账户 / 日期 / 报销 / 图片 / 更多信息，
+          // 与类型网格同一套「图标 + 名称」语言，不是下拉框。
+          _ChipRow(
+            chips: <_Chip>[
+              _Chip(label: accountName, onTap: () => unawaited(_pickAccount())),
+              _Chip(
+                  label: _dateLabel(_occurredAt),
+                  onTap: () => unawaited(_pickDate())),
+              _Chip(
+                label: _reimbursable ? '可报销' : '报销',
+                onTap: () => setState(() => _reimbursable = !_reimbursable),
+              ),
+              _Chip(label: '图片', onTap: () {
+                if (!_more) _toggleMore();
+              }),
+              _Chip(
+                label: _more ? '收起' : '更多信息',
+                onTap: _toggleMore,
+              ),
+            ],
           ),
           if (_more) _moreBlock(context),
         ],
@@ -350,6 +328,57 @@ class _ExpenseRecordPageState extends State<ExpenseRecordPage> {
               ),
             ],
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 快捷信息行的一枚胶囊：只摆文字与点击，不持有业务状态。
+class _Chip {
+  const _Chip({required this.label, required this.onTap});
+  final String label;
+  final VoidCallback onTap;
+}
+
+class _ChipRow extends StatelessWidget {
+  const _ChipRow({required this.chips});
+  final List<_Chip> chips;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme cs = AppColorSpec.global(context);
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacingSpec.gapMd,
+        vertical: AppSpacingSpec.gapXs,
+      ),
+      child: Row(
+        children: <Widget>[
+          for (final _Chip c in chips) ...<Widget>[
+            Padding(
+              padding: const EdgeInsets.only(right: AppSpacingSpec.gapXs),
+              child: Material(
+                color: cs.surfaceContainerLow,
+                borderRadius:
+                    BorderRadius.circular(AppRadiusSpec.surfaceCard),
+                child: InkWell(
+                  borderRadius:
+                      BorderRadius.circular(AppRadiusSpec.surfaceCard),
+                  onTap: c.onTap,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacingSpec.gapMd,
+                      vertical: AppSpacingSpec.gapXs,
+                    ),
+                    child: Text(c.label, style: theme.textTheme.bodyMedium),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
