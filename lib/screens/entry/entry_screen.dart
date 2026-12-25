@@ -5,11 +5,9 @@ import 'package:provider/provider.dart';
 
 import 'package:yuan/components/components.dart'
     show
-        AppDisclosure,
         AppEmpty,
         AppErrorText,
         AppFeedback,
-        AppFloatAction,
         AppFloatButton,
         AppIcons,
         AppPageHeader,
@@ -50,6 +48,7 @@ const String _kEmptyTitle = '还没有记过一笔';
 const String _kEmptyDescription = '点右下角 ＋，选「记支出」或「记收入」。';
 
 /// 支出 / 收入两本账（资债页 `_AzTab` 的同款业务差异行）。
+/// 当前分段同时决定周 / 日记录取哪一侧，以及右下角新增按钮打开哪张录入页。
 enum _FlowTab { expense, income }
 
 /// 收支首页：与资债页同构，用 [AppSegmentTabs] 分成「支出 / 收入」两本账。
@@ -68,13 +67,7 @@ class _EntryScreenState extends State<EntryScreen> {
   /// 分段：支出 / 收入，默认支出；切换只换视图，不写库、不重算口径。
   _FlowTab _tab = _FlowTab.expense;
 
-  /// FAB 展开态（AppDisclosure 受控，组件自己不持有状态）。
-  Set<String> _expanded = const <String>{};
-
-  void _closeFab() => setState(() => _expanded = const <String>{});
-
   Future<void> _addExpense() async {
-    _closeFab();
     final FlowRecordDraft? draft = await showExpenseRecordPage(context);
     if (draft == null || !mounted) return;
     try {
@@ -85,7 +78,6 @@ class _EntryScreenState extends State<EntryScreen> {
   }
 
   Future<void> _addIncome() async {
-    _closeFab();
     final FlowRecordDraft? draft = await showIncomeRecordPage(context);
     if (draft == null || !mounted) return;
     try {
@@ -147,23 +139,11 @@ class _EntryScreenState extends State<EntryScreen> {
         0,
         AppLayout.pageBottom,
       ),
+      // 一个新增按钮：当前分段决定打开哪一张录入页，不再展开两个动作。
       floating: AppFloatButton(
-        label: '记一笔',
-        actions: <AppFloatAction>[
-          AppFloatAction(
-            label: '记支出',
-            icon: AppIcons.entry,
-            onPressed: () => unawaited(_addExpense()),
-          ),
-          AppFloatAction(
-            label: '记收入',
-            icon: AppIcons.add,
-            onPressed: () => unawaited(_addIncome()),
-          ),
-        ],
-        disclosure: AppDisclosure(
-          activeKeys: _expanded,
-          onChanged: (Set<String> keys) => setState(() => _expanded = keys),
+        label: _tab == _FlowTab.expense ? '记支出' : '记收入',
+        onPressed: () => unawaited(
+          _tab == _FlowTab.expense ? _addExpense() : _addIncome(),
         ),
       ),
       child: Column(

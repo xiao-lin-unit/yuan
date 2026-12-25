@@ -4,6 +4,8 @@ part of '../entry_screen.dart';
 ///
 /// 与资债页 `_heroFor` 同一手法：tab 只换标签 / 主次 / 数字，不新增口径；
 /// 两侧金额始终来自同一份 [FlowMonthSummary]，不混算、不相加。
+/// 三个数字（主数字 / 次数字 / 本月结余）都是**当月 1 日 ~ 今天已生成**
+/// 的记录，与下方日记录同一窗口，不是最近 30 天的滚动合计。
 /// 样式全部走全局令牌与 AppSceneryFrame 的局部 Theme，页面不写死颜色。
 class FlowHero extends StatelessWidget {
   const FlowHero({super.key, required this.month, required this.kind});

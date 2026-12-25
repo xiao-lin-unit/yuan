@@ -380,6 +380,11 @@ void main() {
     expect(snap.month.expenseGap, 0);
     expect(snap.month.incomeCents, 0);
     expect(snap.month.incomeGap, 0);
+    // Hero 卡三个数字直接取 month：月支出 30、月收入 0、本月结余 -30；
+    // 上月 88/99 与未来 77 都不进本月口径（不是最近 30 天滚动）。
+    expect(snap.month.expense, 30);
+    expect(snap.month.income, 0);
+    expect(snap.month.balance, -30);
     // 周记录仍 7 格，跨到上月的格为 0，不因上月单据而出现数字。
     expect(snap.expenseWeek.cents[2], Money.centsOf(20));
     expect(snap.expenseWeek.totalCents, Money.centsOf(20));

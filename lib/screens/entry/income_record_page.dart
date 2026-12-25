@@ -170,7 +170,7 @@ class _IncomeRecordPageState extends State<IncomeRecordPage> {
 
     return AppPageScaffold(
       showAppBar: false,
-      scrollable: true,
+      scrollable: false,
       padding: const EdgeInsets.fromLTRB(0, 0, 0, AppSpacingSpec.gapSm),
       bottom: AppAmountKeypad(
         expression: _expression,
@@ -179,7 +179,6 @@ class _IncomeRecordPageState extends State<IncomeRecordPage> {
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           // 顶栏：返回 + 居中标题，下面一条分隔线（原型同构）。
           SizedBox(
@@ -201,17 +200,27 @@ class _IncomeRecordPageState extends State<IncomeRecordPage> {
           ),
           Divider(height: 1, color: cs.outlineVariant),
           const SizedBox(height: AppSpacingSpec.gapMd),
-          // 5 列分类图标网格：点格即选，选中项用主题色描边。
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacingSpec.gapMd),
-            child: _CategoryGrid(
-              categories: categories,
-              selected: _categoryId,
-              onPick: (int id) => setState(() => _categoryId = id),
+          // 类型选择向上对齐：这一块吃掉所有剩余高度，网格从顶部开始排，
+          // 分类少时下方自然就是留白；分类多（31 个预设）时只有这一块可滚，
+          // 账户 / 备注 / 键盘始终贴在底部，互不挤压。
+          Expanded(
+            child: SingleChildScrollView(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacingSpec.gapMd,
+                  vertical: AppSpacingSpec.gapSm,
+                ),
+                child: _CategoryGrid(
+                  categories: categories,
+                  selected: _categoryId,
+                  onPick: (int id) => setState(() => _categoryId = id),
+                ),
+              ),
             ),
           ),
-          const SizedBox(height: AppSpacingSpec.gapSm),
           Divider(height: 1, color: cs.outlineVariant),
+          // 以下为向下对齐组：非 flex、紧跟在可伸缩的类型区之后，
+          // 于是恒定贴在键盘上沿；更多信息展开时由上面的 Expanded 让位。
           // 账户 / 时间行：与原型「账户 … 今天 17:57」同一行两块。
           Padding(
             padding: const EdgeInsets.symmetric(

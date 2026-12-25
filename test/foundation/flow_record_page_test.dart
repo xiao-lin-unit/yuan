@@ -79,6 +79,50 @@ void main() {
     expect(i.contains('小票照片'), isFalse);
   });
 
+  test('右下角只有一个新增按钮，由当前分段决定打开哪张录入页', () {
+    final String home = rd('lib/screens/entry/entry_screen.dart');
+    expect(RegExp(r'AppFloatButton\(').allMatches(home).length, 1);
+    expect(home.contains('AppFloatAction'), isFalse,
+        reason: '不再展开「记支出 / 记收入」两个动作');
+    expect(home.contains('AppDisclosure'), isFalse);
+    expect(home.contains('_expanded'), isFalse);
+    expect(home.contains("label: _tab == _FlowTab.expense ? '记支出' : '记收入'"),
+        isTrue);
+    expect(home.contains('_tab == _FlowTab.expense ? _addExpense() : _addIncome()'),
+        isTrue, reason: 'tag 为支出开支出页、为收入开收入页');
+  });
+
+  test('录入页：类型向上对齐、其它内容向下对齐、中间留白', () {
+    for (final String p in <String>[expense, income]) {
+      final String src = rd(p);
+      expect(src.contains('scrollable: false'), isTrue,
+          reason: '$p 内容区高度必须有界，才能做上下对齐');
+      expect(src.contains('bottom: AppAmountKeypad('), isTrue);
+      expect(src.contains('Expanded(\n            child: SingleChildScrollView('), isTrue,
+          reason: '$p 类型网格独享可伸缩区，从顶部排、分类多时只滚这一块');
+      expect(src.contains('类型选择向上对齐'), isTrue);
+      expect(src.contains('向下对齐组'), isTrue);
+      // 下组是非 flex，紧跟 Expanded 之后即贴键盘上沿。
+      final int expandedAt = src.indexOf('Expanded(\n            child: SingleChildScrollView(');
+      final int accountAt = src.indexOf('// 账户 / 时间行');
+      expect(expandedAt >= 0 && accountAt > expandedAt, isTrue);
+    }
+  });
+
+  test('Hero 卡与月汇总是本月口径，不含最近 30 天滚动', () {
+    final String hero = rd('lib/screens/entry/entry_screen/flow_hero.dart');
+    expect(hero.contains('FlowMonthSummary month'), isTrue);
+    expect(hero.contains('month.balance'), isTrue);
+    expect(hero.contains('当月 1 日 ~ 今天'), isTrue);
+    expect(hero.contains('最近 30 天'), isTrue, reason: '注释写明不是 30 天滚动');
+    expect(hero.contains('Duration(days: 30)'), isFalse);
+    final String facade = rd('lib/service/flow/flow_query_facade.dart');
+    expect(facade.contains('Duration(days: 30)'), isFalse);
+    expect(facade.contains('口径为当月 1 日 ~ 今天已生成的记录'), isTrue);
+    expect(facade.contains('_flowTotals(db, mFrom, dayTo, bookId)'), isTrue,
+        reason: '流水合计与单据同一窗口，Hero 不会算到月底');
+  });
+
   test('首页快照窗口恒为当月 1 日 ~ 今天', () {
     final String src = rd('lib/service/flow/flow_query_facade.dart');
     expect(src.contains('int days = 30'), isFalse,
