@@ -27,7 +27,7 @@ import 'package:yuan/styles/theme_tokens.dart' hide AppIconSize;
 
 /// 【所属模块】screens/entry · 收入录入页
 /// 【实现功能】全屏记账页：关闭 + 居中标题的顶栏 → 类型网格独占上半区 →
-///   备注与实时金额 → 快捷信息行 → 底部金额键盘；原型没有的字段收在「更多信息」。
+///   备注与实时金额 → 快捷信息行 → 底部金额键盘；原型没有的字段收在「更多」展开块。
 /// 【使用限制】复用的全是抽象公共组件（AppPageScaffold / AppAmountKeypad /
 ///   AppIconBadge / AppImageRef / SingleImagePickerWidget）；业务部件为本页私有，
 ///   不与支出页共享、不用形态标记字段切类型；页面不写库，只产出 FlowRecordDraft。
@@ -112,21 +112,30 @@ class _IncomeRecordPageState extends State<IncomeRecordPage> {
     setState(() => _accountId = picked);
   }
 
-  Future<void> _pickDate() async {
+  /// 日期与时间都由用户改：先选日期、再选时间，一次动作产出一个完整
+  /// [DateTime]；任一步取消则整次不落值，不出现「日期改了时间没改」的半成品。
+  /// 与项目 AppDatePicker 一样用系统选择器，但这里是页面级 chip，不走
+  /// FieldConfig 声明式装配。
+  Future<void> _pickOccurredAt() async {
     final DateTime now = DateTime.now();
-    final DateTime? picked = await showDatePicker(
+    final DateTime? date = await showDatePicker(
       context: context,
       initialDate: _occurredAt,
       firstDate: DateTime(now.year - 20),
       lastDate: DateTime(now.year + 1),
     );
-    if (picked == null) return;
+    if (date == null || !mounted) return;
+    final TimeOfDay? time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(_occurredAt),
+    );
+    if (time == null || !mounted) return;
     setState(() => _occurredAt = DateTime(
-          picked.year,
-          picked.month,
-          picked.day,
-          _occurredAt.hour,
-          _occurredAt.minute,
+          date.year,
+          date.month,
+          date.day,
+          time.hour,
+          time.minute,
         ));
   }
 
@@ -221,7 +230,7 @@ class _IncomeRecordPageState extends State<IncomeRecordPage> {
               ),
             ),
             // 以下为向下对齐组：非 flex、紧跟可伸缩的类型区之后，恒定贴在
-            // 键盘上沿；「更多信息」展开时由上面的 Expanded 让位，不溢出。
+            // 键盘上沿；「更多」展开时由上面的 Expanded 让位，不溢出。
             Divider(height: 1, color: cs.outlineVariant),
             // 备注 + 实时金额：键盘求值只作展示，保存时才定案。
             Padding(
@@ -263,23 +272,22 @@ class _IncomeRecordPageState extends State<IncomeRecordPage> {
                 ],
               ),
             ),
-            // 快捷信息行：账户 / 日期 / 报税 / 图片 / 更多信息，
-            // 与类型网格同一套「图标 + 名称」语言，不是下拉框。
+            // 快捷信息行：账户 / 日期时间 / 报税状态 / 更多。
+            // 「更多」只展开本页确有的补充字段（谁给的）；本页没有票据图片功能，
+            // 不因为参考图里有就摆一个空功能。
             _ChipRow(
               chips: <_Chip>[
                 _Chip(label: accountName, onTap: () => unawaited(_pickAccount())),
                 _Chip(
                     label: _dateLabel(_occurredAt),
-                    onTap: () => unawaited(_pickDate())),
+                    onTap: () => unawaited(_pickOccurredAt())),
                 _Chip(
-                  label: _taxable ? '需报税' : '报税',
+                  label: _taxable ? '报税' : '不报税',
+                  active: _taxable,
                   onTap: () => setState(() => _taxable = !_taxable),
                 ),
-                _Chip(label: '图片', onTap: () {
-                  if (!_more) _toggleMore();
-                }),
                 _Chip(
-                  label: _more ? '收起' : '更多信息',
+                  label: _more ? '收起' : '更多',
                   onTap: _toggleMore,
                 ),
               ],
@@ -292,7 +300,6 @@ class _IncomeRecordPageState extends State<IncomeRecordPage> {
   }
 
   Widget _moreBlock(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacingSpec.gapMd,
@@ -309,15 +316,6 @@ class _IncomeRecordPageState extends State<IncomeRecordPage> {
               isDense: true,
             ),
           ),
-          Row(
-            children: <Widget>[
-              Expanded(child: Text('要不要报税', style: theme.textTheme.bodyMedium)),
-              Switch(
-                value: _taxable,
-                onChanged: (bool v) => setState(() => _taxable = v),
-              ),
-            ],
-          ),
         ],
       ),
     );
@@ -326,9 +324,17 @@ class _IncomeRecordPageState extends State<IncomeRecordPage> {
 
 /// 快捷信息行的一枚胶囊：只摆文字与点击，不持有业务状态。
 class _Chip {
-  const _Chip({required this.label, required this.onTap});
+  const _Chip({
+    required this.label,
+    required this.onTap,
+    this.active = false,
+  });
   final String label;
   final VoidCallback onTap;
+
+  /// 选中态：主题色底 + onPrimary 文字；未选白底 + 发丝线描边。
+  /// 只影响外观，不参与业务口径。
+  final bool active;
 }
 
 class _ChipRow extends StatelessWidget {
@@ -351,9 +357,17 @@ class _ChipRow extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(right: AppSpacingSpec.gapXs),
               child: Material(
-                color: cs.surfaceContainerLow,
-                borderRadius:
-                    BorderRadius.circular(AppRadiusSpec.surfaceCard),
+                color: c.active ? cs.primary : cs.surface,
+                shape: RoundedRectangleBorder(
+                  borderRadius:
+                      BorderRadius.circular(AppRadiusSpec.surfaceCard),
+                  side: c.active
+                      ? BorderSide.none
+                      : BorderSide(
+                          color: cs.outlineVariant,
+                          width: AppBorderSpec.hairline,
+                        ),
+                ),
                 child: InkWell(
                   borderRadius:
                       BorderRadius.circular(AppRadiusSpec.surfaceCard),
@@ -363,7 +377,12 @@ class _ChipRow extends StatelessWidget {
                       horizontal: AppSpacingSpec.gapMd,
                       vertical: AppSpacingSpec.gapXs,
                     ),
-                    child: Text(c.label, style: theme.textTheme.bodyMedium),
+                    child: Text(
+                      c.label,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: c.active ? cs.onPrimary : cs.onSurface,
+                      ),
+                    ),
                   ),
                 ),
               ),

@@ -53,8 +53,8 @@ void main() {
       expect(src.contains('FlowRecordDraft? show'), isTrue);
       expect(src.contains('MaterialPageRoute<FlowRecordDraft>'), isTrue,
           reason: '原型是全屏录入页，不是底部 Sheet');
-      expect(src.contains('更多信息'), isTrue,
-          reason: '原型没有的字段收进更多信息，不堆在首屏');
+      expect(src.contains("label: _more ? '收起' : '更多'"), isTrue,
+          reason: '原型没有的字段收进「更多」，不堆在首屏');
       // 一个对应关系：不含另一个形态的专属字段与开关。
       expect(src.contains('prepayMode'), isFalse);
       expect(src.contains('isInstallment'), isFalse);
@@ -68,12 +68,13 @@ void main() {
     expect(e.contains('FlowKind.expense'), isTrue);
     expect(e.contains('FlowReimburseState.pending'), isTrue);
     expect(e.contains('ImageCategory.receipt'), isTrue);
-    expect(e.contains('这条能报销吗'), isTrue);
+    expect(e.contains("label: _reimbursable ? '报销' : '不报销'"), isTrue);
     expect(e.contains('payableAccountsFor'), isTrue);
     expect(e.contains('要不要报税'), isFalse);
+    expect(e.contains("label: '谁给的'"), isFalse);
     expect(i.contains('FlowKind.income'), isTrue);
     expect(i.contains('taxable: _taxable'), isTrue);
-    expect(i.contains('要不要报税'), isTrue);
+    expect(i.contains("label: _taxable ? '报税' : '不报税'"), isTrue);
     expect(i.contains('AccountKind.investment'), isTrue,
         reason: 'K4 投资账户不是到账候选');
     expect(i.contains('小票照片'), isFalse);
@@ -175,6 +176,67 @@ void main() {
       expect(src.contains('CNY'), isTrue);
       expect(src.contains('快捷信息行'), isTrue);
       expect(src.contains('DropdownButton'), isFalse);
+    }
+  });
+
+  test('「更多」只展开本页确有的补充字段，不照抄参考图', () {
+    final String e = rd(expense);
+    final String i = rd(income);
+    for (final String src in <String>[e, i]) {
+      expect(src.contains("label: '图片'"), isFalse,
+          reason: '图片 chip 改成更多');
+      expect(src.contains('更多信息'), isFalse);
+      expect(src.contains("label: _more ? '收起' : '更多'"), isTrue);
+      expect(src.contains('onTap: _toggleMore'), isTrue);
+      expect(src.contains('if (_more) _moreBlock(context)'), isTrue);
+      expect(src.contains('Switch('), isFalse,
+          reason: '报销 / 报税状态只有 chip 一个入口，展开块里不再放重复开关');
+    }
+    // 支出页确实有小票照片功能，所以「更多」里展示；收入页没有，就不摆空功能。
+    expect(e.contains("labelText: '付给谁'"), isTrue);
+    expect(e.contains('小票照片'), isTrue);
+    expect(e.contains('ImageCategory.receipt'), isTrue);
+    expect(i.contains("labelText: '谁给的'"), isTrue);
+    expect(i.contains('小票照片'), isFalse);
+    expect(i.contains('ImageCategory.receipt'), isFalse);
+  });
+
+  test('日期与时间都允许用户修改，不再固定为当前时间', () {
+    for (final String p in <String>[expense, income]) {
+      final String src = rd(p);
+      expect(src.contains('Future<void> _pickOccurredAt()'), isTrue);
+      expect(src.contains('showDatePicker('), isTrue);
+      expect(src.contains('showTimePicker('), isTrue);
+      expect(src.contains('initialTime: TimeOfDay.fromDateTime(_occurredAt)'),
+          isTrue);
+      expect(src.contains('date.year,\n          date.month,\n          date.day,\n          time.hour,\n          time.minute'),
+          isTrue, reason: '时间取自用户选的 TimeOfDay，不再回抄 _occurredAt.hour');
+      expect(src.contains('_occurredAt.hour,\n          _occurredAt.minute'), isFalse);
+      expect(src.contains('_pickDate()'), isFalse);
+      expect(src.contains('_dateLabel(_occurredAt)'), isTrue,
+          reason: 'chip 文案本来就带 HH:mm，选完时间即时可见');
+    }
+  });
+
+  test('报销 / 报税状态：文字区分 + 选中态主题色，默认不报销 / 不报税', () {
+    final String e = rd(expense);
+    final String i = rd(income);
+    expect(e.contains("label: _reimbursable ? '报销' : '不报销'"), isTrue);
+    expect(e.contains('active: _reimbursable'), isTrue);
+    expect(i.contains("label: _taxable ? '报税' : '不报税'"), isTrue);
+    expect(i.contains('active: _taxable'), isTrue);
+    for (final String src in <String>[e, i]) {
+      expect(src.contains('bool _reimbursable = false;') ||
+          src.contains('bool _taxable = false;'), isTrue,
+          reason: '默认选中态为 false，即不报销 / 不报税');
+      expect(src.contains('this.active = false'), isTrue,
+          reason: '_Chip 未选态默认白底');
+      expect(src.contains('color: c.active ? cs.primary : cs.surface'), isTrue,
+          reason: '选中主题色底、未选白底');
+      expect(src.contains('color: c.active ? cs.onPrimary : cs.onSurface'),
+          isTrue);
+      expect(src.contains('AppBorderSpec.hairline'), isTrue,
+          reason: '未选白底用发丝线勾边，边界看得见');
     }
   });
 
