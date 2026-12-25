@@ -35,9 +35,11 @@ import 'package:yuan/styles/theme_tokens.dart' hide AppIconSize;
 /// 【异常与调用方处理】校验失败用 AppFeedback 提示并留在页面；写库异常由调用方 try/catch。
 ///
 /// 【输入法口径】本页挂**根 Navigator** 的全屏 route（在 AppShell 之上），
-/// 且 [AppPageScaffold] 不建 Scaffold；因此系统输入法直接盖住下半部分内容，
-/// 不像挂在 ShellRoute body 里的页面那样被 resize 整体上顶。这是有意的例外，
-/// 只影响两张录入页，账户编辑器等二级 Sheet 仍走原来的键盘避让。
+/// 因此脱离了 AppShell 那层 Scaffold；最外层补一层 [Material] 只提供
+/// TextField / InkWell 需要的 Material 祖先，**不建第二层 Scaffold、不读
+/// viewInsets、不做 resize**，系统输入法直接盖住下半部分内容，不像挂在
+/// ShellRoute body 里的页面那样被整体上顶。这是有意的例外，只影响两张
+/// 录入页，账户编辑器等二级 Sheet 仍走原来的键盘避让。
 Future<FlowRecordDraft?> showExpenseRecordPage(BuildContext context) async =>
     Navigator.of(context, rootNavigator: true).push<FlowRecordDraft>(
       MaterialPageRoute<FlowRecordDraft>(
@@ -168,120 +170,123 @@ class _ExpenseRecordPageState extends State<ExpenseRecordPage> {
     final String accountName =
         matched.isEmpty ? '选择付款账户' : matched.first.name;
 
-    return AppPageScaffold(
-      showAppBar: false,
-      scrollable: false,
-      padding: const EdgeInsets.fromLTRB(0, 0, 0, AppSpacingSpec.gapSm),
-      bottom: AppAmountKeypad(
-        expression: _expression,
-        onChanged: _onExpression,
-        onSubmit: _save,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          // 顶栏：X 关闭 + 居中标题，下面一条分隔线。
-          SizedBox(
-            height: AppSpacingSpec.gapControl,
-            child: Stack(
-              alignment: Alignment.center,
-              children: <Widget>[
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: IconButton(
-                    icon: const Icon(AppIcons.clear),
-                    tooltip: '关闭',
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                ),
-                Text('支出', style: theme.textTheme.titleLarge),
-              ],
-            ),
-          ),
-          Divider(height: 1, color: cs.outlineVariant),
-          // 类型选择向上对齐：独占一块可伸缩区域，网格从顶部开始排；
-          // 类型少时下方自然留白，类型多时只有这一块下滑，下面几行不动。
-          Expanded(
-            child: SingleChildScrollView(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacingSpec.gapMd,
-                  vertical: AppSpacingSpec.gapSm,
-                ),
-                child: _CategoryGrid(
-                  categories: categories,
-                  selected: _categoryId,
-                  onPick: (int id) => setState(() => _categoryId = id),
-                ),
-              ),
-            ),
-          ),
-          // 以下为向下对齐组：非 flex、紧跟可伸缩的类型区之后，恒定贴在
-          // 键盘上沿；「更多信息」展开时由上面的 Expanded 让位，不溢出。
-          Divider(height: 1, color: cs.outlineVariant),
-          // 备注 + 实时金额：键盘求值只作展示，保存时才定案。
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacingSpec.gapMd,
-              vertical: AppSpacingSpec.gapXs,
-            ),
-            child: Row(
-              children: <Widget>[
-                Expanded(
-                  child: TextField(
-                    controller: _note,
-                    decoration: const InputDecoration(
-                      hintText: '点此输入备注...',
-                      border: InputBorder.none,
-                      isDense: true,
+    return Material(
+      color: cs.surface,
+      child: AppPageScaffold(
+        showAppBar: false,
+        scrollable: false,
+        padding: const EdgeInsets.fromLTRB(0, 0, 0, AppSpacingSpec.gapSm),
+        bottom: AppAmountKeypad(
+          expression: _expression,
+          onChanged: _onExpression,
+          onSubmit: _save,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            // 顶栏：X 关闭 + 居中标题，下面一条分隔线。
+            SizedBox(
+              height: AppSpacingSpec.gapControl,
+              child: Stack(
+                alignment: Alignment.center,
+                children: <Widget>[
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: IconButton(
+                      icon: const Icon(AppIcons.clear),
+                      tooltip: '关闭',
+                      onPressed: () => Navigator.of(context).pop(),
                     ),
-                    style: theme.textTheme.bodyLarge,
+                  ),
+                  Text('支出', style: theme.textTheme.titleLarge),
+                ],
+              ),
+            ),
+            Divider(height: 1, color: cs.outlineVariant),
+            // 类型选择向上对齐：独占一块可伸缩区域，网格从顶部开始排；
+            // 类型少时下方自然留白，类型多时只有这一块下滑，下面几行不动。
+            Expanded(
+              child: SingleChildScrollView(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacingSpec.gapMd,
+                    vertical: AppSpacingSpec.gapSm,
+                  ),
+                  child: _CategoryGrid(
+                    categories: categories,
+                    selected: _categoryId,
+                    onPick: (int id) => setState(() => _categoryId = id),
                   ),
                 ),
-                const SizedBox(width: AppSpacingSpec.gapSm),
-                Text(
-                  amount.toStringAsFixed(1),
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    color: context.tokens.expense,
-                    fontWeight: FontWeight.w600,
+              ),
+            ),
+            // 以下为向下对齐组：非 flex、紧跟可伸缩的类型区之后，恒定贴在
+            // 键盘上沿；「更多信息」展开时由上面的 Expanded 让位，不溢出。
+            Divider(height: 1, color: cs.outlineVariant),
+            // 备注 + 实时金额：键盘求值只作展示，保存时才定案。
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacingSpec.gapMd,
+                vertical: AppSpacingSpec.gapXs,
+              ),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: TextField(
+                      controller: _note,
+                      decoration: const InputDecoration(
+                        hintText: '点此输入备注...',
+                        border: InputBorder.none,
+                        isDense: true,
+                      ),
+                      style: theme.textTheme.bodyLarge,
+                    ),
                   ),
+                  const SizedBox(width: AppSpacingSpec.gapSm),
+                  Text(
+                    amount.toStringAsFixed(1),
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      color: context.tokens.expense,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacingSpec.gapXs),
+                  Text('CNY', style: theme.textTheme.bodyMedium),
+                  InkWell(
+                    onTap: _toggleMore,
+                    child: Icon(
+                      _more ? AppIcons.expandMore : AppIcons.chevronRight,
+                      size: AppIconSize.sm,
+                      color: cs.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            // 快捷信息行：账户 / 日期 / 报销 / 图片 / 更多信息，
+            // 与类型网格同一套「图标 + 名称」语言，不是下拉框。
+            _ChipRow(
+              chips: <_Chip>[
+                _Chip(label: accountName, onTap: () => unawaited(_pickAccount())),
+                _Chip(
+                    label: _dateLabel(_occurredAt),
+                    onTap: () => unawaited(_pickDate())),
+                _Chip(
+                  label: _reimbursable ? '可报销' : '报销',
+                  onTap: () => setState(() => _reimbursable = !_reimbursable),
                 ),
-                const SizedBox(width: AppSpacingSpec.gapXs),
-                Text('CNY', style: theme.textTheme.bodyMedium),
-                InkWell(
+                _Chip(label: '图片', onTap: () {
+                  if (!_more) _toggleMore();
+                }),
+                _Chip(
+                  label: _more ? '收起' : '更多信息',
                   onTap: _toggleMore,
-                  child: Icon(
-                    _more ? AppIcons.expandMore : AppIcons.chevronRight,
-                    size: AppIconSize.sm,
-                    color: cs.onSurfaceVariant,
-                  ),
                 ),
               ],
             ),
-          ),
-          // 快捷信息行：账户 / 日期 / 报销 / 图片 / 更多信息，
-          // 与类型网格同一套「图标 + 名称」语言，不是下拉框。
-          _ChipRow(
-            chips: <_Chip>[
-              _Chip(label: accountName, onTap: () => unawaited(_pickAccount())),
-              _Chip(
-                  label: _dateLabel(_occurredAt),
-                  onTap: () => unawaited(_pickDate())),
-              _Chip(
-                label: _reimbursable ? '可报销' : '报销',
-                onTap: () => setState(() => _reimbursable = !_reimbursable),
-              ),
-              _Chip(label: '图片', onTap: () {
-                if (!_more) _toggleMore();
-              }),
-              _Chip(
-                label: _more ? '收起' : '更多信息',
-                onTap: _toggleMore,
-              ),
-            ],
-          ),
-          if (_more) _moreBlock(context),
-        ],
+            if (_more) _moreBlock(context),
+          ],
+        ),
       ),
     );
   }

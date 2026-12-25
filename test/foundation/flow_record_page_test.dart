@@ -115,14 +115,32 @@ void main() {
       expect(src.contains('Navigator.of(context, rootNavigator: true)'), isTrue,
           reason: '$p 挂在 AppShell 之上，不受 body 的键盘 resize 约束');
       expect(src.contains('scrollable: false'), isTrue);
-      expect(src.contains('resizeToAvoidBottomInset'), isFalse,
-          reason: '页面自己不建第二层 Scaffold，也不改全局根开关');
       expect(src.replaceAll('AppPageScaffold(', '').contains('Scaffold('), isFalse);
       expect(src.contains('【输入法口径】'), isTrue);
     }
     // 全局根开关仍是 true：其它二级 Sheet 的键盘避让不受影响。
     final String shell = rd('lib/router/router_shell.dart');
     expect(shell.contains('resizeToAvoidBottomInset: true'), isTrue);
+  });
+
+  test('根 route 补 Material 祖先：TextField 不再报 No Material widget found',
+      () {
+    for (final String p in <String>[expense, income]) {
+      final String src = rd(p);
+      expect(src.contains('return Material('), isTrue,
+          reason: '$p 脱离 AppShell 的 Scaffold 后必须自己给 Material 祖先');
+      expect(src.contains('color: cs.surface,'), isTrue);
+      expect(src.contains('child: AppPageScaffold('), isTrue,
+          reason: '只包一层 Material，不建第二层 Scaffold');
+      // Material 必须在 AppPageScaffold 之前（祖先），否则 TextField 仍找不到。
+      expect(src.indexOf('return Material(') < src.indexOf('child: AppPageScaffold('),
+          isTrue);
+      expect(src.contains('TextField('), isTrue,
+          reason: '备注与对手方输入框需要 Material 祖先');
+      expect(src.contains('resizeToAvoidBottomInset'), isFalse,
+          reason: 'Material 不触发键盘 resize，输入法仍覆盖原内容');
+      expect(src.replaceAll('AppPageScaffold(', '').contains('Scaffold('), isFalse);
+    }
   });
 
   test('账户选择：按类别分组的图标网格，不是下拉 / SimpleDialog', () {
