@@ -7,6 +7,7 @@ import 'package:yuan/database/flow/flow_record.dart';
 import 'package:yuan/utils/money.dart';
 
 /// 月汇总（原型顶部风景卡：月支出 / 月收入 / 本月结余）。
+/// 口径为当月 1 日 ~ 今天已生成的记录，不含上月与未来日期。
 class FlowMonthSummary {
   const FlowMonthSummary({
     required this.expenseCents,
@@ -71,6 +72,7 @@ class FlowDayGroup {
 
 /// 收支首页一次性快照：支出 / 收入两本账的周记录与日记录各自成套，
 /// 页面按分段切换只取一侧，不混算、不相加（统-4 / 统-8）。
+/// 日记录窗口恒为当月 1 日 ~ 今天倒序，之前的记录不展示。
 class FlowHomeSnapshot {
   const FlowHomeSnapshot({
     required this.month,
@@ -150,7 +152,7 @@ class FlowIncomeStats {
 /// 【所属模块】service/flow · 查询
 /// 【实现功能】按《收支表结构草案》F11 / F12 / F14 提供首页快照、品类拆解、待报销清单、单据详情与最近使用；三个统计视图仍归账户侧 QueryFacade。
 /// 【使用限制】只读，不得写库；第一参数收 DatabaseExecutor；金额全部按 Money 的 int 分累加；信用卡消费单据不计进支出总额（F9-b）；报销冲减单不计收入统计（F10-a）。
-/// 【入参与结果】构造收 FlowDao；方法首参必填 db，today / month / days 可选；返回快照 / 记录列表 / 拆解列表，调用方必须 await。
+/// 【入参与结果】构造收 FlowDao；方法首参必填 db，today / bookId 可选；返回快照 / 记录列表 / 拆解列表，调用方必须 await。
 /// 【异常与调用方处理】表未建 / SQL 异常原样上抛；调用方需自行 try/catch 并给页面错误态，不得回退成 0 冒充真实统计。
 class FlowQueryFacade {
   const FlowQueryFacade({required this.dao});
@@ -174,45 +176,40 @@ class FlowQueryFacade {
 
   /// 首页快照（一次读库，页面纯展示）。
   ///
-  /// 工作逻辑：① 读当月至下月 1 日的全部单据；② 按 settle_entry_type
-  /// 分出可计支出 / 可计收入，整数分累加；③ 同时按流水筛同口径合计做
-  /// 对齐校验（只提示不自动改数）；④ 本周 7 格按 occurred_at 分**两侧**
-  /// 各自归属；⑤ 日记录按 [days] 连续生成两侧，含无记录的空日；
+  /// 工作逻辑：① 只读**当月 1 日 ~ 今天 24:00** 已生成的单据（上月与
+  /// 未来日期都不进首页）；② 按 settle_entry_type 分出可计支出 / 可计收入，
+  /// 整数分累加；③ 同时按流水筛同口径合计做对齐校验（只提示不自动改数）；
+  /// ④ 本周 7 格按 occurred_at 分**两侧**各自归属（跨到上月的那几格天然为 0）；
+  /// ⑤ 日记录按「当月 1 日 ~ 今天」逐日倒序生成两侧，含无记录的空日；
   /// ⑥ 待报销清单单独查。两侧周 / 日数据互不相加、互不补位。
   Future<FlowHomeSnapshot> homeSnapshot(
     DatabaseExecutor db, {
     DateTime? today,
-    int days = 30,
     String bookId = 'default',
   }) async {
     final DateTime now = today ?? DateTime.now();
     final DateTime day0 = dayStartOf(now);
     final DateTime mStart = monthStartOf(now);
     final int mFrom = mStart.millisecondsSinceEpoch;
-    final int mTo = monthEndOf(now).millisecondsSinceEpoch;
     final DateTime wStart = weekStartOf(now);
-    final int dayFrom = day0
-        .subtract(Duration(days: days - 1))
-        .millisecondsSinceEpoch;
+    // 首页窗口 = 当月 1 日 00:00 ~ 今天 24:00：之前的记录不展示，
+    // 也不把未来日期（含本月剩余日）读进来充数。
     final int dayTo = day0.add(const Duration(days: 1)).millisecondsSinceEpoch;
-
-    // 月与日列表共用一次读库：取本月 1 日与最近 N 天中较早的那个起点。
-    final int from = mFrom < dayFrom ? mFrom : dayFrom;
-    final int to = mTo > dayTo ? mTo : dayTo;
     final List<FlowRecord> rows =
-        await dao.listRange(db, from, to, bookId: bookId);
+        await dao.listRange(db, mFrom, dayTo, bookId: bookId);
     final List<FlowRecord> pending = await dao.reimbursementPending(db);
 
     int monthExpense = 0;
     int monthIncome = 0;
     for (final FlowRecord r in rows) {
       final int at = r.occurredAt.millisecondsSinceEpoch;
-      if (at < mFrom || at >= mTo) continue;
+      if (at < mFrom || at >= dayTo) continue;
       if (r.countableExpense) monthExpense += r.amountCents;
       if (r.countableIncome) monthIncome += r.amountCents;
     }
 
-    final (int, int) flowTotals = await _flowTotals(db, mFrom, mTo, bookId);
+    // 流水合计与单据同一窗口，避免「单据只到今天、流水算到月底」的假差额。
+    final (int, int) flowTotals = await _flowTotals(db, mFrom, dayTo, bookId);
 
     final List<int> weekExpense = List<int>.filled(7, 0);
     final List<int> weekIncome = List<int>.filled(7, 0);
@@ -227,9 +224,12 @@ class FlowQueryFacade {
     }
 
     // 每一日 = 列表里的一项；支出 / 收入各一套，互不混装。
+    // day0.day 正是「当月 1 日到今天」的天数：今天 25 号 → 25 项，
+    // 倒序第一项是今天、最后一项是 1 号，不会出现上月任何一天。
+    final int dayCount = day0.day;
     final List<FlowDayGroup> expenseDays = <FlowDayGroup>[];
     final List<FlowDayGroup> incomeDays = <FlowDayGroup>[];
-    for (int i = 0; i < days; i++) {
+    for (int i = 0; i < dayCount; i++) {
       final DateTime d = day0.subtract(Duration(days: i));
       final int start = d.millisecondsSinceEpoch;
       final int end = d.add(const Duration(days: 1)).millisecondsSinceEpoch;

@@ -79,6 +79,29 @@ void main() {
     expect(i.contains('小票照片'), isFalse);
   });
 
+  test('首页快照窗口恒为当月 1 日 ~ 今天', () {
+    final String src = rd('lib/service/flow/flow_query_facade.dart');
+    expect(src.contains('int days = 30'), isFalse,
+        reason: '不再用固定 N 天滚动窗口');
+    expect(
+      RegExp(r'Future<FlowHomeSnapshot>\s+homeSnapshot\([\s\S]{0,260}?\)\s+async')
+          .hasMatch(src),
+      isTrue,
+    );
+    expect(src.contains('final int dayCount = day0.day;'), isTrue,
+        reason: '天数由今天是当月几号决定');
+    expect(src.contains('dao.listRange(db, mFrom, dayTo'), isTrue,
+        reason: '单据读库范围到今天 24:00 为止');
+    expect(src.contains('_flowTotals(db, mFrom, dayTo, bookId)'), isTrue,
+        reason: '流水合计与单据同一窗口');
+    expect(src.contains('for (int i = 0; i < dayCount; i++)'), isTrue);
+    expect(src.contains('final DateTime d = day0.subtract(Duration(days: i));'),
+        isTrue, reason: '今天倒序到 1 号');
+    final String list =
+        rd('lib/screens/entry/widgets/flow_day_cards/flow_day_list.dart');
+    expect(list.contains('当月 1 日 ~ 今天'), isTrue);
+  });
+
   test('入口切换：主页面调全屏页，旧表单组件已删', () {
     final String home = rd('lib/screens/entry/entry_screen.dart');
     expect(home.contains('showExpenseRecordPage(context)'), isTrue);

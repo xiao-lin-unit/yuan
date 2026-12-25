@@ -135,7 +135,7 @@ void main() {
     expect(await rawBalanceOf(db, 1), '-18.60');
 
     final FlowHomeSnapshot snap =
-        await queries.homeSnapshot(db, today: today, days: 3);
+        await queries.homeSnapshot(db, today: today);
     expect(snap.month.expenseCents, Money.centsOf(18.6));
     expect(snap.month.expenseGap, 0, reason: '拆解合计与流水合计对齐（F12）');
   });
@@ -188,7 +188,7 @@ void main() {
     expect(Money.centsOfText(credit.first['current_period_spent']),
         Money.centsOf(200));
     final FlowHomeSnapshot snap =
-        await queries.homeSnapshot(db, today: today, days: 3);
+        await queries.homeSnapshot(db, today: today);
     expect(snap.month.expenseCents, 0, reason: 'F9-b 消费当天不计支出');
     expect(snap.month.expenseGap, 0);
     expect(snap.expenseWeek.totalCents, 0);
@@ -271,7 +271,7 @@ void main() {
       ),
     );
     final FlowHomeSnapshot snap =
-        await queries.homeSnapshot(db, today: today, days: 5);
+        await queries.homeSnapshot(db, today: today);
 
     // 支出侧：周一 12、周三 30（2026-12-23 是周三）。
     final FlowWeekSummary expenseWeek = snap.expenseWeek;
@@ -292,8 +292,16 @@ void main() {
 
     final List<FlowDayGroup> expenseDays = snap.daysOf(FlowKind.expense);
     final List<FlowDayGroup> incomeDays = snap.daysOf(FlowKind.income);
-    expect(expenseDays.length, 5);
-    expect(incomeDays.length, 5);
+    // 今天是 12/23：窗口 = 12/1 ~ 12/23，共 23 项，且首项今天、末项 12/1。
+    expect(expenseDays.length, 23);
+    expect(incomeDays.length, 23);
+    expect(expenseDays.first.date, DateTime(2026, 12, 23));
+    expect(expenseDays.last.date, DateTime(2026, 12, 1));
+    expect(incomeDays.first.date, DateTime(2026, 12, 23));
+    expect(incomeDays.last.date, DateTime(2026, 12, 1));
+    for (final FlowDayGroup g in expenseDays) {
+      expect(g.date.month, 12, reason: '不出现上月日期');
+    }
     expect(expenseDays.first.kind, FlowKind.expense);
     expect(expenseDays.first.totalLabel, '支');
     expect(expenseDays.first.totalCents, Money.centsOf(30));
@@ -309,6 +317,91 @@ void main() {
     expect(expenseDays.last.total, 0);
     expect(incomeDays.last.records.isEmpty, isTrue);
     expect(incomeDays.last.total, 0);
+  });
+
+  test('首页只展示当月已生成的记录：上月与未来日期都不进日 / 周 / 月',
+      () async {
+    await insertAccountRow(db, name: '工资卡');
+    final int catExpense = await categoryId('expense');
+    final int catIncome = await categoryId('income');
+    // 上月最后一天（11/30）：之前的记录，不展示。
+    await write.recordExpense(
+      draft(
+        kind: FlowKind.expense,
+        amount: 88,
+        category: catExpense,
+        account: 1,
+        at: DateTime(2026, 11, 30, 9),
+      ),
+    );
+    await write.recordIncome(
+      draft(
+        kind: FlowKind.income,
+        amount: 99,
+        category: catIncome,
+        account: 1,
+        at: DateTime(2026, 11, 30, 9),
+      ),
+    );
+    // 本月剩余日（12/30）：还没生成，不进首页。
+    await write.recordExpense(
+      draft(
+        kind: FlowKind.expense,
+        amount: 77,
+        category: catExpense,
+        account: 1,
+        at: DateTime(2026, 12, 30, 9),
+      ),
+    );
+    // 当月已生成：1 号与今天各一笔。
+    await write.recordExpense(
+      draft(
+        kind: FlowKind.expense,
+        amount: 10,
+        category: catExpense,
+        account: 1,
+        at: DateTime(2026, 12, 1, 9),
+      ),
+    );
+    await write.recordExpense(
+      draft(
+        kind: FlowKind.expense,
+        amount: 20,
+        category: catExpense,
+        account: 1,
+        at: DateTime(2026, 12, 23, 9),
+      ),
+    );
+
+    final FlowHomeSnapshot snap =
+        await queries.homeSnapshot(db, today: today);
+    // 月汇总只累计 12/1 ~ 12/23 已生成的 30 元，且与流水口径对齐。
+    expect(snap.month.expenseCents, Money.centsOf(30));
+    expect(snap.month.expenseGap, 0);
+    expect(snap.month.incomeCents, 0);
+    expect(snap.month.incomeGap, 0);
+    // 周记录仍 7 格，跨到上月的格为 0，不因上月单据而出现数字。
+    expect(snap.expenseWeek.cents[2], Money.centsOf(20));
+    expect(snap.expenseWeek.totalCents, Money.centsOf(20));
+    expect(snap.incomeWeek.totalCents, 0);
+    // 两侧各 23 项（12/1 ~ 12/23），首项今天、末项 12/1。
+    final List<FlowDayGroup> expenseDays = snap.daysOf(FlowKind.expense);
+    final List<FlowDayGroup> incomeDays = snap.daysOf(FlowKind.income);
+    expect(expenseDays.length, 23);
+    expect(incomeDays.length, 23);
+    expect(expenseDays.first.date, DateTime(2026, 12, 23));
+    expect(expenseDays.last.date, DateTime(2026, 12, 1));
+    expect(expenseDays.first.totalCents, Money.centsOf(20));
+    expect(expenseDays.last.totalCents, Money.centsOf(10));
+    expect(incomeDays.every((FlowDayGroup g) => g.totalCents == 0), isTrue);
+    // 上月 88 / 99 与未来 77 都不出现在任何一日的逐笔里。
+    final List<int> allIds = <int>[
+      for (final FlowDayGroup g in <FlowDayGroup>[...expenseDays, ...incomeDays])
+        for (final FlowRecord r in g.records) r.id ?? -1,
+    ];
+    expect(allIds.length, 2, reason: '只有 12/1 与 12/23 两笔支出');
+    expect(expenseDays.first.records.first.amount, 20);
+    expect(expenseDays.last.records.first.amount, 10);
   });
 
   test('报销销账：pending→settled、冲减单不计收入、引用随删清空', () async {

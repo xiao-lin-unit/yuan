@@ -1,7 +1,8 @@
 part of '../flow_day_cards.dart';
 
 /// 日记录整个列表：每一日的支出 / 收入作为一项，一项 = 一张 [FlowDayCard]。
-/// 连续日期倒序由 [FlowQueryFacade.homeSnapshot] 生成（含无记录的空日），
+/// 窗口恒为「当月 1 日 ~ 今天」的连续日期倒序，由
+/// [FlowQueryFacade.homeSnapshot] 生成（含无记录的空日），之前的记录不展示；
 /// 本组件只按顺序铺开，不筛日期、不补空日、不算合计。
 /// 【所属模块】screens/entry/widgets · 日记录卡
 /// 【实现功能】把单侧 FlowDayGroup 列表渲染成日卡片列表。
