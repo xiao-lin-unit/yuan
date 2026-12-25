@@ -83,7 +83,7 @@ class _ExpenseRecordPageState extends State<ExpenseRecordPage> {
       context
           .read<AccountController>()
           .payableAccountsFor(null)
-          .toList(growable: false);;
+          .toList(growable: false);
 
   List<CategoryRecord> _categoriesOf(BuildContext context) => context
       .read<CategoryController>()

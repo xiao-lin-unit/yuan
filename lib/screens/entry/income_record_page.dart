@@ -86,7 +86,7 @@ class _IncomeRecordPageState extends State<IncomeRecordPage> {
               a.deletedAt == null &&
               !a.archived &&
               a.kind != AccountKind.investment)
-          .toList(growable: false);;
+          .toList(growable: false);
 
   List<CategoryRecord> _categoriesOf(BuildContext context) => context
       .read<CategoryController>()
